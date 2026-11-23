@@ -1489,14 +1489,23 @@ const showTaskDetail = async (row) => {
     await fetchChatSessions(row.id)
     await refreshAccountsStatus()
 
-    const res = await api.get(`/chat/tasks/${row.id}`)
+    // ✅ 修改 1：加上分页参数，强制后端只返回前 20 条消息和基础信息
+    const res = await api.get(`/chat/tasks/${row.id}`, { 
+      params: { page: 1, page_size: 20 } 
+    })
+    
     if (res.code === 0) {
       detailTask.value = res.data.task
       sessions.value = res.data.sessions || []
       accountPairs.value = res.data.account_pairs || {}
       groupedAccounts.value = res.data.grouped_accounts || []
       accountUniquePairs.value = res.data.account_unique_pairs || {}
-      accountTaskTotalPairs.value = res.data.account_task_total_pairs || {} // ✅ 新增接收
+      accountTaskTotalPairs.value = res.data.account_task_total_pairs || {} 
+      
+      // ✅ 接收后端返回的默认消息列表
+      detailMessages.value = res.data.messages || []
+      messageTotal.value = res.data.total || 0
+
       await nextTick()
     }
   } catch (error) {
@@ -1513,12 +1522,17 @@ const showTaskDetail = async (row) => {
     }
 
     try {
-      const res = await api.get(`/chat/tasks/${detailTask.value.id}`)
+      // ✅ 定时刷新也带上分页参数
+      const res = await api.get(`/chat/tasks/${detailTask.value.id}`, {
+        params: { page: 1, page_size: 20 }
+      })
       if (res.code === 0) {
         sessions.value = res.data.sessions || []
         detailTask.value = res.data.task
         accountPairs.value = res.data.account_pairs || {}
         accountUniquePairs.value = res.data.account_unique_pairs || {}
+        // ✅ 修改 2：定时刷新时也要更新 taskTotalPairs
+        accountTaskTotalPairs.value = res.data.account_task_total_pairs || {}
 
         if (currentChatSessionId.value) {
           const latestSession = sessions.value.find(s => s.id === currentChatSessionId.value)
