@@ -559,21 +559,30 @@ const handleAdd = async () => {
 
 // ============ 批量导入 ============
 const handleBatchAdd = async () => {
-  const lines = batchForm.phonesText.split('\n').filter(line => line.trim())
+  // 提取非空行
+  const lines = batchForm.phonesText.split('\n').map(line => line.trim()).filter(line => line)
   if (lines.length === 0) {
     ElMessage.warning('请输入至少一个手机号')
     return
   }
+
+  // ✅ 新增：前端本地去重（去重，但保留原始顺序）
+  const uniqueLines = [...new Set(lines)]
+  
+  if (uniqueLines.length < lines.length) {
+    ElMessage.info(`已自动过滤 ${lines.length - uniqueLines.length} 个重复号码`)
+  }
+
   try {
     const res = await api.post('/target/accounts/batch/add', {
-      accounts: lines,
+      accounts: uniqueLines, // ✅ 发送去重后的数组
       group: batchForm.group
     })
     if (res.code === 0) {
       const result = res.data
       let msg = `成功导入 ${result.success_count} 个`
       if (result.duplicate_count > 0) {
-        msg += `，跳过 ${result.duplicate_count} 个重复`
+        msg += `，跳过 ${result.duplicate_count} 个已存在的重复`
       }
       if (result.errors && result.errors.length > 0) {
         msg += `，失败: ${result.errors.join('; ')}`
