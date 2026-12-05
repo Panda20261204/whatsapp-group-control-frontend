@@ -18,9 +18,13 @@ let updateTimer
 const checkForUpdate = async () => {
   if (updatePromptOpen.value) return
   try {
-    const response = await fetch(`/build-info.json?check=${Date.now()}`, { cache: 'no-store' })
+    const response = await fetch(`/build-info.json?check=${Date.now()}`, {
+      cache: 'no-store',
+      headers: { 'Cache-Control': 'no-cache' }
+    })
     if (!response.ok) return
-    const { buildId } = await response.json()
+    const data = await response.json()
+    const buildId = String(data?.buildId || '').trim()
     if (!buildId || buildId === BUILD_ID || promptedBuild.value === buildId) return
 
     promptedBuild.value = buildId

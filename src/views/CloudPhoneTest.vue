@@ -72,8 +72,8 @@
               <el-form-item label="平台"><el-input v-model="subscription.provider" placeholder="例如 rentws" @input="applySubscriptionSubject(subscription)" /></el-form-item>
               <el-form-item label="订阅类型">
                 <el-radio-group v-model="subscription.kind" @change="applySubscriptionSubject(subscription)">
-                  <el-radio-button label="event">事件回传</el-radio-button>
-                  <el-radio-button label="command">命令消息</el-radio-button>
+                  <el-radio-button value="event">事件回传</el-radio-button>
+                  <el-radio-button value="command">命令消息</el-radio-button>
                 </el-radio-group>
               </el-form-item>
               <el-form-item label="Subject"><el-input v-model="subscription.subject" :disabled="Boolean(subscription.id)" /></el-form-item>
