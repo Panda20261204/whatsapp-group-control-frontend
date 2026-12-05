@@ -2000,7 +2000,6 @@ const handleClearReconnectQueue = async () => {
 
 // ============ 生命周期 ============
 onMounted(() => {
-  try { manualGroups.value = JSON.parse(localStorage.getItem(manualGroupStorageKey) || '[]') } catch { manualGroups.value = [] }
   fetchAccountGroups()
   fetchProxyGroups()
   fetchAvatarGroups()
