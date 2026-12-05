@@ -1,9 +1,14 @@
 <template>
   <div class="login-container">
+    <div class="login-decoration">
+      <div class="decoration-grid"></div>
+      <div class="login-brand"><span class="brand-mark">G</span><strong>GeekWS</strong></div>
+      <div class="hero-copy"><p class="eyebrow">WHATSAPP CONTROL CENTER</p><h2>让每一次连接<br><em>都更有价值</em></h2><p class="hero-desc">统一管理账号、消息与群组任务，实时掌握你的 WhatsApp 运营工作台。</p></div>
+      <div class="decoration-orb orb-one"></div><div class="decoration-orb orb-two"></div>
+    </div>
     <div class="login-box">
       <div class="login-header">
-        <h1>📱 WhatsApp 群控系统</h1>
-        <p>请输入账号密码登录</p>
+        <p class="welcome">WELCOME BACK</p><h1>登录工作台</h1><p>请输入账号密码继续使用</p>
       </div>
       <el-form
         ref="formRef"
@@ -23,6 +28,7 @@
           <el-input
             v-model="form.password"
             type="password"
+            show-password
             placeholder="请输入密码"
             prefix-icon="Lock"
             size="large"
@@ -58,7 +64,7 @@ const loading = ref(false)
 
 const form = reactive({
   username: 'admin',
-  password: 'admin123'
+  password: 'Admin@123456'
 })
 
 const rules = {
@@ -90,29 +96,41 @@ const handleLogin = async () => {
 <style scoped>
 .login-container {
   display: flex;
-  justify-content: center;
-  align-items: center;
+  align-items: stretch;
   min-height: 100vh;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background:#f3f6fb;
 }
+.login-decoration { position:relative; width:53.2%; overflow:hidden; padding:35px 7%; color:#fff; background:#10213f; }
+.decoration-grid { position:absolute; inset:0; opacity:.16; background-image:linear-gradient(rgba(255,255,255,.14) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.14) 1px,transparent 1px); background-size:44px 44px; mask-image:linear-gradient(135deg,black,transparent 72%); }
+.login-brand,.hero-copy { position:relative; z-index:1; }
+.login-brand { display:flex; align-items:center; gap:11px; font-size:18px; }
+.brand-mark { display:grid; place-items:center; width:35px; height:35px; border-radius:10px; background:#2878ff; font-weight:800; }
+.hero-copy { margin-top:27vh; max-width:430px; }
+.eyebrow,.welcome { color:#69a5ff; font-size:10px; font-weight:700; letter-spacing:2px; }
+.hero-copy h2 { margin:18px 0; font-size:43px; line-height:1.18; letter-spacing:-1px; }
+.hero-copy h2 em { color:#69a5ff; font-style:normal; }
+.hero-desc { max-width:360px; color:#9caecc; font-size:14px; line-height:1.9; }
+.decoration-orb { position:absolute; border:1px solid rgba(105,165,255,.25); border-radius:50%; }
+.orb-one { width:420px; height:420px; right:-160px; bottom:-90px; box-shadow:0 0 0 35px rgba(105,165,255,.035),0 0 0 70px rgba(105,165,255,.025); }
+.orb-two { width:90px; height:90px; right:22%; top:18%; background:rgba(40,120,255,.12); box-shadow:0 0 45px rgba(40,120,255,.4); }
 .login-box {
-  width: 420px;
-  padding: 40px;
-  background: #fff;
-  border-radius: 16px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  flex:0 0 21%; width:21%; max-width:460px; min-width:380px; padding:0 40px; display:flex; flex-direction:column; justify-content:center;
+  background:#fff;
 }
+.login-box > .login-header,
+.login-box > form { width:100%; max-width:300px; margin-left:auto; margin-right:auto; }
 .login-header {
-  text-align: center;
-  margin-bottom: 30px;
+  margin-bottom:30px;
 }
 .login-header h1 {
-  font-size: 24px;
-  color: #333;
-  margin-bottom: 8px;
+  font-size:30px; color:#17233c; margin:10px 0;
 }
 .login-header p {
-  color: #999;
+  color:#9aa6b9;
   font-size: 14px;
 }
+.login-header .welcome { color:#2878ff; font-size:10px; font-weight:700; letter-spacing:2px; }
+.login-box :deep(.el-form-item) { margin-bottom:21px; }
+.login-box :deep(.el-button) { height:46px; border-radius:9px; margin-top:8px; font-weight:600; }
+@media (max-width:760px) { .login-decoration { display:none; } .login-box { width:100%; max-width:none; padding:0 28px; } }
 </style>

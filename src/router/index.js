@@ -17,6 +17,9 @@ import {
   Sunny,
   Picture,
   Key,
+  UserFilled,
+  Menu as MenuIcon,
+  Lock,
 } from "@element-plus/icons-vue";
 
 const routes = [
@@ -35,115 +38,133 @@ const routes = [
         path: "dashboard",
         name: "Dashboard",
         component: () => import("../views/Dashboard.vue"),
-        meta: { title: "仪表盘", icon: DataLine, roles: [1, 2, 3] }, // 所有人都能看
+        meta: { title: "仪表盘", icon: DataLine, roles: [1, 2, 3], group: "workspace" }, // 所有人都能看
       },
       {
         path: "accounts",
         name: "Accounts",
         component: () => import("../views/Accounts.vue"),
-        meta: { title: "账号管理", icon: Iphone, roles: [1, 2, 3] }, // 管理员、经理
+        meta: { title: "账号管理", icon: Iphone, roles: [1, 2, 3], group: "accounts" }, // 管理员、经理
       },
       {
         path: "messages",
         name: "Messages",
         component: () => import("../views/Messages.vue"),
-        meta: { title: "发送消息", icon: ChatDotRound, roles: [1, 2, 3] },
+        meta: { title: "发送消息", icon: ChatDotRound, roles: [1, 2, 3], group: "messages" },
       },
       {
         path: "message-history",
         name: "MessageHistory",
         component: () => import("../views/MessageHistory.vue"),
-        meta: { title: "消息记录", icon: Document, roles: [1, 2, 3] },
+        meta: { title: "消息记录", icon: Document, roles: [1, 2, 3], group: "messages" },
       },
       {
         path: "proxies",
         name: "Proxies",
         component: () => import("@/views/Proxies.vue"),
-        meta: { title: "代理管理", icon: Connection, roles: [1] }, // 仅管理员
+        meta: { title: "代理管理", icon: Connection, roles: [1], group: "accounts" }, // 仅管理员
       },
       {
         path: "targets",
         name: "TargetAccounts",
         component: () => import("@/views/TargetAccounts.vue"),
-        meta: { title: "目标账号", icon: User, roles: [1, 2] },
+        meta: { title: "目标账号", icon: User, roles: [1, 2], group: "accounts" },
       },
       {
         path: "broadcast",
         name: "Broadcast",
         component: () => import("@/views/Broadcast.vue"),
-        meta: { title: "群发任务", icon: Promotion, roles: [1, 2] },
+        meta: { title: "群发任务", icon: Promotion, roles: [1, 2], group: "tasks" },
       },
       {
         path: "chat",
         name: "Chat",
         component: () => import("@/views/Chat.vue"),
-        meta: { title: "互聊任务", icon: ChatLineSquare, roles: [1, 2] },
+        meta: { title: "互聊任务", icon: ChatLineSquare, roles: [1, 2], group: "tasks" },
       },
       {
         path: "nurture",
         name: "Nurture",
         component: () => import("@/views/Nurture.vue"),
-        meta: { title: "养号任务", icon: Sunny, roles: [1, 2] },
+        meta: { title: "养号任务", icon: Sunny, roles: [1, 2], group: "tasks" },
       },
       {
         path: "check-whatsapp",
         name: "CheckWhatsApp",
         component: () => import("@/views/CheckWhatsApp.vue"),
-        meta: { title: "检查注册", icon: Search, roles: [1, 2, 3] },
+        meta: { title: "检查注册", icon: Search, roles: [1, 2, 3], group: "accounts" },
       },
       {
         path: "contacts",
         name: "Contacts",
         component: () => import("../views/Contacts.vue"),
-        meta: { title: "联系人", icon: User, roles: [1, 2, 3] },
+        meta: { title: "联系人", icon: User, roles: [1, 2, 3], group: "accounts" },
       },
       {
         path: "message-templates",
         name: "MessageTemplates",
         component: () => import("@/views/MessageTemplates.vue"),
-        meta: { title: "链接模板", icon: Document, roles: [1, 2, 3] },
+        meta: { title: "链接模板", icon: Document, roles: [1, 2, 3], group: "messages" },
       },
       {
         path: "groups",
         name: "Groups",
         component: () => import("@/views/Groups.vue"),
-        meta: { title: "群组管理", icon: Connection, roles: [1, 2] },
+        meta: { title: "群组管理", icon: Connection, roles: [1, 2], group: "groups" },
       },
       {
         path: "group-chat",
         name: "GroupChat",
         component: () => import("@/views/GroupChat.vue"),
-        meta: { title: "群聊任务", icon: ChatDotRound, roles: [1, 2] },
+        meta: { title: "群聊任务", icon: ChatDotRound, roles: [1, 2], group: "groups" },
       },
       {
         path: "ws-groups",
         name: "WSGroups",
         component: () => import("@/views/WSGroups.vue"),
-        meta: { title: "WS群管理", icon: Connection, roles: [1, 2] },
+        meta: { title: "WS群管理", icon: Connection, roles: [1, 2], group: "groups" },
       },
       {
         path: "auto-reply",
         name: "AutoReply",
         component: () => import("@/views/AutoReply.vue"),
-        meta: { title: "自动回复", icon: ChatDotRound, roles: [1, 2] },
+        meta: { title: "自动回复", icon: ChatDotRound, roles: [1, 2], group: "messages" },
       },
       {
         path: "avatar-materials",
         name: "AvatarMaterials",
         component: () => import("@/views/AvatarMaterials.vue"),
-        meta: { title: "头像素材", icon: Picture, roles: [1, 2] },
+        meta: { title: "头像素材", icon: Picture, roles: [1, 2], group: "accounts" },
       },
       {
         path: "pairing-code",
         name: "PairingCode",
         component: () => import("@/views/PairingCode.vue"),
-        meta: { title: "生成配对码", icon: Key, roles: [1, 2] },
+        meta: { title: "生成配对码", icon: Key, roles: [1, 2], group: "accounts" },
       },
       {
         path: "users",
         name: "Users",
         component: () => import("../views/Users.vue"),
-        meta: { title: "用户管理", icon: Setting, roles: [1] }, // 仅管理员
+        meta: { title: "系统用户", icon: Setting, roles: [1], group: "system" }, // 仅管理员
+      },
+      {
+        path: "roles",
+        name: "Roles",
+        component: () => import("@/views/Roles.vue"),
+        meta: { title: "系统角色", icon: UserFilled, roles: [1], group: "system" },
+      },
+      {
+        path: "menus",
+        name: "Menus",
+        component: () => import("@/views/Menus.vue"),
+        meta: { title: "系统菜单", icon: MenuIcon, roles: [1], group: "system" },
+      },
+      {
+        path: "permissions",
+        name: "Permissions",
+        component: () => import("@/views/Permissions.vue"),
+        meta: { title: "系统权限", icon: Lock, roles: [1], group: "system" },
       },
     ],
   },

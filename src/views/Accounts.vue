@@ -125,6 +125,17 @@
       </div>
     </div>
 
+    <div class="management-split">
+      <aside class="group-panel">
+        <div class="group-panel-title"><span>账号分组</span><el-button link type="primary" @click="createAccountGroup"><el-icon><Plus /></el-icon>新建</el-button></div>
+        <button class="group-item" :class="{ active: !filterGroup }" @click="selectAccountGroup('')">
+          <span><el-icon><Folder /></el-icon>全部账号</span><b>{{ total }}</b>
+        </button>
+        <button v-for="item in accountGroups" :key="item.name" class="group-item" :class="{ active: filterGroup === item.name }" @click="selectAccountGroup(item.name)">
+          <span><el-icon><Folder /></el-icon>{{ item.name || '未分组' }}</span><b>{{ item.count }}</b>
+        </button>
+      </aside>
+      <main class="management-main">
     <!-- 账号分组统计 -->
     <el-card style="margin-bottom:20px">
       <template #header>
@@ -356,6 +367,9 @@
       <el-pagination v-model:current-page="page" v-model:page-size="pageSize" :page-sizes="[10, 20, 50, 100]"
         :total="total" layout="total, sizes, prev, pager, next, jumper" @size-change="fetchAccounts"
         @current-change="fetchAccounts" />
+    </div>
+
+      </main>
     </div>
 
     <!-- 配对详情弹窗 -->
@@ -988,11 +1002,38 @@ import dayjs from 'dayjs'
 const filterIsLogin = ref('')
 const accounts = ref([])
 const accountGroups = ref([])
+const manualGroups = ref([])
 const proxyGroups = ref([])
 const avatarGroups = ref([])
 const loading = ref(false)
 const qrLoading = ref(false)
 const selectedAccounts = ref([])
+const manualGroupStorageKey = 'manual-account-groups'
+const createAccountGroup = async () => {
+  try {
+    const { value } = await ElMessageBox.prompt('请输入账号分组名称', '新建账号分组', {
+      confirmButtonText: '创建', cancelButtonText: '取消', inputPlaceholder: '例如：主账号',
+      inputValidator: (value) => value?.trim() ? true : '分组名称不能为空'
+    })
+    const name = value.trim()
+    if ([...accountGroups.value.map(item => item.name), ...manualGroups.value].includes(name)) {
+      ElMessage.warning('该分组已存在')
+      return
+    }
+    manualGroups.value.push(name)
+    localStorage.setItem(manualGroupStorageKey, JSON.stringify(manualGroups.value))
+    accountGroups.value.push({ name, count: 0 })
+    selectAccountGroup(name)
+    ElMessage.success('分组创建成功')
+  } catch (error) {
+    if (error !== 'cancel' && error !== 'close') ElMessage.error('创建分组失败')
+  }
+}
+const selectAccountGroup = (group) => {
+  filterGroup.value = group
+  page.value = 1
+  fetchAccounts()
+}
 const total = ref(0)
 const page = ref(1)
 const pageSize = ref(20)
@@ -1133,7 +1174,10 @@ const formatTime = (t) => t ? dayjs(t).format('YYYY-MM-DD HH:mm:ss') : '-'
 const fetchAccountGroups = async () => {
   try {
     const res = await api.get('/whatsapp/accounts/groups')
-    if (res.code === 0) accountGroups.value = res.data || []
+    if (res.code === 0) {
+      const groups = res.data || []
+      accountGroups.value = [...groups, ...manualGroups.value.filter(name => !groups.some(item => item.name === name)).map(name => ({ name, count: 0 }))]
+    }
   } catch (e) { }
 }
 
@@ -2210,6 +2254,7 @@ const handleClearReconnectQueue = async () => {
 
 // ============ 生命周期 ============
 onMounted(() => {
+  try { manualGroups.value = JSON.parse(localStorage.getItem(manualGroupStorageKey) || '[]') } catch { manualGroups.value = [] }
   fetchAccountGroups()
   fetchProxyGroups()
   fetchAvatarGroups()
@@ -2230,6 +2275,14 @@ onMounted(() => {
 .group-stat {
   padding: 4px 0;
 }
+
+.management-split { display:flex; gap:20px; align-items:flex-start; }
+.group-panel { width:220px; flex:0 0 220px; padding:16px 12px; background:var(--surface); border:1px solid var(--line); border-radius:16px; }
+.group-panel-title { display:flex; align-items:center; justify-content:space-between; padding:0 8px 12px; font-size:14px; font-weight:700; border-bottom:1px solid var(--line); }
+.group-item { width:100%; display:flex; align-items:center; justify-content:space-between; margin-top:6px; padding:10px 9px; border:0; border-radius:9px; background:transparent; color:#687083; cursor:pointer; text-align:left; }
+.group-item span { display:flex; align-items:center; gap:8px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }.group-item b { color:#9aa2af; font-size:12px; }.group-item:hover { background:#f7f8fb; }.group-item.active { background:#eef1ff; color:var(--primary); font-weight:600; }.management-main { flex:1; min-width:0; }
+:global(.dark) .group-item { color:#c7ccd6; }.dark .group-item:hover { background:#2a303a; }.dark .group-item.active { background:#303b63; color:#b7c5ff; }
+@media (max-width: 900px) { .management-split { flex-direction:column; }.group-panel { width:100%; flex-basis:auto; }.group-item { display:inline-flex; width:auto; min-width:150px; margin-right:5px; } }
 
 .qr-container {
   display: flex;

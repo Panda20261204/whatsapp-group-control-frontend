@@ -4,16 +4,6 @@
     <el-card>
       <div class="toolbar">
         <div>
-          <el-button type="primary" @click="showAddDialog = true">
-            <el-icon>
-              <Plus />
-            </el-icon> 添加代理
-          </el-button>
-          <el-button type="success" @click="showBatchDialog = true">
-            <el-icon>
-              <DocumentAdd />
-            </el-icon> 批量导入
-          </el-button>
           <el-button type="warning" plain @click="showBatchGroupDialog = true">
             <el-icon>
               <Folder />
@@ -31,11 +21,6 @@
           </el-button>
         </div>
         <div style="display:flex;gap:10px;align-items:center">
-          <el-select v-model="filterGroup" placeholder="全部分组" clearable @change="fetchProxies" style="width:140px">
-            <el-option label="全部分组" value="" />
-            <el-option v-for="item in groupList" :key="item.name" :label="item.name + ' (' + item.count + ')'"
-              :value="item.name" />
-          </el-select>
           <el-select v-model="filterStatus" placeholder="全部状态" clearable @change="fetchProxies" style="width:120px">
             <el-option label="全部" value="" />
             <el-option label="启用" value="active" />
@@ -81,20 +66,18 @@
       </el-col>
     </el-row>
 
-    <!-- 分组统计 -->
-    <el-card style="margin-top:20px">
-      <template #header>
-        <span>分组统计</span>
-      </template>
-      <div style="display:flex;gap:20px;flex-wrap:wrap">
-        <div v-for="item in groupList" :key="item.name" class="group-stat">
-          <el-tag size="large">
-            {{ item.name }}: {{ item.count }} 个
-          </el-tag>
+    <div class="management-split">
+      <aside class="group-panel">
+        <div class="group-panel-title"><span>代理分组</span><el-button link type="primary" title="新建分组" aria-label="新建分组" @click="createProxyGroup"><el-icon><Plus /></el-icon></el-button></div>
+        <div class="group-item" :class="{ active: !filterGroup }" @click="filterGroup = ''; fetchProxies()">
+          <span><el-icon><Folder /></el-icon>全部代理 <b>{{ total }}</b></span>
         </div>
-      </div>
-    </el-card>
-
+        <div v-for="item in groupList" :key="item.name" class="group-item" :class="{ active: filterGroup === item.name }" @click="filterGroup = item.name; fetchProxies()">
+          <span><el-icon><Folder /></el-icon>{{ item.name || '未分组' }} <b>{{ item.count }}</b></span>
+          <em class="group-actions"><el-button link size="small" title="添加代理" aria-label="添加代理" @click.stop="openAddForGroup(item.name)"><el-icon><Plus /></el-icon></el-button><el-button link size="small" title="批量导入" aria-label="批量导入" @click.stop="openBatchForGroup(item.name)"><el-icon><DocumentAdd /></el-icon></el-button></em>
+        </div>
+      </aside>
+      <main class="management-main">
     <!-- 代理列表 -->
     <el-card style="margin-top:20px">
       <template #header>
@@ -159,18 +142,18 @@
       </div>
     </el-card>
 
+      </main>
+    </div>
+
     <!-- 添加代理对话框 -->
     <el-dialog v-model="showAddDialog" title="添加代理" width="500px">
       <el-form :model="addForm" label-width="80px">
         <el-form-item label="代理地址">
-          <el-input v-model="addForm.proxyUrl" placeholder="socks5://user:pass@ip:port 或 ip:port:user:pass" />
-        </el-form-item>
-        <el-form-item label="分组">
-          <el-input v-model="addForm.group" placeholder="请输入分组名称（可选）" />
+          <el-input v-model="addForm.proxyUrl" placeholder="username:password@hostname:port" />
         </el-form-item>
         <el-form-item>
           <span style="color:#999;font-size:12px">
-            支持格式: socks5://user:pass@ip:port 或 ip:port:user:pass
+            支持格式：username:password@hostname:port、protocol://username:password@hostname:port、hostname:port@username:password、username:password:hostname:port、hostname:port:username:password
           </span>
         </el-form-item>
       </el-form>
@@ -183,21 +166,13 @@
     <!-- 批量导入对话框 -->
     <el-dialog v-model="showBatchDialog" title="批量导入代理" width="600px">
       <el-form :model="batchForm" label-width="80px">
-        <el-form-item label="分组">
-          <el-input v-model="batchForm.group" placeholder="请输入分组名称（可选）" />
-        </el-form-item>
         <el-form-item label="代理列表">
           <el-input v-model="batchForm.proxiesText" type="textarea" :rows="10"
-            placeholder="每行一个代理，支持格式：&#10;socks5://user:pass@ip:port&#10;或 ip:port:user:pass" />
+            placeholder="每行一个代理，支持以下格式：&#10;username:password@hostname:port&#10;protocol://username:password@hostname:port&#10;hostname:port@username:password&#10;username:password:hostname:port&#10;hostname:port:username:password" />
         </el-form-item>
         <el-form-item>
           <span style="color:#999;font-size:12px">
-            示例:<br>
-            socks5://user1:pass1@1.2.3.4:1080<br>
-            或<br>
-            1.2.3.4:1080:user1:pass1<br>
-            或<br>
-            http://user2:pass2@5.6.7.8:8080
+            示例：user1:pass1@1.2.3.4:1080、http://user2:pass2@host.example:8080、1.2.3.4:1080:user1:pass1
           </span>
         </el-form-item>
       </el-form>
@@ -250,6 +225,7 @@ import api from '@/api'
 
 const proxies = ref([])
 const groupList = ref([])
+const manualGroups = ref([])
 const loading = ref(false)
 const total = ref(0)
 const page = ref(1)
@@ -257,6 +233,37 @@ const pageSize = ref(20)
 const filterStatus = ref('')
 const filterGroup = ref('')
 const selectedIds = ref([])
+const manualGroupStorageKey = 'manual-proxy-groups'
+const openAddForGroup = (group) => {
+  addForm.group = group || ''
+  showAddDialog.value = true
+}
+const openBatchForGroup = (group) => {
+  batchForm.group = group || ''
+  showBatchDialog.value = true
+}
+
+const createProxyGroup = async () => {
+  try {
+    const { value } = await ElMessageBox.prompt('请输入代理分组名称', '新建代理分组', {
+      confirmButtonText: '创建', cancelButtonText: '取消', inputPlaceholder: '例如：香港代理',
+      inputValidator: (value) => value?.trim() ? true : '分组名称不能为空'
+    })
+    const name = value.trim()
+    if ([...groupList.value.map(item => item.name), ...manualGroups.value].includes(name)) {
+      ElMessage.warning('该分组已存在')
+      return
+    }
+    manualGroups.value.push(name)
+    localStorage.setItem(manualGroupStorageKey, JSON.stringify(manualGroups.value))
+    groupList.value.push({ name, count: 0 })
+    filterGroup.value = name
+    fetchProxies()
+    ElMessage.success('分组创建成功')
+  } catch (error) {
+    if (error !== 'cancel' && error !== 'close') ElMessage.error('创建分组失败')
+  }
+}
 
 const showAddDialog = ref(false)
 const showBatchDialog = ref(false)
@@ -303,17 +310,19 @@ const totalUsed = computed(() => {
 
 const formatProxyUrl = (input) => {
   const trimmed = input.trim()
-  // 已经是 URL 格式（包含://），不做转换
-  if (trimmed.includes('://')) {
-    return trimmed
-  }
-  // 尝试解析 ip:port:user:pass 格式
+  if (!trimmed) return trimmed
+  const normalized = trimmed.includes('://') ? trimmed : `socks5://${trimmed}`
+  const urlMatch = normalized.match(/^([a-z][a-z0-9+.-]*):\/\/([^:@]+):([^@]*)@([^:]+):(\d+)$/i)
+  if (urlMatch) return normalized
+  const atMatch = trimmed.match(/^([^:@]+):([^@]*)@([^:]+):(\d+)$/)
+  if (atMatch) return `socks5://${atMatch[1]}:${atMatch[2]}@${atMatch[3]}:${atMatch[4]}`
+  const hostFirst = trimmed.match(/^([^:]+):(\d+)@([^:]+):(.*)$/)
+  if (hostFirst) return `socks5://${hostFirst[3]}:${hostFirst[4]}@${hostFirst[1]}:${hostFirst[2]}`
   const parts = trimmed.split(':')
   if (parts.length === 4) {
-    const [ip, port, username, password] = parts
-    return `socks5://${username}:${password}@${ip}:${port}`
+    if (/^\d+$/.test(parts[1])) return `socks5://${parts[2]}:${parts[3]}@${parts[0]}:${parts[1]}`
+    if (/^\d+$/.test(parts[3])) return `socks5://${parts[0]}:${parts[1]}@${parts[2]}:${parts[3]}`
   }
-  // 其他格式原样返回
   return trimmed
 }
 
@@ -325,7 +334,8 @@ const fetchGroups = async () => {
   try {
     const res = await api.get('/proxies/groups')
     if (res.code === 0) {
-      groupList.value = res.data || []
+      const groups = res.data || []
+      groupList.value = [...groups, ...manualGroups.value.filter(name => !groups.some(item => item.name === name)).map(name => ({ name, count: 0 }))]
     }
   } catch (error) {
     // ignore
@@ -545,6 +555,7 @@ const formatTime = (time) => {
 // ==========================================
 
 onMounted(() => {
+  try { manualGroups.value = JSON.parse(localStorage.getItem(manualGroupStorageKey) || '[]') } catch { manualGroups.value = [] }
   fetchGroups()
   fetchProxies()
 })
@@ -558,6 +569,15 @@ onMounted(() => {
   flex-wrap: wrap;
   gap: 12px;
 }
+
+.management-split { display:flex; gap:20px; align-items:flex-start; margin-top:20px; }
+.group-panel { width:220px; flex:0 0 220px; padding:16px 12px; background:var(--surface); border:1px solid var(--line); border-radius:16px; }
+.group-panel-title { display:flex; align-items:center; justify-content:space-between; padding:0 8px 12px; font-size:14px; font-weight:700; border-bottom:1px solid var(--line); }
+.group-item { width:100%; display:flex; align-items:center; justify-content:space-between; margin-top:6px; padding:7px 5px 7px 9px; border:0; border-radius:9px; background:transparent; color:#687083; cursor:pointer; text-align:left; }
+.group-item span { display:flex; align-items:center; gap:8px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }.group-item b { color:#9aa2af; font-size:12px; margin-left:3px; }.group-item:hover { background:#f7f8fb; }.group-item.active { background:#eef1ff; color:var(--primary); font-weight:600; }.management-main { flex:1; min-width:0; }
+.group-actions { display:flex; align-items:center; flex:0 0 auto; opacity:.45; }.group-item:hover .group-actions, .group-item.active .group-actions { opacity:1; }.group-actions .el-button { margin:0; padding:3px; color:inherit; }
+:global(.dark) .group-item { color:#c7ccd6; }.dark .group-item:hover { background:#2a303a; }.dark .group-item.active { background:#303b63; color:#b7c5ff; }
+@media (max-width: 900px) { .management-split { flex-direction:column; }.group-panel { width:100%; flex-basis:auto; }.group-item { display:inline-flex; width:auto; min-width:150px; margin-right:5px; } }
 
 .group-stat {
   padding: 4px 0;

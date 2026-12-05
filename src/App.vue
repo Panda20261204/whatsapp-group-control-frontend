@@ -5,8 +5,52 @@
 </template>
 
 <script setup>
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElConfigProvider } from 'element-plus'
+import { ElMessageBox } from 'element-plus'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
+
+const BUILD_ID = import.meta.env.VITE_BUILD_ID || 'local'
+const promptedBuild = ref('')
+const updatePromptOpen = ref(false)
+let updateTimer
+
+const checkForUpdate = async () => {
+  if (updatePromptOpen.value) return
+  try {
+    const response = await fetch(`/build-info.json?check=${Date.now()}`, { cache: 'no-store' })
+    if (!response.ok) return
+    const { buildId } = await response.json()
+    if (!buildId || buildId === BUILD_ID || promptedBuild.value === buildId) return
+
+    promptedBuild.value = buildId
+    updatePromptOpen.value = true
+    ElMessageBox.confirm(
+      '系统检测到新的更新内容，刷新后加载最新资源。',
+      '发现系统更新',
+      {
+        confirmButtonText: '立即刷新',
+        cancelButtonText: '稍后再说',
+        type: 'info'
+      }
+    ).then(() => window.location.reload()).catch(() => {
+      updatePromptOpen.value = false
+    })
+  } catch {
+    // 更新检查失败不影响当前页面使用，下一次轮询继续检查。
+  }
+}
+
+onMounted(() => {
+  checkForUpdate()
+  updateTimer = window.setInterval(checkForUpdate, 30000)
+  document.addEventListener('visibilitychange', checkForUpdate)
+})
+
+onBeforeUnmount(() => {
+  window.clearInterval(updateTimer)
+  document.removeEventListener('visibilitychange', checkForUpdate)
+})
 </script>
 
 <style>
@@ -19,6 +63,80 @@ html,
 body,
 #app {
   height: 100%;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  color: #17233c;
+  background: #f5f6f8;
 }
+
+:root {
+  --brand: #5b7cfa;
+  --brand-dark: #1e3155;
+  --ink: #202535;
+  --muted: #9298a5;
+  --line: #e8eaf0;
+  --surface: #ffffff;
+  --page: #f5f6f8;
+}
+
+::selection { background: rgba(40, 120, 255, .18); }
+.el-card { border: 1px solid var(--line) !important; border-radius: 16px !important; box-shadow: 0 5px 18px rgba(29, 43, 73, .04) !important; }
+.el-button--primary { --el-button-bg-color: var(--brand); --el-button-border-color: var(--brand); --el-button-hover-bg-color: #6d89fb; --el-button-hover-border-color: #6d89fb; border-radius:9px; }
+.el-input__wrapper, .el-select__wrapper { box-shadow: 0 0 0 1px #dfe6f1 inset !important; border-radius: 9px; }
+.el-input__wrapper.is-focus, .el-select__wrapper.is-focused { box-shadow: 0 0 0 1px var(--brand) inset, 0 0 0 3px rgba(40, 120, 255, .10) !important; }
+.el-card__header { padding:18px 22px !important; color:var(--ink); font-size:15px; font-weight:650; border-bottom-color:var(--line) !important; }
+.el-card__body { padding:22px !important; }
+.el-table { --el-table-header-bg-color:#f7f9fc; --el-table-row-hover-bg-color:#f5f8ff; --el-table-border-color:var(--line); color:var(--ink); }
+.el-table th.el-table__cell { color:#6d7d98; font-weight:600; font-size:12px; }
+.el-table td.el-table__cell { font-size:13px; }
+.el-table--border .el-table__inner-wrapper::after, .el-table--border::after { background-color:var(--line); }
+.el-dialog { border-radius:16px !important; overflow:hidden; }
+.el-dialog__header { padding:20px 24px 16px !important; margin-right:0 !important; border-bottom:1px solid var(--line); }
+.el-dialog__body { padding:22px 24px !important; }
+.el-dialog__footer { padding:14px 24px 20px !important; border-top:1px solid var(--line); }
+.el-pagination { justify-content:flex-end; margin-top:18px; }
+.el-tag { border-radius:6px; }
+.el-empty { padding:36px 0; }
+.el-form-item__label { font-weight:600; color:#4f5563; }
+.el-dialog { padding:24px !important; }
+.el-dialog__header { padding:0 0 18px !important; border-bottom:0; }
+.el-dialog__body { padding:12px 0 0 !important; }
+.el-dialog__footer { padding:18px 0 0 !important; border-top:0; }
+.settings-drawer .el-drawer__header { margin:0; padding:24px 26px; border-bottom:1px solid var(--line); }
+.settings-drawer .el-drawer__body { padding:24px 26px; }
+.settings-drawer .el-drawer__footer { padding:16px 26px 22px; border-top:1px solid var(--line); }
+.dark body, .dark #app { background:#16181d; color:#e5e7eb; }
+.dark .sidebar, .dark .header, .dark .el-card, .dark .settings-drawer .el-drawer { background:#202329; color:#e5e7eb; }
+.dark .main-content { background:#16181d; }
+.dark .header-title h2, .dark .logo b { color:#e5e7eb; }
+.dark .menu .el-sub-menu__title, .dark .menu .el-menu-item { color:#c7ccd6; }
+.dark { --line:#353a45; --surface:#202329; --page:#16181d; --ink:#e5e7eb; --muted:#9aa3b2; }
+.dark .el-input__wrapper, .dark .el-select__wrapper, .dark .el-textarea__inner { background:#252a32; box-shadow:0 0 0 1px #3a414d inset !important; color:#e5e7eb; }
+.dark .el-input__inner, .dark .el-textarea__inner, .dark .el-select__placeholder, .dark .el-select__selected-item { color:#e5e7eb; }
+.dark .el-card, .dark .el-dialog, .dark .el-message-box, .dark .el-popover, .dark .el-dropdown-menu { background:#202329; color:#e5e7eb; border-color:#353a45; }
+.dark .el-card__header, .dark .el-dialog__header, .dark .el-dialog__footer { color:#e5e7eb; border-color:#353a45 !important; }
+.dark .el-table, .dark .el-table__expanded-cell, .dark .el-table tr, .dark .el-table th.el-table__cell { background:#202329; color:#e5e7eb; }
+.dark .el-table th.el-table__cell { background:#292e37; color:#aeb7c6; }
+.dark .el-table td.el-table__cell, .dark .el-table th.el-table__cell.is-leaf { border-color:#353a45; }
+.dark .el-table--enable-row-hover .el-table__body tr:hover > td.el-table__cell { background:#2a303a; }
+.dark .el-form-item__label, .dark .breadcrumb strong, .dark .username { color:#e5e7eb; }
+.dark .header-right > .el-button { background:#252a32; border-color:#3a414d; color:#d5dbe5; }
+.dark .el-dropdown-menu__item { color:#d5dbe5; }
+.dark .el-dropdown-menu__item:hover { background:#2a303a; color:#fff; }
+.dark .el-overlay { background-color:rgba(0,0,0,.68); }
+.dark .settings-drawer.el-drawer { background:#202329 !important; color:#e5e7eb; }
+.dark .settings-drawer .el-drawer__header, .dark .settings-drawer .el-drawer__body, .dark .settings-drawer .el-drawer__footer { background:#202329; color:#e5e7eb; border-color:#353a45; }
+.dark .settings-drawer .settings-card { background:#202329 !important; border-color:#353a45 !important; color:#e5e7eb; }
+.dark .settings-drawer .theme-options button { background:#252a32 !important; border-color:#3a414d !important; color:#c7ccd6; }
+.dark .settings-drawer .theme-options button.active { background:#303b63 !important; color:#b7c5ff; }
+.dark .page-heading h2, .dark .page-heading span, .dark .table-card { color:#e5e7eb; }
+.dark .layout-container { background:#16181d !important; }
+.dark .layout-container > .el-container { background:#16181d !important; }
+.dark .layout-container .sidebar { background:#202329 !important; border-right-color:#353a45 !important; }
+.dark .layout-container .header { background:#16181d !important; border-bottom-color:#353a45 !important; }
+.dark .layout-container .main-content { background:#16181d !important; color:#e5e7eb; }
+.dark .layout-container .logo b { color:#7ea4ff !important; }
+.dark .layout-container .header-title h2, .dark .layout-container .breadcrumb strong { color:#e5e7eb !important; }
+.dark .layout-container .menu :is(.el-sub-menu__title, .el-menu-item) { color:#c7ccd6 !important; }
+.dark .layout-container .menu :is(.el-sub-menu__title:hover, .el-menu-item:hover) { background:#2a303a !important; color:#fff !important; }
+.dark .layout-container .menu .el-menu-item.is-active { background:#303b63 !important; color:#b7c5ff !important; }
 </style>
