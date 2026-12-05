@@ -24,7 +24,7 @@
             <el-form-item v-if="needsDevice" label="设备序列号"><el-input v-model="serialNumber" placeholder="云手机唯一序列号" /></el-form-item>
             <el-form-item label="Subject"><el-input v-model="commandSubject" /></el-form-item>
             <el-form-item label="Payload"><el-input v-model="commandPayload" type="textarea" :rows="13" /></el-form-item>
-            <el-form-item><el-button type="primary" :loading="sending" @click="sendCommand">发送命令并等待响应</el-button></el-form-item>
+            <el-form-item><el-button type="primary" :loading="sending" @click="sendCommand">发布命令</el-button></el-form-item>
           </el-form>
         </el-card>
       </el-col>
@@ -45,7 +45,7 @@
           </el-form>
         </el-card>
         <el-card v-if="lastResult" class="page-card result-card">
-          <template #header><b>最近响应</b></template>
+          <template #header><b>最近结果</b></template>
           <pre>{{ JSON.stringify(lastResult, null, 2) }}</pre>
         </el-card>
         <el-card class="page-card">
@@ -170,7 +170,7 @@ const applyEventTemplate = () => {
 const loadStatus = async () => { loadingStatus.value = true; try { const res = await api.get('/cloudphone/test/status'); Object.assign(status.value, res.data || {}) } catch (e) { ElMessage.error(e.message || '获取连接状态失败') } finally { loadingStatus.value = false } }
 const loadContainers = async () => { try { const res = await api.get('/containers/list'); containers.value = res.data || []; if (!containerNumber.value && containers.value.length) containerNumber.value = containers.value[0].containerNumber; if (!subscriptionContainer.value && containers.value.length) subscriptionContainer.value = containers.value[0].containerNumber; applySubscriptionSubject() } catch (e) { ElMessage.error(e.message || '获取容器失败') } }
 const parse = (value) => { try { return JSON.parse(value || '{}') } catch { ElMessage.error('Payload 不是有效 JSON'); return null } }
-const sendCommand = async () => { const payload = parse(commandPayload.value); if (!payload) return; if (needsDevice.value && !serialNumber.value) { ElMessage.warning('请输入设备序列号'); return } sending.value = true; try { const res = await api.post('/cloudphone/test/command', { subject: commandSubject.value, payload }); lastResult.value = res.data; ElMessage.success('命令已发送') } catch (e) { lastResult.value = e; ElMessage.error(e.message || '命令发送失败') } finally { sending.value = false } }
+const sendCommand = async () => { const payload = parse(commandPayload.value); if (!payload) return; if (needsDevice.value && !serialNumber.value) { ElMessage.warning('请输入设备序列号'); return } sending.value = true; try { const res = await api.post('/cloudphone/test/command', { subject: commandSubject.value, payload }); lastResult.value = res.data; ElMessage.success('命令已发布') } catch (e) { lastResult.value = e; ElMessage.error(e.message || '命令发布失败') } finally { sending.value = false } }
 const publishEvent = async () => { const payload = parse(eventPayload.value); if (!payload) return; publishing.value = true; try { const res = await api.post('/cloudphone/test/event', { subject: eventSubject.value, payload }); lastResult.value = res.data; ElMessage.success('事件已发布') } catch (e) { lastResult.value = e; ElMessage.error(e.message || '事件发布失败') } finally { publishing.value = false } }
 const pollSubscriptionMessages = async () => {
   if (!subscriptionId.value) return
