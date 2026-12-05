@@ -26,17 +26,21 @@
 
         <div class="toolbar-groups">
           <div class="toolbar-group">
-            <span class="toolbar-group-label">状态</span>
+            <span class="toolbar-group-label">账号状态</span>
             <el-button type="success" plain @click="handleBatchOnline" :disabled="selectedAccounts.length === 0"
               :loading="batchOnlineLoading" size="default">
               <el-icon><Promotion /></el-icon>批量上线
             </el-button>
-            <el-button type="success" plain @click="showGroupOnlineDialog = true" size="default">
-              <el-icon><Promotion /></el-icon>容器上线
-            </el-button>
             <el-button type="danger" plain @click="handleBatchOffline" :disabled="selectedAccounts.length === 0"
               :loading="batchOfflineLoading" size="default">
               <el-icon><SwitchButton /></el-icon>批量下线
+            </el-button>
+          </div>
+
+          <div class="toolbar-group">
+            <span class="toolbar-group-label">容器状态</span>
+            <el-button type="success" plain @click="showGroupOnlineDialog = true" size="default">
+              <el-icon><Promotion /></el-icon>容器上线
             </el-button>
             <el-button type="danger" plain @click="showGroupOfflineDialog = true" size="default">
               <el-icon><SwitchButton /></el-icon>容器下线
