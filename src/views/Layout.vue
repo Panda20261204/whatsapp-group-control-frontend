@@ -13,10 +13,16 @@
               <MenuIcon :icon="group.icon" :color="group.color" />
               <span>{{ group.title }}</span>
             </template>
-            <el-menu-item v-for="item in group.items" :key="item.path" :index="'/' + item.path">
-              <MenuIcon :icon="item.meta.icon" :color="item.meta.menuColor || group.color" />
-              <span>{{ item.meta.title }}</span>
-            </el-menu-item>
+            <template v-for="item in group.items" :key="item.path || item.key">
+              <el-menu-item v-if="!item.children" :index="'/' + item.path">
+                <MenuIcon :icon="item.meta.icon" :color="item.meta.menuColor || group.color" />
+                <span>{{ item.meta.title }}</span>
+              </el-menu-item>
+              <el-sub-menu v-else class="nested-menu-item" :index="'submenu-' + item.key">
+                <template #title><MenuIcon :icon="item.icon" :color="item.color || group.color" /><span>{{ item.title }}</span></template>
+                <el-menu-item v-for="child in item.children" class="nested-menu-child" :key="child.path" :index="'/' + child.path"><MenuIcon :icon="child.meta.icon" :color="child.meta.menuColor || group.color" /><span>{{ child.meta.title }}</span></el-menu-item>
+              </el-sub-menu>
+            </template>
           </el-sub-menu>
 
         </el-menu>
@@ -75,7 +81,7 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { UserFilled, ArrowDown, User, SwitchButton, DataLine, Iphone, ChatDotRound, Promotion, Connection, Setting, FullScreen } from '@element-plus/icons-vue'
+import { UserFilled, ArrowDown, User, SwitchButton, DataLine, Iphone, ChatDotRound, Promotion, Connection, Setting, FullScreen, Monitor } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import MenuIcon from '@/components/MenuIcon.vue'
 import SystemSettings from '@/components/SystemSettings.vue'
@@ -111,19 +117,28 @@ const menuGroups = computed(() => {
   const groups = [
     { key: 'workspace', title: '工作台', icon: DataLine, color: '#64748b' },
     { key: 'accounts', title: '账号中心', icon: Iphone, color: '#0f766e' },
+    { key: 'devices', title: '设备管理', icon: Monitor, color: '#2563eb' },
     { key: 'messages', title: '消息中心', icon: ChatDotRound, color: '#2563eb' },
     { key: 'tasks', title: '任务中心', icon: Promotion, color: '#8b5cf6' },
     { key: 'groups', title: '群组运营', icon: Connection, color: '#0891b2' },
     { key: 'system', title: '系统管理', icon: Setting, color: '#a65d06' },
   ]
   return groups
-    .map(group => ({ ...group, items: menuList.value.filter(item => item.meta?.group === group.key) }))
+    .map(group => {
+      const routes = menuList.value.filter(item => item.meta?.group === group.key && !item.meta?.menuParent)
+      if (group.key !== 'devices') return { ...group, items: routes }
+      const platformChildren = menuList.value.filter(item => item.meta?.group === group.key && item.meta?.menuParent === 'platform-maintenance')
+      return { ...group, items: [...routes, ...(platformChildren.length ? [{ key: 'platform-maintenance', title: '租号平台维护', icon: Connection, color: '#0891b2', children: platformChildren }] : [])] }
+    })
     .filter(group => group.items.length)
 })
 
 const openedGroups = computed(() => {
-  const activeGroup = menuList.value.find(item => item.path === route.path.replace(/^\//, ''))?.meta?.group
-  return activeGroup ? [`group-${activeGroup}`] : ['group-workspace']
+  const activeItem = menuList.value.find(item => item.path === route.path.replace(/^\//, ''))
+  const activeGroup = activeItem?.meta?.group
+  const opened = activeGroup ? [`group-${activeGroup}`] : ['group-workspace']
+  if (activeItem?.meta?.menuParent) opened.push(`submenu-${activeItem.meta.menuParent}`)
+  return opened
 })
 
 const fullscreen = () => document.documentElement.requestFullscreen?.()
@@ -259,6 +274,10 @@ const handleCommand = async (command) => {
 .menu :deep(.el-sub-menu__title) { color:#687083 !important; margin:3px 0; }
 .menu :deep(.el-sub-menu__title:hover), .menu :deep(.el-sub-menu.is-opened > .el-sub-menu__title) { background:#f7f8fb; color:#4f6ff2 !important; }
 .menu :deep(.el-sub-menu .el-menu-item) { padding-left:32px !important; color:#687083; }
+.menu :deep(.nested-menu-item > .el-sub-menu__title) { padding-left:32px !important; margin:3px 0 !important; }
+.menu :deep(.nested-menu-child) { padding-left:64px !important; }
+.menu :deep(.el-sub-menu > .el-menu > .el-sub-menu__title) { padding-left:32px !important; }
+.menu :deep(.el-sub-menu > .el-menu > .el-sub-menu > .el-menu > .el-menu-item) { padding-left:64px !important; }
 .menu :deep(.el-menu-item) { margin:3px 0; color:#687083; }
 .menu :deep(.el-menu-item:hover) { background:#f7f8fb; }
 .menu :deep(.el-menu-item.is-active) { background:#eef1ff; color:var(--primary); font-weight:600; box-shadow:none; }

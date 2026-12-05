@@ -1,0 +1,137 @@
+<template>
+  <div class="test-page">
+    <el-card class="page-card">
+      <div class="heading">
+        <div><h3>云手机接口测试</h3><p>测试独立云手机 NATS 的命令下发和事件回传</p></div>
+        <el-button :loading="loadingStatus" @click="loadStatus"><el-icon><Refresh /></el-icon>刷新连接状态</el-button>
+      </div>
+      <el-alert :type="status.connected ? 'success' : 'warning'" :title="status.connected ? '云手机 NATS 已连接' : '云手机 NATS 未连接'" show-icon>
+        <template #default>Provider：{{ status.provider }}　地址：{{ status.url || '未配置' }}</template>
+      </el-alert>
+    </el-card>
+
+    <el-row :gutter="16">
+      <el-col :span="14">
+        <el-card class="page-card">
+          <template #header><b>命令接口测试</b></template>
+          <el-form label-width="100px">
+            <el-form-item label="Provider"><el-input v-model="provider" /></el-form-item>
+            <el-form-item label="接口">
+              <el-select v-model="command" style="width:100%" @change="applyCommandTemplate">
+                <el-option v-for="item in commands" :key="item.value" :label="item.label" :value="item.value" />
+              </el-select>
+            </el-form-item>
+            <el-form-item v-if="needsDevice" label="设备序列号"><el-input v-model="serialNumber" placeholder="云手机唯一序列号" /></el-form-item>
+            <el-form-item label="Subject"><el-input v-model="commandSubject" /></el-form-item>
+            <el-form-item label="Payload"><el-input v-model="commandPayload" type="textarea" :rows="13" /></el-form-item>
+            <el-form-item><el-button type="primary" :loading="sending" @click="sendCommand">发送命令并等待响应</el-button></el-form-item>
+          </el-form>
+        </el-card>
+      </el-col>
+      <el-col :span="10">
+        <el-card class="page-card">
+          <template #header><b>事件回传模拟</b></template>
+          <p class="hint">用于模拟云手机向本系统回传的设备状态、注册结果和消息结果。</p>
+          <el-form label-width="86px">
+            <el-form-item label="事件类型">
+              <el-select v-model="eventType" style="width:100%" @change="applyEventTemplate">
+                <el-option v-for="item in events" :key="item.value" :label="item.label" :value="item.value" />
+              </el-select>
+            </el-form-item>
+            <el-form-item label="Subject"><el-input v-model="eventSubject" readonly /></el-form-item>
+            <el-form-item label="Payload"><el-input v-model="eventPayload" type="textarea" :rows="16" /></el-form-item>
+            <el-form-item><el-button type="warning" :loading="publishing" @click="publishEvent">发布事件</el-button></el-form-item>
+          </el-form>
+        </el-card>
+        <el-card v-if="lastResult" class="page-card result-card">
+          <template #header><b>最近响应</b></template>
+          <pre>{{ JSON.stringify(lastResult, null, 2) }}</pre>
+        </el-card>
+      </el-col>
+    </el-row>
+  </div>
+</template>
+
+<script setup>
+import { computed, onMounted, ref } from 'vue'
+import { ElMessage } from 'element-plus'
+import { Refresh } from '@element-plus/icons-vue'
+import api from '@/api'
+
+const status = ref({ connected: false, provider: 'default', url: '' })
+const loadingStatus = ref(false)
+const sending = ref(false)
+const publishing = ref(false)
+const lastResult = ref(null)
+const provider = ref('default')
+const serialNumber = ref('')
+const command = ref('device.power.set')
+const commandPayload = ref('')
+const commandSubject = computed(() => command.value === 'message.send'
+  ? `cloudphone.v1.cmd.${provider.value}.message.send`
+  : `cloudphone.v1.cmd.${provider.value}.device.${serialNumber.value || '<serialNumber>'}.${command.value}`)
+const needsDevice = computed(() => command.value !== 'message.send')
+const commands = [
+  { label: '设备开关机 power.set', value: 'device.power.set' },
+  { label: '刷新设备 refresh', value: 'device.refresh' },
+  { label: '设备截图 screenshot', value: 'device.screenshot' },
+  { label: '开始注册 register.start', value: 'device.register.start' },
+  { label: '停止注册 register.stop', value: 'device.register.stop' },
+  { label: '推送 OTP otp.push', value: 'device.otp.push' },
+  { label: '下发 WS 关联验证码 ws.link.code', value: 'device.ws.link.code' },
+  { label: '发送消息 message.send', value: 'message.send' },
+]
+const eventType = ref('task.completed')
+const eventSubject = computed(() => `cloudphone.v1.event.${provider.value}.${eventType.value}`)
+const eventPayload = ref('')
+const events = [
+  { label: '设备状态批量回传', value: 'device.status.batch' },
+  { label: '网页关联状态回传', value: 'device.web-status' },
+  { label: '容器配额回传', value: 'container.capacity' },
+  { label: '注册任务已接收', value: 'task.accepted' },
+  { label: '注册任务进度', value: 'task.progress' },
+  { label: '注册任务成功', value: 'task.completed' },
+  { label: '注册任务失败', value: 'task.failed' },
+  { label: '消息已接收', value: 'message.accepted' },
+  { label: '消息发送成功', value: 'message.sent' },
+  { label: '消息发送失败', value: 'message.failed' },
+]
+
+const templates = {
+  'device.power.set': { type: 'device.power.set', version: 1, payload: { status: 'online' } },
+  'device.refresh': { type: 'device.refresh', version: 1, payload: {} },
+  'device.screenshot': { type: 'device.screenshot', version: 1, payload: {} },
+  'device.register.start': { type: 'device.register.start', version: 1, provider: 'default', deviceId: '', payload: { taskId: '', detailId: '', phoneNumber: '', country: 'BR', app: 'whatsapp' } },
+  'device.register.stop': { type: 'device.register.stop', version: 1, payload: { taskId: '', detailId: '' } },
+  'device.otp.push': { type: 'device.otp.push', version: 1, payload: { taskId: '', detailId: '', phoneNumber: '', otp: '123456' } },
+  'device.ws.link.code': { type: 'device.ws.link.code', version: 1, provider: 'default', deviceId: '', payload: { phoneNumber: '', verificationCode: 'ABCD-EFGH', expiresAt: new Date(Date.now() + 120000).toISOString() } },
+  'message.send': { type: 'message.send', version: 1, provider: 'default', payload: { senderNumber: '', receiverNumber: '', content: '', messageType: 'text' } },
+}
+
+const applyCommandTemplate = () => { commandPayload.value = JSON.stringify(templates[command.value], null, 2) }
+const applyEventTemplate = () => {
+  const common = { version: 1, provider: provider.value, timestamp: new Date().toISOString(), payload: {} }
+  const payloads = {
+    'device.status.batch': { reportedAt: new Date().toISOString(), devices: [{ deviceId: serialNumber.value, serialNumber: serialNumber.value, containerNumber: 'container-001', deviceStatus: 'online', agentStatus: 'online' }] },
+    'device.web-status': { deviceId: serialNumber.value, serialNumber: serialNumber.value, webStatus: 'linked' },
+    'container.capacity': { containerNumber: 'container-001', onlineCount: 1, onlineLimit: 5, availableSlots: 4 },
+    'task.accepted': { taskId: '', detailId: '', deviceId: serialNumber.value, status: 'accepted' },
+    'task.progress': { taskId: '', detailId: '', deviceId: serialNumber.value, status: 'running', progress: 50 },
+    'task.completed': { taskId: '', detailId: '', deviceId: serialNumber.value, status: 'completed' },
+    'task.failed': { taskId: '', detailId: '', deviceId: serialNumber.value, status: 'failed', errorCode: 'TEST_FAILED', errorMessage: '测试失败' },
+    'message.accepted': { messageId: 'msg-test-001', requestId: 'req-test-001', status: 'queued' },
+    'message.sent': { messageId: 'msg-test-001', requestId: 'req-test-001', senderNumber: '', receiverNumber: '', content: '测试消息', status: 'sent' },
+    'message.failed': { messageId: 'msg-test-001', requestId: 'req-test-001', senderNumber: '', receiverNumber: '', content: '测试消息', status: 'failed', errorCode: 'TEST_FAILED', errorMessage: '测试失败' },
+  }
+  eventPayload.value = JSON.stringify({ ...common, type: eventType.value, payload: payloads[eventType.value] }, null, 2)
+}
+const loadStatus = async () => { loadingStatus.value = true; try { const res = await api.get('/cloudphone/test/status'); Object.assign(status.value, res.data || {}); provider.value = res.data?.provider || provider.value } catch (e) { ElMessage.error(e.message || '获取连接状态失败') } finally { loadingStatus.value = false } }
+const parse = (value) => { try { return JSON.parse(value || '{}') } catch { ElMessage.error('Payload 不是有效 JSON'); return null } }
+const sendCommand = async () => { const payload = parse(commandPayload.value); if (!payload) return; if (needsDevice.value && !serialNumber.value) { ElMessage.warning('请输入设备序列号'); return } sending.value = true; try { const res = await api.post('/cloudphone/test/command', { subject: commandSubject.value, payload }); lastResult.value = res.data; ElMessage.success('命令已发送') } catch (e) { lastResult.value = e; ElMessage.error(e.message || '命令发送失败') } finally { sending.value = false } }
+const publishEvent = async () => { const payload = parse(eventPayload.value); if (!payload) return; publishing.value = true; try { const res = await api.post('/cloudphone/test/event', { subject: eventSubject.value, payload }); lastResult.value = res.data; ElMessage.success('事件已发布') } catch (e) { lastResult.value = e; ElMessage.error(e.message || '事件发布失败') } finally { publishing.value = false } }
+onMounted(() => { applyCommandTemplate(); applyEventTemplate(); loadStatus() })
+</script>
+
+<style scoped>
+.test-page { min-height: 100%; }.page-card { margin-bottom: 16px; }.heading { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }.heading h3 { margin:0 0 6px; font-size:18px; }.heading p,.hint { margin:0 0 12px; color:var(--muted,#9aa2af); font-size:13px; }.result-card pre { max-height:360px; overflow:auto; margin:0; padding:12px; background:#111827; color:#d1fae5; border-radius:8px; font-size:12px; white-space:pre-wrap; }
+</style>

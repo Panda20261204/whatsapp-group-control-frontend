@@ -643,14 +643,17 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, onBeforeUnmount, computed, nextTick } from 'vue'
+import { ref, reactive, onMounted, onBeforeUnmount, computed, nextTick, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Refresh } from '@element-plus/icons-vue'
+import { useRoute } from 'vue-router'
 import nurtureApi from '@/api/nurture'
 import api from '@/api'
 import dayjs from 'dayjs'
 
 const accountStatuses = ref({})
+const route = useRoute()
+const executionMode = computed(() => route.meta?.nurtureMode || 'web')
 const sessionList = ref([])
 const sessionListPage = ref(1)
 const sessionListPageSize = ref(20)
@@ -899,6 +902,7 @@ const fetchTasks = async () => {
     try {
         const params = { page: page.value, page_size: pageSize.value }
         if (filterStatus.value) params.status = filterStatus.value
+        params.mode = executionMode.value
         const res = await nurtureApi.getTasks(params)
         if (res.code === 0) {
             tasks.value = res.data.data || []
@@ -932,7 +936,7 @@ const handleCreate = async () => {
 
     creating.value = true
     try {
-        const res = await nurtureApi.createTask(createForm)
+        const res = await nurtureApi.createTask({ ...createForm, executionMode: executionMode.value })
         if (res.code === 0) {
             ElMessage.success('任务创建成功')
             showCreateDialog.value = false
@@ -1152,6 +1156,11 @@ const refreshDetail = () => {
 
 onMounted(() => {
     fetchAccountGroups()
+    fetchTasks()
+})
+
+watch(executionMode, () => {
+    page.value = 1
     fetchTasks()
 })
 

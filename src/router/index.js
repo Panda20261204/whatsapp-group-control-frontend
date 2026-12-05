@@ -20,6 +20,7 @@ import {
   UserFilled,
   Menu as MenuIcon,
   Lock,
+  Monitor,
 } from "@element-plus/icons-vue";
 
 const routes = [
@@ -65,6 +66,24 @@ const routes = [
         meta: { title: "代理管理", icon: Connection, roles: [1], group: "accounts" }, // 仅管理员
       },
       {
+        path: "devices",
+        name: "Devices",
+        component: () => import("@/views/Devices.vue"),
+        meta: { title: "云手机管理", icon: Monitor, roles: [1], group: "devices" },
+      },
+      {
+        path: "cloudphone-test",
+        name: "CloudPhoneTest",
+        component: () => import("@/views/CloudPhoneTest.vue"),
+        meta: { title: "云手机接口测试", icon: Setting, roles: [1], group: "devices" },
+      },
+      {
+        path: "registration-tasks",
+        name: "RegistrationTasks",
+        component: () => import("@/views/RegistrationTasks.vue"),
+        meta: { title: "注册任务", icon: Document, roles: [1], group: "devices" },
+      },
+      {
         path: "targets",
         name: "TargetAccounts",
         component: () => import("@/views/TargetAccounts.vue"),
@@ -83,10 +102,21 @@ const routes = [
         meta: { title: "互聊任务", icon: ChatLineSquare, roles: [1, 2], group: "tasks" },
       },
       {
-        path: "nurture",
-        name: "Nurture",
+        path: "nurture/web",
+        name: "NurtureWeb",
         component: () => import("@/views/Nurture.vue"),
-        meta: { title: "养号任务", icon: Sunny, roles: [1, 2], group: "tasks" },
+        meta: { title: "养号任务-网页", icon: Sunny, roles: [1, 2], group: "tasks", nurtureMode: "web" },
+      },
+      {
+        path: "nurture/device",
+        name: "NurtureDevice",
+        component: () => import("@/views/Nurture.vue"),
+        meta: { title: "养号任务-真机", icon: Monitor, roles: [1, 2], group: "tasks", nurtureMode: "device" },
+      },
+      {
+        path: "nurture",
+        redirect: "/nurture/web",
+        meta: { hidden: true },
       },
       {
         path: "check-whatsapp",
@@ -165,6 +195,12 @@ const routes = [
         name: "Permissions",
         component: () => import("@/views/Permissions.vue"),
         meta: { title: "系统权限", icon: Lock, roles: [1], group: "system" },
+      },
+      {
+        path: "platform-settings",
+        name: "PlatformSettings",
+        component: () => import("@/views/PlatformSettings.vue"),
+        meta: { title: "RentWS", icon: Connection, roles: [1], group: "devices", menuParent: "platform-maintenance" },
       },
     ],
   },
