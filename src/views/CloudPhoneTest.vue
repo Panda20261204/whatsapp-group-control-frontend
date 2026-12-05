@@ -16,7 +16,7 @@
           <template #header><b>命令接口测试</b></template>
           <el-form label-width="100px">
             <el-form-item label="容器"><el-select v-model="containerNumber" placeholder="请选择容器" filterable style="width:100%"><el-option v-for="item in containers" :key="item.containerNumber" :label="item.containerNumber" :value="item.containerNumber" /></el-select></el-form-item>
-            <el-form-item label="平台"><el-input v-model="provider" placeholder="例如 rentws" /></el-form-item>
+            <el-form-item label="平台"><el-input v-model="commandProvider" placeholder="例如 rentws" /></el-form-item>
             <el-form-item label="接口">
               <el-select v-model="command" style="width:100%" @change="applyCommandTemplate">
                 <el-option v-for="item in commands" :key="item.value" :label="item.label" :value="item.value" />
@@ -46,7 +46,7 @@
               </el-select>
             </el-form-item>
             <el-form-item label="容器"><el-select v-model="containerNumber" placeholder="请选择容器" filterable style="width:100%"><el-option v-for="item in containers" :key="item.containerNumber" :label="item.containerNumber" :value="item.containerNumber" /></el-select></el-form-item>
-            <el-form-item label="平台"><el-input v-model="provider" placeholder="例如 rentws" /></el-form-item>
+            <el-form-item label="平台"><el-input v-model="eventProvider" placeholder="例如 rentws" /></el-form-item>
             <el-form-item v-for="field in eventFields" :key="field.key" :label="field.label">
               <el-select v-if="field.type === 'select'" v-model="eventForm[field.key]" style="width:100%">
                 <el-option v-for="option in field.options" :key="option.value" :label="option.label" :value="option.value" />
@@ -113,12 +113,13 @@ const subscribing = ref(false)
 const unsubscribing = ref(false)
 const lastResult = ref(null)
 const containerNumber = ref('')
-const provider = ref('rentws')
+const commandProvider = ref('rentws')
+const eventProvider = ref('rentws')
 const command = ref('device.power.set')
 const commandForm = reactive({ serialNumber: '', status: 'online', taskId: '', detailId: '', phoneNumber: '', country: 'BR', app: 'whatsapp', otp: '123456', verificationCode: 'ABCD-EFGH', expiresAt: '', senderNumber: '', receiverNumber: '', content: '', messageType: 'text' })
 const commandSubject = computed(() => command.value === 'message.send'
-  ? `cloudphone.v1.${provider.value.trim() || '<provider>'}.cmd.${containerNumber.value || '<containerNumber>'}.message.send`
-  : `cloudphone.v1.${provider.value.trim() || '<provider>'}.cmd.${containerNumber.value || '<containerNumber>'}.device.${command.value}`)
+  ? `cloudphone.v1.${commandProvider.value.trim() || '<provider>'}.cmd.${containerNumber.value || '<containerNumber>'}.message.send`
+  : `cloudphone.v1.${commandProvider.value.trim() || '<provider>'}.cmd.${containerNumber.value || '<containerNumber>'}.device.${command.value}`)
 const commands = [
   { label: '设备开关机 power.set', value: 'device.power.set' },
   { label: '刷新设备 refresh', value: 'device.refresh' },
@@ -145,7 +146,7 @@ const commandFieldMap = {
 }
 const commandFields = computed(() => commandFieldMap[command.value] || [])
 const eventType = ref('task.completed')
-const eventSubject = computed(() => `cloudphone.v1.${provider.value.trim() || '<provider>'}.event.${containerNumber.value || '<containerNumber>'}.${eventType.value}`)
+const eventSubject = computed(() => `cloudphone.v1.${eventProvider.value.trim() || '<provider>'}.event.${containerNumber.value || '<containerNumber>'}.${eventType.value}`)
 const eventForm = reactive({ serialNumber: '', deviceStatus: 'online', agentStatus: 'online', taskId: '', detailId: '', status: 'running', progress: 50, errorCode: 'TEST_FAILED', errorMessage: '测试失败', webStatus: 'linked', messageId: 'msg-test-001', requestId: 'req-test-001', senderNumber: '', receiverNumber: '', content: '测试消息', onlineCount: 1, onlineLimit: 5, availableSlots: 4 })
 const events = [
   { label: '设备状态批量回传', value: 'device.status.batch' },
