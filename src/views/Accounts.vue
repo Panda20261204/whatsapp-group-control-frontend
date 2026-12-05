@@ -24,85 +24,68 @@
           <el-option label="未登录" value="false" />
         </el-select>
 
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <!-- 上线类 -->
-          <el-button type="success" plain @click="handleBatchOnline" :disabled="selectedAccounts.length === 0"
-            :loading="batchOnlineLoading" size="default">
-            <el-icon>
-              <Promotion />
-            </el-icon> 批量上线
-          </el-button>
-          <el-button type="success" plain @click="showGroupOnlineDialog = true" size="default">
-            <el-icon><Promotion /></el-icon> 容器上线
-          </el-button>
+        <div class="toolbar-groups">
+          <div class="toolbar-group">
+            <span class="toolbar-group-label">状态</span>
+            <el-button type="success" plain @click="handleBatchOnline" :disabled="selectedAccounts.length === 0"
+              :loading="batchOnlineLoading" size="default">
+              <el-icon><Promotion /></el-icon>批量上线
+            </el-button>
+            <el-button type="success" plain @click="showGroupOnlineDialog = true" size="default">
+              <el-icon><Promotion /></el-icon>容器上线
+            </el-button>
+            <el-button type="danger" plain @click="handleBatchOffline" :disabled="selectedAccounts.length === 0"
+              :loading="batchOfflineLoading" size="default">
+              <el-icon><SwitchButton /></el-icon>批量下线
+            </el-button>
+            <el-button type="danger" plain @click="showGroupOfflineDialog = true" size="default">
+              <el-icon><SwitchButton /></el-icon>容器下线
+            </el-button>
+          </div>
 
-          <!-- 下线类 -->
-          <el-button type="danger" plain @click="handleBatchOffline" :disabled="selectedAccounts.length === 0"
-            :loading="batchOfflineLoading" size="default">
-            <el-icon>
-              <SwitchButton />
-            </el-icon> 批量下线
-          </el-button>
-          <el-button type="danger" plain @click="showGroupOfflineDialog = true" size="default">
-            <el-icon><SwitchButton /></el-icon> 容器下线
-          </el-button>
+          <div class="toolbar-group">
+            <span class="toolbar-group-label">容器与代理</span>
+            <el-button type="warning" plain @click="showBatchGroupDialog = true" :disabled="selectedAccounts.length === 0"
+              size="default">
+              <el-icon><Folder /></el-icon>改容器
+            </el-button>
+            <el-button type="info" plain @click="showBatchProxyDialog = true" :disabled="selectedAccounts.length === 0"
+              size="default">
+              <el-icon><Connection /></el-icon>改代理
+            </el-button>
+            <el-button type="info" plain @click="showGroupProxyDialog = true" size="default">
+              <el-icon><Connection /></el-icon>容器改代理
+            </el-button>
+          </div>
 
-          <!-- 其他操作 -->
-          <el-button type="primary" @click="showBatchAddDialog = true" size="default">
-            <el-icon>
-              <Plus />
-            </el-icon> 批量添加
-          </el-button>
-          <el-button type="success" @click="showImportDialog = true" size="default">
-            <el-icon>
-              <Upload />
-            </el-icon> 批量导入
-          </el-button>
-          <el-button type="warning" plain @click="showBatchGroupDialog = true" :disabled="selectedAccounts.length === 0"
-            size="default">
-            <el-icon><Folder /></el-icon> 改容器
-          </el-button>
-          <el-button type="info" plain @click="showBatchProxyDialog = true" :disabled="selectedAccounts.length === 0"
-            size="default">
-            <el-icon>
-              <Connection />
-            </el-icon> 改代理
-          </el-button>
-          <el-button type="info" plain @click="showGroupProxyDialog = true" size="default">
-            <el-icon><Connection /></el-icon> 容器改代理
-          </el-button>
-          <el-button type="primary" plain @click="showBatchProfileDialog = true"
-            :disabled="selectedAccounts.length === 0" size="default">
-            <el-icon>
-              <Edit />
-            </el-icon> 批量改资料
-          </el-button>
-          <el-button type="primary" plain @click="showGroupProfileDialog = true" size="default">
-            <el-icon><Edit /></el-icon> 容器改资料
-          </el-button>
-          <el-button type="warning" plain @click="handleBatchExport" :disabled="selectedAccounts.length === 0"
-            size="default" v-if="userRole === 1">
-            <el-icon>
-              <Download />
-            </el-icon> 导出
-          </el-button>
-          <el-button @click="fetchAccounts" size="default">
-            <el-icon>
-              <Refresh />
-            </el-icon> 刷新
-          </el-button>
+          <div class="toolbar-group">
+            <span class="toolbar-group-label">资料与导出</span>
+            <el-button type="primary" plain @click="showBatchProfileDialog = true"
+              :disabled="selectedAccounts.length === 0" size="default">
+              <el-icon><Edit /></el-icon>批量改资料
+            </el-button>
+            <el-button type="primary" plain @click="showGroupProfileDialog = true" size="default">
+              <el-icon><Edit /></el-icon>容器改资料
+            </el-button>
+            <el-button type="warning" plain @click="handleBatchExport" :disabled="selectedAccounts.length === 0"
+              size="default" v-if="userRole === 1">
+              <el-icon><Download /></el-icon>导出
+            </el-button>
+          </div>
 
-          <el-button type="danger" plain @click="handleClearReconnectQueue" :loading="clearQueueLoading" size="default">
-            <el-icon>
-              <Delete />
-            </el-icon> 清空重连队列
-          </el-button>
-          <el-button type="danger" @click="handleBatchDelete" :disabled="selectedAccounts.length === 0"
-            :loading="batchDeleteLoading" size="default" v-if="userRole === 1 || userRole === 2">
-            <el-icon>
-              <Delete />
-            </el-icon> 批量删除
-          </el-button>
+          <div class="toolbar-group toolbar-group-maintenance">
+            <span class="toolbar-group-label">维护</span>
+            <el-button @click="fetchAccounts" size="default">
+              <el-icon><Refresh /></el-icon>刷新
+            </el-button>
+            <el-button type="danger" plain @click="handleClearReconnectQueue" :loading="clearQueueLoading" size="default">
+              <el-icon><Delete /></el-icon>清空重连队列
+            </el-button>
+            <el-button type="danger" @click="handleBatchDelete" :disabled="selectedAccounts.length === 0"
+              :loading="batchDeleteLoading" size="default" v-if="userRole === 1 || userRole === 2">
+              <el-icon><Delete /></el-icon>批量删除
+            </el-button>
+          </div>
         </div>
       </div>
     </div>
@@ -635,57 +618,6 @@
       </template>
     </el-dialog>
 
-    <!-- 批量添加账号对话框 -->
-    <el-dialog v-model="showBatchAddDialog" title="批量添加账号" width="600px">
-      <el-form :model="batchAddForm" label-width="100px">
-        <el-form-item label="账号列表" required>
-          <el-input v-model="batchAddForm.accountsText" type="textarea" :rows="10" placeholder="每行一个手机号" />
-          <div style="font-size:12px;color:#999;margin-top:4px;">示例: 8612345678901</div>
-        </el-form-item>
-        <el-form-item label="代理分组" required>
-          <el-select v-model="batchAddForm.proxyGroup" placeholder="请选择代理分组" style="width:100%">
-            <el-option v-for="item in proxyGroups" :key="item.name" :label="item.name + ' (' + item.count + '个)'"
-              :value="item.name" />
-          </el-select>
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="showBatchAddDialog = false">取消</el-button>
-        <el-button type="primary" @click="handleBatchAdd" :loading="batchAddLoading">确定</el-button>
-      </template>
-    </el-dialog>
-
-    <!-- 批量导入对话框 -->
-    <el-dialog v-model="showImportDialog" title="批量导入账号" width="600px">
-      <el-form :model="importForm" label-width="100px">
-        <el-form-item label="账号文件" required>
-          <el-upload ref="uploadRef" :auto-upload="false" multiple accept=".json,.txt" :limit="200"
-            :on-change="handleFileChange" :on-remove="handleFileRemove" :on-exceed="handleExceed">
-            <el-button type="primary" plain><el-icon>
-                <FolderOpened />
-              </el-icon> 选择文件</el-button>
-          </el-upload>
-        </el-form-item>
-        <el-form-item label="代理分组" required>
-          <el-select v-model="importForm.proxyGroup" placeholder="请选择代理分组" style="width:100%">
-            <el-option v-for="item in proxyGroups" :key="item.name" :label="item.name + ' (' + item.count + '个)'"
-              :value="item.name" />
-          </el-select>
-        </el-form-item>
-        <el-form-item v-if="importFiles.length > 0" label="已选文件">
-          <div style="display:flex;flex-wrap:wrap;gap:4px;">
-            <el-tag v-for="(file, index) in importFiles" :key="index" size="small" closable @close="removeFile(index)">
-              {{ file.name }}
-            </el-tag>
-          </div>
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="showImportDialog = false">取消</el-button>
-        <el-button type="primary" @click="handleFileImport" :loading="importing">导入</el-button>
-      </template>
-    </el-dialog>
-
     <!-- 批量改代理对话框 -->
     <el-dialog v-model="showBatchProxyDialog" title="批量改代理" width="450px">
       <el-form label-width="100px">
@@ -949,7 +881,7 @@ import { ref, reactive, onMounted, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { debounce } from 'lodash'
 import {
-  Plus, Refresh, Folder, Picture, Upload, FolderOpened,
+  Plus, Refresh, Folder, Picture, Upload,
   Promotion, SwitchButton, Connection, Download, Delete, Edit, ChatDotRound, CopyDocument, User,
   CircleCloseFilled // ✅ 新增
 } from '@element-plus/icons-vue'
@@ -988,17 +920,12 @@ const sortField = ref('')
 const sortOrder = ref('')
 
 // 弹窗状态
-const showBatchAddDialog = ref(false)
-const showImportDialog = ref(false)
 const showBatchGroupDialog = ref(false)
 const showBatchProxyDialog = ref(false)
 const showGroupProxyDialog = ref(false)
 const showBatchProfileDialog = ref(false)
 const showGroupProfileDialog = ref(false)
 const showQRDialog = ref(false)
-const importing = ref(false)
-const uploadRef = ref(null)
-const importFiles = ref([])
 
 // 分组上线/下线
 const showGroupOnlineDialog = ref(false)
@@ -1037,14 +964,6 @@ const batchOfflineLoading = ref(false)
 // 批量删除
 const batchDeleteLoading = ref(false)
 
-// 批量添加账号
-const batchAddLoading = ref(false)
-const batchAddForm = reactive({
-  accountsText: '',
-  group: '',
-  proxyGroup: ''
-})
-
 // 批量修改资料
 const batchProfileLoading = ref(false)
 const avatarFile = ref(null)
@@ -1067,10 +986,6 @@ const privatePage = ref(1)
 const privatePageSize = ref(20)
 
 // 表单
-const importForm = reactive({
-  proxyGroup: '',
-  accountGroup: ''
-})
 const batchGroupForm = reactive({
   group: ''
 })
@@ -1562,112 +1477,6 @@ const handleBatchDelete = async () => {
     if (e !== 'cancel') ElMessage.error('批量删除失败: ' + (e.message || ''))
   } finally {
     batchDeleteLoading.value = false
-  }
-}
-
-// ============ 批量添加 ============
-const handleBatchAdd = async () => {
-  const accounts = batchAddForm.accountsText.split('\n').map(a => a.trim()).filter(a => a !== '')
-  if (accounts.length === 0) { ElMessage.warning('请输入至少一个手机号'); return }
-  if (!batchAddForm.proxyGroup) { ElMessage.warning('请选择代理分组'); return }
-  batchAddLoading.value = true
-  try {
-    const res = await api.post('/whatsapp/accounts/batch/add', {
-      accounts, proxyGroup: batchAddForm.proxyGroup
-    })
-    if (res.code === 0) {
-      const { success, failed, duplicate, total } = res.data
-      ElMessage.success(`添加完成：成功 ${success} 个，失败 ${failed} 个，重复 ${duplicate} 个，共 ${total} 个`)
-      showBatchAddDialog.value = false
-      batchAddForm.accountsText = ''
-      batchAddForm.proxyGroup = ''
-      fetchAccounts(); fetchAccountGroups(); fetchProxyGroups()
-    }
-  } catch (e) {
-    ElMessage.error('批量添加失败: ' + (e.message || ''))
-  } finally {
-    batchAddLoading.value = false
-  }
-}
-
-// ============ 批量导入 ============
-const handleFileChange = (file) => { importFiles.value.push(file) }
-const handleFileRemove = (file) => {
-  const index = importFiles.value.findIndex(f => f.uid === file.uid)
-  if (index !== -1) importFiles.value.splice(index, 1)
-}
-const removeFile = (index) => { importFiles.value.splice(index, 1) }
-const handleExceed = () => { ElMessage.warning('最多只能选择200个文件') }
-
-const handleFileImport = async () => {
-  if (importFiles.value.length === 0) { ElMessage.warning('请选择账号文件'); return }
-  if (!importForm.proxyGroup) { ElMessage.warning('请选择代理分组'); return }
-  importing.value = true
-  try {
-    const allPhones = []
-    for (const file of importFiles.value) {
-      const content = await new Promise((resolve, reject) => {
-        const reader = new FileReader()
-        reader.onload = (e) => resolve(e.target.result)
-        reader.onerror = reject
-        reader.readAsText(file.raw)
-      })
-      const trimmed = content.trim()
-      let phones = []
-      if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
-        try {
-          const jsonData = JSON.parse(trimmed)
-          if (jsonData.Phone) phones.push(jsonData.Phone)
-          else if (jsonData.data && jsonData.data.Phone) phones.push(jsonData.data.Phone)
-          else if (jsonData.me && jsonData.me.id) {
-            const id = jsonData.me.id
-            const phone = id.split('@')[0].split(':')[0]
-            phones.push(phone)
-          } else if (Array.isArray(jsonData)) {
-            jsonData.forEach(item => {
-              if (item.Phone) phones.push(item.Phone)
-              else if (item.data && item.data.Phone) phones.push(item.data.Phone)
-            })
-          }
-          if (phones.length === 0) {
-            const matches = trimmed.match(/\d{10,15}/g)
-            phones = matches || []
-          }
-        } catch (e) {
-          const matches = trimmed.match(/\d{10,15}/g)
-          phones = matches || []
-        }
-      } else {
-        const lines = trimmed.split('\n').filter(line => line.trim())
-        for (const line of lines) {
-          const parts = line.split(',').map(s => s.trim())
-          const firstPart = parts[0]
-          if (/^\d{10,15}$/.test(firstPart)) phones.push(firstPart)
-          else {
-            const matches = line.match(/\d{10,15}/)
-            if (matches) phones.push(matches[0])
-          }
-        }
-      }
-      allPhones.push(...phones)
-    }
-    const uniquePhones = [...new Set(allPhones)]
-    if (uniquePhones.length === 0) { ElMessage.warning('未能提取到手机号'); importing.value = false; return }
-    const res = await api.post('/whatsapp/accounts/batch/add', {
-      accounts: uniquePhones, proxyGroup: importForm.proxyGroup
-    })
-    if (res.code === 0) {
-      const { success, failed, duplicate, total } = res.data
-      ElMessage.success(`添加完成：成功 ${success} 个，失败 ${failed} 个，重复 ${duplicate} 个，共 ${total} 个`)
-      showImportDialog.value = false
-      importFiles.value = []
-      uploadRef.value?.clearFiles()
-      fetchAccounts(); fetchAccountGroups(); fetchProxyGroups()
-    }
-  } catch (e) {
-    ElMessage.error('导入失败: ' + (e.message || ''))
-  } finally {
-    importing.value = false
   }
 }
 
@@ -2204,6 +2013,13 @@ onMounted(() => {
   gap: 12px;
   margin-bottom: 20px;
 }
+
+.toolbar-groups { display:flex; gap:12px; flex-wrap:wrap; align-items:flex-start; width:100%; }
+.toolbar-group { display:flex; gap:6px; flex-wrap:wrap; align-items:center; padding-right:12px; border-right:1px solid var(--line,#e8ebf0); }
+.toolbar-group:last-child { border-right:0; }
+.toolbar-group-label { color:var(--muted,#7c8798); font-size:12px; margin-right:2px; white-space:nowrap; }
+:global(.dark) .toolbar-group { border-right-color:#353a45; }
+@media (max-width: 1200px) { .toolbar-group { border-right:0; padding-right:0; } }
 
 .group-stat {
   padding: 4px 0;
