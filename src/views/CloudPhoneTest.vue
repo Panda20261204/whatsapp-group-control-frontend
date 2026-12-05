@@ -65,28 +65,31 @@
         <el-card class="page-card">
           <template #header><b>订阅消息测试</b></template>
           <p class="hint">订阅云手机 NATS 消息，支持 <code>*</code> 和 <code>&gt;</code> 通配符。收到的消息会自动显示在下方。</p>
-          <el-form label-width="86px">
-            <el-form-item label="容器"><el-select v-model="subscriptionContainer" placeholder="请选择容器" filterable style="width:100%"><el-option v-for="item in containers" :key="item.containerNumber" :label="item.containerNumber" :value="item.containerNumber" /></el-select></el-form-item>
-            <el-form-item label="平台"><el-input v-model="subscriptionProvider" placeholder="例如 rentws" @input="applySubscriptionSubject" /></el-form-item>
-            <el-form-item label="订阅类型">
-              <el-radio-group v-model="subscriptionKind" @change="applySubscriptionSubject">
-                <el-radio-button label="event">事件回传</el-radio-button>
-                <el-radio-button label="command">命令消息</el-radio-button>
-              </el-radio-group>
-            </el-form-item>
-            <el-form-item label="Subject"><el-input v-model="subscriptionSubject" :disabled="subscribed" /></el-form-item>
-            <el-form-item>
-              <el-button v-if="!subscribed" type="primary" :loading="subscribing" @click="subscribe">开始订阅</el-button>
-              <el-button v-else type="danger" :loading="unsubscribing" @click="unsubscribe">取消订阅</el-button>
-              <el-button :disabled="!subscriptionMessages.length" @click="subscriptionMessages = []">清空消息</el-button>
-              <el-tag v-if="subscribed" type="success" class="subscription-state">订阅中</el-tag>
-            </el-form-item>
-          </el-form>
-          <el-empty v-if="!subscriptionMessages.length" description="暂无订阅消息" :image-size="60" />
-          <div v-else class="subscription-messages">
-            <div v-for="(message, index) in subscriptionMessages" :key="`${message.receivedAt}-${index}`" class="subscription-message">
-              <div class="message-meta"><span>{{ message.subject }}</span><small>{{ message.receivedAt }}</small></div>
-              <pre>{{ JSON.stringify(message.payload, null, 2) }}</pre>
+          <div v-for="(subscription, index) in subscriptions" :key="subscription.key" class="subscription-panel">
+            <div class="subscription-title">平台 {{ index + 1 }} 订阅</div>
+            <el-form label-width="86px">
+              <el-form-item label="容器"><el-select v-model="subscription.container" placeholder="请选择容器" filterable style="width:100%" @change="applySubscriptionSubject(subscription)"><el-option v-for="item in containers" :key="item.containerNumber" :label="item.containerNumber" :value="item.containerNumber" /></el-select></el-form-item>
+              <el-form-item label="平台"><el-input v-model="subscription.provider" placeholder="例如 rentws" @input="applySubscriptionSubject(subscription)" /></el-form-item>
+              <el-form-item label="订阅类型">
+                <el-radio-group v-model="subscription.kind" @change="applySubscriptionSubject(subscription)">
+                  <el-radio-button label="event">事件回传</el-radio-button>
+                  <el-radio-button label="command">命令消息</el-radio-button>
+                </el-radio-group>
+              </el-form-item>
+              <el-form-item label="Subject"><el-input v-model="subscription.subject" :disabled="Boolean(subscription.id)" /></el-form-item>
+              <el-form-item>
+                <el-button v-if="!subscription.id" type="primary" :loading="subscription.loading" @click="subscribe(subscription)">开始订阅</el-button>
+                <el-button v-else type="danger" :loading="subscription.unsubscribing" @click="unsubscribe(subscription)">取消订阅</el-button>
+                <el-button :disabled="!subscription.messages.length" @click="subscription.messages = []">清空消息</el-button>
+                <el-tag v-if="subscription.id" type="success" class="subscription-state">订阅中</el-tag>
+              </el-form-item>
+            </el-form>
+            <el-empty v-if="!subscription.messages.length" description="暂无订阅消息" :image-size="60" />
+            <div v-else class="subscription-messages">
+              <div v-for="(message, messageIndex) in subscription.messages" :key="`${message.receivedAt}-${messageIndex}`" class="subscription-message">
+                <div class="message-meta"><span>{{ message.subject }}</span><small>{{ message.receivedAt }}</small></div>
+                <pre>{{ JSON.stringify(message.payload, null, 2) }}</pre>
+              </div>
             </div>
           </div>
         </el-card>
@@ -169,21 +172,18 @@ const eventFieldMap = {
   'message.failed': [{ key: 'serialNumber', label: '设备序列号' }, { key: 'messageId', label: '消息 ID' }, { key: 'requestId', label: '请求 ID' }, { key: 'errorCode', label: '错误码' }, { key: 'errorMessage', label: '错误描述' }],
 }
 const eventFields = computed(() => eventFieldMap[eventType.value] || [])
-const subscriptionContainer = ref('')
-const subscriptionProvider = ref('rentws')
-const subscriptionKind = ref('event')
-const subscriptionSubject = ref('')
-const subscriptionId = ref('')
-const subscribed = computed(() => Boolean(subscriptionId.value))
-const subscriptionMessages = ref([])
+const subscriptions = reactive([
+  { key: 'platform-1', provider: 'rentws', container: '', kind: 'event', subject: '', id: '', messages: [], loading: false, unsubscribing: false },
+  { key: 'platform-2', provider: 'other-platform', container: '', kind: 'event', subject: '', id: '', messages: [], loading: false, unsubscribing: false },
+])
 let subscriptionTimer
 
 const commandPayload = computed(() => JSON.stringify({ type: command.value, version: 1, payload: commandFields.value.reduce((payload, field) => { const value = commandForm[field.key]; if (value !== '' && value !== undefined && value !== null) payload[field.key] = value; return payload }, {}) }, null, 2))
 const applyCommandTemplate = () => { if (command.value === 'device.ws.link.code' && !commandForm.expiresAt) commandForm.expiresAt = new Date(Date.now() + 120000).toISOString() }
 const applyEventTemplate = () => {}
-const applySubscriptionSubject = () => {
-  const container = subscriptionContainer.value || '<containerNumber>'
-  subscriptionSubject.value = `cloudphone.v1.${subscriptionProvider.value.trim() || '<provider>'}.${subscriptionKind.value === 'event' ? 'event' : 'cmd'}.${container}.>`
+const applySubscriptionSubject = subscription => {
+  const container = subscription.container || '<containerNumber>'
+  subscription.subject = `cloudphone.v1.${subscription.provider.trim() || '<provider>'}.${subscription.kind === 'event' ? 'event' : 'cmd'}.${container}.>`
 }
 const eventPayload = computed(() => {
   const payload = eventFields.value.reduce((result, field) => { const value = eventForm[field.key]; if (value !== '' && value !== undefined && value !== null) result[field.key] = value; return result }, {})
@@ -191,47 +191,44 @@ const eventPayload = computed(() => {
   return JSON.stringify({ type: eventType.value, version: 1, timestamp: new Date().toISOString(), payload }, null, 2)
 })
 const loadStatus = async () => { loadingStatus.value = true; try { const res = await api.get('/cloudphone/test/status'); Object.assign(status.value, res.data || {}) } catch (e) { ElMessage.error(e.message || '获取连接状态失败') } finally { loadingStatus.value = false } }
-const loadContainers = async () => { try { const res = await api.get('/containers/list'); containers.value = res.data || []; if (!containerNumber.value && containers.value.length) containerNumber.value = containers.value[0].containerNumber; if (!subscriptionContainer.value && containers.value.length) subscriptionContainer.value = containers.value[0].containerNumber; applySubscriptionSubject() } catch (e) { ElMessage.error(e.message || '获取容器失败') } }
+const loadContainers = async () => { try { const res = await api.get('/containers/list'); containers.value = res.data || []; if (!containerNumber.value && containers.value.length) containerNumber.value = containers.value[0].containerNumber; subscriptions.forEach(subscription => { if (!subscription.container && containers.value.length) subscription.container = containers.value[0].containerNumber; applySubscriptionSubject(subscription) }) } catch (e) { ElMessage.error(e.message || '获取容器失败') } }
 const parse = value => JSON.parse(value)
 const sendCommand = async () => { sending.value = true; try { const res = await api.post('/cloudphone/test/command', { subject: commandSubject.value, payload: parse(commandPayload.value) }); lastResult.value = res.data; ElMessage.success('命令已发布') } catch (e) { lastResult.value = e; ElMessage.error(e.message || '命令发布失败') } finally { sending.value = false } }
 const publishEvent = async () => { publishing.value = true; try { const res = await api.post('/cloudphone/test/event', { subject: eventSubject.value, payload: parse(eventPayload.value) }); lastResult.value = res.data; ElMessage.success('事件已发布') } catch (e) { lastResult.value = e; ElMessage.error(e.message || '事件发布失败') } finally { publishing.value = false } }
-const pollSubscriptionMessages = async () => {
-  if (!subscriptionId.value) return
+const pollSubscriptionMessages = async subscription => {
+  if (!subscription.id) return
   try {
-    const res = await api.get(`/cloudphone/test/subscribe/${subscriptionId.value}/messages`)
+    const res = await api.get(`/cloudphone/test/subscribe/${subscription.id}/messages`)
     const messages = res.data?.messages || []
-    if (messages.length) subscriptionMessages.value = [...subscriptionMessages.value, ...messages].slice(-100)
+    if (messages.length) subscription.messages = [...subscription.messages, ...messages].slice(-100)
   } catch (e) {
-    if (subscriptionId.value) ElMessage.error(e.message || '读取订阅消息失败')
+    if (subscription.id) ElMessage.error(e.message || '读取订阅消息失败')
   }
 }
-const subscribe = async () => {
-  if (!subscriptionSubject.value.trim()) { ElMessage.warning('请输入订阅 Subject'); return }
-  subscribing.value = true
+const subscribe = async subscription => {
+  if (!subscription.subject.trim()) { ElMessage.warning('请输入订阅 Subject'); return }
+  subscription.loading = true
   try {
-    const res = await api.post('/cloudphone/test/subscribe', { subject: subscriptionSubject.value.trim() })
-    subscriptionId.value = res.data?.subscriptionId || ''
-    subscriptionMessages.value = []
-    subscriptionTimer = window.setInterval(pollSubscriptionMessages, 1000)
+    const res = await api.post('/cloudphone/test/subscribe', { subject: subscription.subject.trim() })
+    subscription.id = res.data?.subscriptionId || ''
+    subscription.messages = []
     ElMessage.success('订阅已建立')
-  } catch (e) { ElMessage.error(e.message || '订阅失败') } finally { subscribing.value = false }
+  } catch (e) { ElMessage.error(e.message || '订阅失败') } finally { subscription.loading = false }
 }
-const unsubscribe = async () => {
-  if (!subscriptionId.value) return
-  unsubscribing.value = true
-  const id = subscriptionId.value
+const unsubscribe = async subscription => {
+  if (!subscription.id) return
+  subscription.unsubscribing = true
+  const id = subscription.id
   try {
     await api.delete(`/cloudphone/test/subscribe/${id}`)
-    subscriptionId.value = ''
-    if (subscriptionTimer) window.clearInterval(subscriptionTimer)
-    subscriptionTimer = undefined
+    subscription.id = ''
     ElMessage.success('订阅已取消')
-  } catch (e) { ElMessage.error(e.message || '取消订阅失败') } finally { unsubscribing.value = false }
+  } catch (e) { ElMessage.error(e.message || '取消订阅失败') } finally { subscription.unsubscribing = false }
 }
-onMounted(() => { applyCommandTemplate(); applyEventTemplate(); applySubscriptionSubject(); loadStatus(); loadContainers() })
-onBeforeUnmount(() => { if (subscriptionTimer) window.clearInterval(subscriptionTimer); if (subscriptionId.value) api.delete(`/cloudphone/test/subscribe/${subscriptionId.value}`).catch(() => {}) })
+onMounted(() => { applyCommandTemplate(); applyEventTemplate(); subscriptions.forEach(applySubscriptionSubject); loadStatus(); loadContainers(); subscriptionTimer = window.setInterval(() => subscriptions.forEach(pollSubscriptionMessages), 1000) })
+onBeforeUnmount(() => { if (subscriptionTimer) window.clearInterval(subscriptionTimer); subscriptions.filter(subscription => subscription.id).forEach(subscription => api.delete(`/cloudphone/test/subscribe/${subscription.id}`).catch(() => {})) })
 </script>
 
 <style scoped>
-.test-page { min-height: 100%; }.page-card { margin-bottom: 16px; }.heading { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }.heading h3 { margin:0 0 6px; font-size:18px; }.heading p,.hint { margin:0 0 12px; color:var(--muted,#9aa2af); font-size:13px; }.result-card pre { max-height:360px; overflow:auto; margin:0; padding:12px; background:#111827; color:#d1fae5; border-radius:8px; font-size:12px; white-space:pre-wrap; }.subscription-state { margin-left: 12px; }.subscription-messages { max-height: 420px; overflow:auto; }.subscription-message { padding: 10px 12px; margin-top: 8px; border: 1px solid var(--border-color,#e5e7eb); border-radius: 8px; }.message-meta { display:flex; justify-content:space-between; gap:12px; font-size:12px; color:var(--text-color,#374151); }.message-meta small { color:var(--muted,#9aa2af); }.subscription-message pre { margin:8px 0 0; white-space:pre-wrap; font-size:12px; }
+.test-page { min-height: 100%; }.page-card { margin-bottom: 16px; }.heading { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }.heading h3 { margin:0 0 6px; font-size:18px; }.heading p,.hint { margin:0 0 12px; color:var(--muted,#9aa2af); font-size:13px; }.result-card pre { max-height:360px; overflow:auto; margin:0; padding:12px; background:#111827; color:#d1fae5; border-radius:8px; font-size:12px; white-space:pre-wrap; }.subscription-panel { padding: 12px; margin-bottom: 14px; border: 1px solid var(--border-color,#e5e7eb); border-radius: 10px; }.subscription-title { margin-bottom: 12px; font-weight: 600; }.subscription-state { margin-left: 12px; }.subscription-messages { max-height: 420px; overflow:auto; }.subscription-message { padding: 10px 12px; margin-top: 8px; border: 1px solid var(--border-color,#e5e7eb); border-radius: 8px; }.message-meta { display:flex; justify-content:space-between; gap:12px; font-size:12px; color:var(--text-color,#374151); }.message-meta small { color:var(--muted,#9aa2af); }.subscription-message pre { margin:8px 0 0; white-space:pre-wrap; font-size:12px; }
 </style>
