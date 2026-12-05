@@ -16,6 +16,7 @@
           <template #header><b>命令接口测试</b></template>
           <el-form label-width="100px">
             <el-form-item label="容器"><el-select v-model="containerNumber" placeholder="请选择容器" filterable style="width:100%"><el-option v-for="item in containers" :key="item.containerNumber" :label="item.containerNumber" :value="item.containerNumber" /></el-select></el-form-item>
+            <el-form-item label="平台"><el-input v-model="provider" placeholder="例如 rentws" /></el-form-item>
             <el-form-item label="接口">
               <el-select v-model="command" style="width:100%" @change="applyCommandTemplate">
                 <el-option v-for="item in commands" :key="item.value" :label="item.label" :value="item.value" />
@@ -45,6 +46,7 @@
               </el-select>
             </el-form-item>
             <el-form-item label="容器"><el-select v-model="containerNumber" placeholder="请选择容器" filterable style="width:100%"><el-option v-for="item in containers" :key="item.containerNumber" :label="item.containerNumber" :value="item.containerNumber" /></el-select></el-form-item>
+            <el-form-item label="平台"><el-input v-model="provider" placeholder="例如 rentws" /></el-form-item>
             <el-form-item v-for="field in eventFields" :key="field.key" :label="field.label">
               <el-select v-if="field.type === 'select'" v-model="eventForm[field.key]" style="width:100%">
                 <el-option v-for="option in field.options" :key="option.value" :label="option.label" :value="option.value" />
@@ -65,6 +67,7 @@
           <p class="hint">订阅云手机 NATS 消息，支持 <code>*</code> 和 <code>&gt;</code> 通配符。收到的消息会自动显示在下方。</p>
           <el-form label-width="86px">
             <el-form-item label="容器"><el-select v-model="subscriptionContainer" placeholder="请选择容器" filterable style="width:100%"><el-option v-for="item in containers" :key="item.containerNumber" :label="item.containerNumber" :value="item.containerNumber" /></el-select></el-form-item>
+            <el-form-item label="平台"><el-input v-model="subscriptionProvider" placeholder="例如 rentws" @input="applySubscriptionSubject" /></el-form-item>
             <el-form-item label="订阅类型">
               <el-radio-group v-model="subscriptionKind" @change="applySubscriptionSubject">
                 <el-radio-button label="event">事件回传</el-radio-button>
@@ -107,11 +110,12 @@ const subscribing = ref(false)
 const unsubscribing = ref(false)
 const lastResult = ref(null)
 const containerNumber = ref('')
+const provider = ref('rentws')
 const command = ref('device.power.set')
 const commandForm = reactive({ serialNumber: '', status: 'online', taskId: '', detailId: '', phoneNumber: '', country: 'BR', app: 'whatsapp', otp: '123456', verificationCode: 'ABCD-EFGH', expiresAt: '', senderNumber: '', receiverNumber: '', content: '', messageType: 'text' })
 const commandSubject = computed(() => command.value === 'message.send'
-  ? `cloudphone.v1.cmd.${containerNumber.value || '<containerNumber>'}.message.send`
-  : `cloudphone.v1.cmd.${containerNumber.value || '<containerNumber>'}.device.${command.value}`)
+  ? `cloudphone.v1.${provider.value.trim() || '<provider>'}.cmd.${containerNumber.value || '<containerNumber>'}.message.send`
+  : `cloudphone.v1.${provider.value.trim() || '<provider>'}.cmd.${containerNumber.value || '<containerNumber>'}.device.${command.value}`)
 const commands = [
   { label: '设备开关机 power.set', value: 'device.power.set' },
   { label: '刷新设备 refresh', value: 'device.refresh' },
@@ -138,7 +142,7 @@ const commandFieldMap = {
 }
 const commandFields = computed(() => commandFieldMap[command.value] || [])
 const eventType = ref('task.completed')
-const eventSubject = computed(() => `cloudphone.v1.event.${containerNumber.value || '<containerNumber>'}.${eventType.value}`)
+const eventSubject = computed(() => `cloudphone.v1.${provider.value.trim() || '<provider>'}.event.${containerNumber.value || '<containerNumber>'}.${eventType.value}`)
 const eventForm = reactive({ serialNumber: '', deviceStatus: 'online', agentStatus: 'online', taskId: '', detailId: '', status: 'running', progress: 50, errorCode: 'TEST_FAILED', errorMessage: '测试失败', webStatus: 'linked', messageId: 'msg-test-001', requestId: 'req-test-001', senderNumber: '', receiverNumber: '', content: '测试消息', onlineCount: 1, onlineLimit: 5, availableSlots: 4 })
 const events = [
   { label: '设备状态批量回传', value: 'device.status.batch' },
@@ -166,6 +170,7 @@ const eventFieldMap = {
 }
 const eventFields = computed(() => eventFieldMap[eventType.value] || [])
 const subscriptionContainer = ref('')
+const subscriptionProvider = ref('rentws')
 const subscriptionKind = ref('event')
 const subscriptionSubject = ref('')
 const subscriptionId = ref('')
@@ -178,7 +183,7 @@ const applyCommandTemplate = () => { if (command.value === 'device.ws.link.code'
 const applyEventTemplate = () => {}
 const applySubscriptionSubject = () => {
   const container = subscriptionContainer.value || '<containerNumber>'
-  subscriptionSubject.value = `cloudphone.v1.${subscriptionKind.value === 'event' ? 'event' : 'cmd'}.${container}.>`
+  subscriptionSubject.value = `cloudphone.v1.${subscriptionProvider.value.trim() || '<provider>'}.${subscriptionKind.value === 'event' ? 'event' : 'cmd'}.${container}.>`
 }
 const eventPayload = computed(() => {
   const payload = eventFields.value.reduce((result, field) => { const value = eventForm[field.key]; if (value !== '' && value !== undefined && value !== null) result[field.key] = value; return result }, {})
