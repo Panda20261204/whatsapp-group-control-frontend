@@ -1,0 +1,110 @@
+<template>
+  <div class="platform-panel">
+    <el-card class="page-card">
+      <template #header><b>平台 {{ index + 1 }} · 发布命令</b></template>
+      <el-form label-width="86px">
+        <el-form-item label="Provider"><el-input v-model="provider" placeholder="例如 rentws" /></el-form-item>
+        <el-form-item label="容器"><el-select v-model="container" placeholder="请选择容器" filterable style="width:100%"><el-option v-for="item in containers" :key="item.containerNumber" :label="item.containerNumber" :value="item.containerNumber" /></el-select></el-form-item>
+        <el-form-item label="接口"><el-select v-model="command" style="width:100%" @change="applyCommandTemplate"><el-option v-for="item in commands" :key="item.value" :label="item.label" :value="item.value" /></el-select></el-form-item>
+        <el-form-item v-for="field in commandFields" :key="field.key" :label="field.label">
+          <el-select v-if="field.type === 'select'" v-model="commandForm[field.key]" style="width:100%"><el-option v-for="option in field.options" :key="option.value" :label="option.label" :value="option.value" /></el-select>
+          <el-date-picker v-else-if="field.type === 'datetime'" v-model="commandForm[field.key]" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss[Z]" style="width:100%" />
+          <el-input v-else v-model="commandForm[field.key]" :placeholder="field.placeholder || ''" />
+        </el-form-item>
+        <el-form-item label="Subject"><el-input :model-value="commandSubject" readonly /></el-form-item>
+        <el-form-item label="Payload"><el-input :model-value="commandPayload" type="textarea" :rows="8" readonly /></el-form-item>
+        <el-button type="primary" :loading="sending" @click="sendCommand">发布命令</el-button>
+      </el-form>
+    </el-card>
+
+    <el-card class="page-card">
+      <template #header><b>平台 {{ index + 1 }} · 发布事件</b></template>
+      <el-form label-width="86px">
+        <el-form-item label="事件类型"><el-select v-model="eventType" style="width:100%"><el-option v-for="item in events" :key="item.value" :label="item.label" :value="item.value" /></el-select></el-form-item>
+        <el-form-item label="容器"><el-select v-model="container" placeholder="请选择容器" filterable style="width:100%"><el-option v-for="item in containers" :key="item.containerNumber" :label="item.containerNumber" :value="item.containerNumber" /></el-select></el-form-item>
+        <el-form-item v-for="field in eventFields" :key="field.key" :label="field.label">
+          <el-select v-if="field.type === 'select'" v-model="eventForm[field.key]" style="width:100%"><el-option v-for="option in field.options" :key="option.value" :label="option.label" :value="option.value" /></el-select>
+          <el-input v-else v-model="eventForm[field.key]" :placeholder="field.placeholder || ''" />
+        </el-form-item>
+        <el-form-item label="Subject"><el-input :model-value="eventSubject" readonly /></el-form-item>
+        <el-form-item label="Payload"><el-input :model-value="eventPayload" type="textarea" :rows="8" readonly /></el-form-item>
+        <el-button type="warning" :loading="publishing" @click="publishEvent">发布事件</el-button>
+      </el-form>
+    </el-card>
+
+    <el-card class="page-card">
+      <template #header><b>平台 {{ index + 1 }} · 订阅消息</b></template>
+      <p class="hint">仅订阅当前 Provider 的 Subject，收到的消息会自动显示。</p>
+      <el-form label-width="86px">
+        <el-form-item label="容器"><el-select v-model="subscriptionContainer" placeholder="请选择容器" filterable style="width:100%"><el-option v-for="item in containers" :key="item.containerNumber" :label="item.containerNumber" :value="item.containerNumber" /></el-select></el-form-item>
+        <el-form-item label="类型"><el-radio-group v-model="subscriptionKind"><el-radio-button value="event">事件回传</el-radio-button><el-radio-button value="command">命令消息</el-radio-button></el-radio-group></el-form-item>
+        <el-form-item label="Subject"><el-input v-model="subscriptionSubject" :disabled="Boolean(subscriptionId)" /></el-form-item>
+        <el-button v-if="!subscriptionId" type="primary" :loading="subscribing" @click="subscribe">开始订阅</el-button>
+        <el-button v-else type="danger" :loading="unsubscribing" @click="unsubscribe">取消订阅</el-button>
+        <el-button :disabled="!subscriptionMessages.length" @click="subscriptionMessages = []">清空消息</el-button>
+        <el-tag v-if="subscriptionId" type="success" class="subscription-state">订阅中</el-tag>
+      </el-form>
+      <el-empty v-if="!subscriptionMessages.length" description="暂无订阅消息" :image-size="50" />
+      <div v-else class="subscription-messages"><div v-for="(message, messageIndex) in subscriptionMessages" :key="`${message.receivedAt}-${messageIndex}`" class="subscription-message"><div class="message-meta"><span>{{ message.subject }}</span><small>{{ message.receivedAt }}</small></div><pre>{{ JSON.stringify(message.payload, null, 2) }}</pre></div></div>
+    </el-card>
+  </div>
+</template>
+
+<script setup>
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { ElMessage } from 'element-plus'
+import api from '@/api'
+
+const props = defineProps({ index: { type: Number, required: true }, containers: { type: Array, default: () => [] }, initialProvider: { type: String, default: 'rentws' } })
+const provider = ref(props.initialProvider)
+const container = ref('')
+const command = ref('device.power.set')
+const eventType = ref('task.completed')
+const sending = ref(false)
+const publishing = ref(false)
+const subscriptionContainer = ref('')
+const subscriptionKind = ref('event')
+const subscriptionSubject = ref('')
+const subscriptionId = ref('')
+const subscribing = ref(false)
+const unsubscribing = ref(false)
+const subscriptionMessages = ref([])
+let subscriptionTimer
+
+const selectOptions = { status: [{ label: '在线', value: 'online' }, { label: '离线', value: 'offline' }], messageType: [{ label: '文本', value: 'text' }] }
+const commandForm = reactive({ serialNumber: '', status: 'online', taskId: '', detailId: '', phoneNumber: '', country: 'BR', app: 'whatsapp', otp: '123456', verificationCode: 'ABCD-EFGH', expiresAt: '', senderNumber: '', receiverNumber: '', content: '', messageType: 'text' })
+const commandFieldMap = {
+  'device.power.set': [{ key: 'serialNumber', label: '设备序列号', placeholder: '可为空' }, { key: 'status', label: '目标状态', type: 'select', options: selectOptions.status }],
+  'device.refresh': [{ key: 'serialNumber', label: '设备序列号', placeholder: '可为空' }], 'device.screenshot': [{ key: 'serialNumber', label: '设备序列号', placeholder: '可为空' }],
+  'device.register.start': [{ key: 'serialNumber', label: '设备序列号', placeholder: '可为空' }, { key: 'taskId', label: '任务 ID' }, { key: 'detailId', label: '明细 ID' }, { key: 'phoneNumber', label: '注册号码' }, { key: 'country', label: '国家' }, { key: 'app', label: '应用' }],
+  'device.register.stop': [{ key: 'serialNumber', label: '设备序列号', placeholder: '可为空' }, { key: 'taskId', label: '任务 ID' }, { key: 'detailId', label: '明细 ID' }], 'device.otp.push': [{ key: 'serialNumber', label: '设备序列号', placeholder: '可为空' }, { key: 'taskId', label: '任务 ID' }, { key: 'detailId', label: '明细 ID' }, { key: 'phoneNumber', label: '注册号码' }, { key: 'otp', label: 'OTP' }],
+  'device.ws.link.code': [{ key: 'serialNumber', label: '设备序列号', placeholder: '可为空' }, { key: 'phoneNumber', label: 'WS 号码' }, { key: 'verificationCode', label: '关联验证码' }, { key: 'expiresAt', label: '过期时间', type: 'datetime' }], 'message.send': [{ key: 'serialNumber', label: '设备序列号', placeholder: '可为空' }, { key: 'senderNumber', label: '发送方号码' }, { key: 'receiverNumber', label: '接收方号码' }, { key: 'content', label: '消息内容' }, { key: 'messageType', label: '消息类型', type: 'select', options: selectOptions.messageType }]
+}
+const commands = [{ label: '设备开关机 power.set', value: 'device.power.set' }, { label: '刷新设备 refresh', value: 'device.refresh' }, { label: '设备截图 screenshot', value: 'device.screenshot' }, { label: '开始注册 register.start', value: 'device.register.start' }, { label: '停止注册 register.stop', value: 'device.register.stop' }, { label: '推送 OTP otp.push', value: 'device.otp.push' }, { label: '下发 WS 关联验证码 ws.link.code', value: 'device.ws.link.code' }, { label: '发送消息 message.send', value: 'message.send' }]
+const commandFields = computed(() => commandFieldMap[command.value] || [])
+const commandSubject = computed(() => command.value === 'message.send' ? `cloudphone.v1.${provider.value || '<provider>'}.cmd.${container.value || '<containerNumber>'}.message.send` : `cloudphone.v1.${provider.value || '<provider>'}.cmd.${container.value || '<containerNumber>'}.device.${command.value}`)
+const commandPayload = computed(() => JSON.stringify({ type: command.value, version: 1, payload: commandFields.value.reduce((payload, field) => { const value = commandForm[field.key]; if (value !== '' && value !== undefined && value !== null) payload[field.key] = value; return payload }, {}) }, null, 2))
+const applyCommandTemplate = () => { if (command.value === 'device.ws.link.code' && !commandForm.expiresAt) commandForm.expiresAt = new Date(Date.now() + 120000).toISOString() }
+
+const eventForm = reactive({ serialNumber: '', deviceStatus: 'online', agentStatus: 'online', taskId: '', detailId: '', progress: 50, errorCode: 'TEST_FAILED', errorMessage: '测试失败', webStatus: 'linked', messageId: 'msg-test-001', requestId: 'req-test-001', senderNumber: '', receiverNumber: '', content: '测试消息', onlineCount: 1, onlineLimit: 5, availableSlots: 4 })
+const events = [{ label: '设备状态批量回传', value: 'device.status.batch' }, { label: '网页关联状态回传', value: 'device.web-status' }, { label: '容器配额回传', value: 'container.capacity' }, { label: '注册任务已接收', value: 'task.accepted' }, { label: '注册任务进度', value: 'task.progress' }, { label: '注册任务成功', value: 'task.completed' }, { label: '注册任务失败', value: 'task.failed' }, { label: '消息已接收', value: 'message.accepted' }, { label: '消息发送成功', value: 'message.sent' }, { label: '消息发送失败', value: 'message.failed' }]
+const eventFieldMap = { 'device.status.batch': [{ key: 'serialNumber', label: '设备序列号' }, { key: 'deviceStatus', label: '设备状态', type: 'select', options: selectOptions.status }, { key: 'agentStatus', label: '代理状态', type: 'select', options: selectOptions.status }], 'device.web-status': [{ key: 'serialNumber', label: '设备序列号' }, { key: 'webStatus', label: '网页状态', type: 'select', options: [{ label: '已关联', value: 'linked' }, { label: '未关联', value: 'unlinked' }] }], 'container.capacity': [{ key: 'onlineCount', label: '在线数量' }, { key: 'onlineLimit', label: '在线上限' }, { key: 'availableSlots', label: '可用配额' }], 'task.accepted': [{ key: 'serialNumber', label: '设备序列号' }, { key: 'taskId', label: '任务 ID' }, { key: 'detailId', label: '明细 ID' }], 'task.progress': [{ key: 'serialNumber', label: '设备序列号' }, { key: 'taskId', label: '任务 ID' }, { key: 'detailId', label: '明细 ID' }, { key: 'progress', label: '进度' }], 'task.completed': [{ key: 'serialNumber', label: '设备序列号' }, { key: 'taskId', label: '任务 ID' }, { key: 'detailId', label: '明细 ID' }], 'task.failed': [{ key: 'serialNumber', label: '设备序列号' }, { key: 'taskId', label: '任务 ID' }, { key: 'detailId', label: '明细 ID' }, { key: 'errorCode', label: '错误码' }, { key: 'errorMessage', label: '错误描述' }], 'message.accepted': [{ key: 'serialNumber', label: '设备序列号' }, { key: 'messageId', label: '消息 ID' }, { key: 'requestId', label: '请求 ID' }], 'message.sent': [{ key: 'serialNumber', label: '设备序列号' }, { key: 'messageId', label: '消息 ID' }, { key: 'requestId', label: '请求 ID' }, { key: 'senderNumber', label: '发送方号码' }, { key: 'receiverNumber', label: '接收方号码' }, { key: 'content', label: '消息内容' }], 'message.failed': [{ key: 'serialNumber', label: '设备序列号' }, { key: 'messageId', label: '消息 ID' }, { key: 'requestId', label: '请求 ID' }, { key: 'errorCode', label: '错误码' }, { key: 'errorMessage', label: '错误描述' }] }
+const eventFields = computed(() => eventFieldMap[eventType.value] || [])
+const eventSubject = computed(() => `cloudphone.v1.${provider.value || '<provider>'}.event.${container.value || '<containerNumber>'}.${eventType.value}`)
+const eventPayload = computed(() => { const payload = eventFields.value.reduce((result, field) => { const value = eventForm[field.key]; if (value !== '' && value !== undefined && value !== null) result[field.key] = value; return result }, {}); return JSON.stringify({ type: eventType.value, version: 1, timestamp: new Date().toISOString(), payload: eventType.value === 'device.status.batch' ? { reportedAt: new Date().toISOString(), devices: [payload] } : payload }, null, 2) })
+
+const applySubscriptionSubject = () => { subscriptionSubject.value = `cloudphone.v1.${provider.value || '<provider>'}.${subscriptionKind.value === 'event' ? 'event' : 'cmd'}.${subscriptionContainer.value || '<containerNumber>'}.>` }
+const sendCommand = async () => { sending.value = true; try { await api.post('/cloudphone/test/command', { subject: commandSubject.value, payload: JSON.parse(commandPayload.value) }); ElMessage.success('命令已发布') } catch (e) { ElMessage.error(e.message || '命令发布失败') } finally { sending.value = false } }
+const publishEvent = async () => { publishing.value = true; try { await api.post('/cloudphone/test/event', { subject: eventSubject.value, payload: JSON.parse(eventPayload.value) }); ElMessage.success('事件已发布') } catch (e) { ElMessage.error(e.message || '事件发布失败') } finally { publishing.value = false } }
+const poll = async () => { if (!subscriptionId.value) return; try { const res = await api.get(`/cloudphone/test/subscribe/${subscriptionId.value}/messages`); const messages = res.data?.messages || []; if (messages.length) subscriptionMessages.value = [...subscriptionMessages.value, ...messages].slice(-100) } catch {} }
+const subscribe = async () => { if (!subscriptionSubject.value.trim()) return; subscribing.value = true; try { const res = await api.post('/cloudphone/test/subscribe', { subject: subscriptionSubject.value.trim() }); subscriptionId.value = res.data?.subscriptionId || ''; subscriptionMessages.value = []; ElMessage.success('订阅已建立') } catch (e) { ElMessage.error(e.message || '订阅失败') } finally { subscribing.value = false } }
+const unsubscribe = async () => { if (!subscriptionId.value) return; unsubscribing.value = true; const id = subscriptionId.value; try { await api.delete(`/cloudphone/test/subscribe/${id}`); subscriptionId.value = ''; ElMessage.success('订阅已取消') } catch (e) { ElMessage.error(e.message || '取消订阅失败') } finally { unsubscribing.value = false } }
+watch([provider, subscriptionContainer, subscriptionKind], applySubscriptionSubject)
+watch(() => props.containers, items => { if (items.length && !container.value) container.value = items[0].containerNumber; if (items.length && !subscriptionContainer.value) subscriptionContainer.value = items[0].containerNumber }, { immediate: true })
+onMounted(() => { applyCommandTemplate(); applySubscriptionSubject(); subscriptionTimer = window.setInterval(poll, 1000) })
+onBeforeUnmount(() => { if (subscriptionTimer) window.clearInterval(subscriptionTimer); if (subscriptionId.value) api.delete(`/cloudphone/test/subscribe/${subscriptionId.value}`).catch(() => {}) })
+</script>
+
+<style scoped>
+.page-card { margin-bottom: 16px; }.hint { margin: 0 0 12px; color: var(--muted,#9aa2af); font-size: 13px; }.subscription-state { margin-left: 12px; }.subscription-messages { max-height: 300px; overflow: auto; }.subscription-message { padding: 8px 10px; margin-top: 8px; border: 1px solid var(--border-color,#e5e7eb); border-radius: 8px; }.message-meta { display:flex; justify-content:space-between; gap:12px; font-size:12px; }.message-meta small { color:var(--muted,#9aa2af); }.subscription-message pre { margin:8px 0 0; white-space:pre-wrap; font-size:12px; }
+</style>
