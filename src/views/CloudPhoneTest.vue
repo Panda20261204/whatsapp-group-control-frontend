@@ -100,7 +100,7 @@ const command = ref('device.power.set')
 const commandPayload = ref('')
 const commandSubject = computed(() => command.value === 'message.send'
   ? `cloudphone.v1.cmd.${containerNumber.value || '<containerNumber>'}.message.send`
-  : `cloudphone.v1.cmd.${containerNumber.value || '<containerNumber>'}.device.${serialNumber.value || '<serialNumber>'}.${command.value}`)
+  : `cloudphone.v1.cmd.${containerNumber.value || '<containerNumber>'}.device.${command.value}`)
 const needsDevice = computed(() => command.value !== 'message.send')
 const commands = [
   { label: '设备开关机 power.set', value: 'device.power.set' },
@@ -136,13 +136,13 @@ const subscriptionMessages = ref([])
 let subscriptionTimer
 
 const templates = {
-  'device.power.set': { type: 'device.power.set', version: 1, payload: { status: 'online' } },
-  'device.refresh': { type: 'device.refresh', version: 1, payload: {} },
-  'device.screenshot': { type: 'device.screenshot', version: 1, payload: {} },
-  'device.register.start': { type: 'device.register.start', version: 1, containerNumber: '', serialNumber: '', payload: { taskId: '', detailId: '', phoneNumber: '', country: 'BR', app: 'whatsapp' } },
-  'device.register.stop': { type: 'device.register.stop', version: 1, payload: { taskId: '', detailId: '' } },
-  'device.otp.push': { type: 'device.otp.push', version: 1, payload: { taskId: '', detailId: '', phoneNumber: '', otp: '123456' } },
-  'device.ws.link.code': { type: 'device.ws.link.code', version: 1, containerNumber: '', serialNumber: '', payload: { phoneNumber: '', verificationCode: 'ABCD-EFGH', expiresAt: new Date(Date.now() + 120000).toISOString() } },
+  'device.power.set': { type: 'device.power.set', version: 1, payload: { serialNumber: '', status: 'online' } },
+  'device.refresh': { type: 'device.refresh', version: 1, payload: { serialNumber: '' } },
+  'device.screenshot': { type: 'device.screenshot', version: 1, payload: { serialNumber: '' } },
+  'device.register.start': { type: 'device.register.start', version: 1, payload: { serialNumber: '', taskId: '', detailId: '', phoneNumber: '', country: 'BR', app: 'whatsapp' } },
+  'device.register.stop': { type: 'device.register.stop', version: 1, payload: { serialNumber: '', taskId: '', detailId: '' } },
+  'device.otp.push': { type: 'device.otp.push', version: 1, payload: { serialNumber: '', taskId: '', detailId: '', phoneNumber: '', otp: '123456' } },
+  'device.ws.link.code': { type: 'device.ws.link.code', version: 1, payload: { serialNumber: '', phoneNumber: '', verificationCode: 'ABCD-EFGH', expiresAt: new Date(Date.now() + 120000).toISOString() } },
   'message.send': { type: 'message.send', version: 1, payload: { senderNumber: '', receiverNumber: '', content: '', messageType: 'text', serialNumber: '' } },
 }
 
