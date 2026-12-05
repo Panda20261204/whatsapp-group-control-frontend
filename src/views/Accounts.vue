@@ -6,9 +6,6 @@
         <!-- 搜索框 -->
         <el-input v-model="searchKeyword" placeholder="搜索账号" clearable prefix-icon="Search" style="width:200px"
           @input="debounceFetchAccounts" />
-        <!-- ✅ 新增：按手机编号筛选，改成 @input 实时搜索 -->
-        <el-input v-model="filterPhoneTag" placeholder="手机编号" clearable style="width:120px"
-          @input="debounceFetchAccounts" />
         <!-- 状态筛选 -->
         <el-select v-model="filterStatus" placeholder="全部状态" clearable @change="fetchAccounts" style="width:120px">
           <el-option label="全部状态" value="" />
@@ -216,9 +213,6 @@
         </template>
       </el-table-column>
 
-      <el-table-column prop="containerNumber" label="容器编号" width="100">
-        <template #default="{ row }"><el-tag size="small" type="primary">{{ row.containerNumber || '-' }}</el-tag></template>
-      </el-table-column>
 
       <!-- ✅ 联系人 -->
       <el-table-column prop="contactCount" label="联系人" width="90" align="center" sortable="custom">
@@ -981,7 +975,6 @@ const total = ref(0)
 const page = ref(1)
 const pageSize = ref(20)
 const searchKeyword = ref('')
-const filterPhoneTag = ref('')
 const filterStatus = ref('')
 const clearQueueLoading = ref(false)
 const filterGroup = ref('')
@@ -1146,7 +1139,6 @@ const fetchAccounts = async () => {
     if (filterGroup.value) params.group = filterGroup.value
     if (filterStatus.value) params.status = filterStatus.value
     if (searchKeyword.value) params.keyword = searchKeyword.value
-    if (filterPhoneTag.value) params.phone_tag = filterPhoneTag.value
     if (filterIsLogin.value !== '') params.is_login = filterIsLogin.value
 
     if (sortField.value && sortOrder.value) {
