@@ -6,7 +6,7 @@
         <el-button :loading="loadingStatus" @click="loadStatus"><el-icon><Refresh /></el-icon>刷新连接状态</el-button>
       </div>
       <el-alert :type="status.connected ? 'success' : 'warning'" :title="status.connected ? '云手机 NATS 已连接' : '云手机 NATS 未连接'" show-icon>
-        <template #default>Provider：{{ status.provider }}　地址：{{ status.url || '未配置' }}</template>
+        <template #default>容器：{{ containerNumber || '未选择' }}　地址：{{ status.url || '未配置' }}</template>
       </el-alert>
     </el-card>
 
@@ -15,7 +15,7 @@
         <el-card class="page-card">
           <template #header><b>命令接口测试</b></template>
           <el-form label-width="100px">
-            <el-form-item label="Provider"><el-input v-model="provider" /></el-form-item>
+            <el-form-item label="容器"><el-select v-model="containerNumber" placeholder="请选择容器" filterable style="width:100%"><el-option v-for="item in containers" :key="item.containerNumber" :label="item.containerNumber" :value="item.containerNumber" /></el-select></el-form-item>
             <el-form-item label="接口">
               <el-select v-model="command" style="width:100%" @change="applyCommandTemplate">
                 <el-option v-for="item in commands" :key="item.value" :label="item.label" :value="item.value" />
@@ -38,6 +38,7 @@
                 <el-option v-for="item in events" :key="item.value" :label="item.label" :value="item.value" />
               </el-select>
             </el-form-item>
+            <el-form-item label="容器"><el-select v-model="containerNumber" placeholder="请选择容器" filterable style="width:100%"><el-option v-for="item in containers" :key="item.containerNumber" :label="item.containerNumber" :value="item.containerNumber" /></el-select></el-form-item>
             <el-form-item label="Subject"><el-input v-model="eventSubject" readonly /></el-form-item>
             <el-form-item label="Payload"><el-input v-model="eventPayload" type="textarea" :rows="16" /></el-form-item>
             <el-form-item><el-button type="warning" :loading="publishing" @click="publishEvent">发布事件</el-button></el-form-item>
@@ -59,17 +60,18 @@ import { Refresh } from '@element-plus/icons-vue'
 import api from '@/api'
 
 const status = ref({ connected: false, provider: 'default', url: '' })
+const containers = ref([])
 const loadingStatus = ref(false)
 const sending = ref(false)
 const publishing = ref(false)
 const lastResult = ref(null)
-const provider = ref('default')
+const containerNumber = ref('')
 const serialNumber = ref('')
 const command = ref('device.power.set')
 const commandPayload = ref('')
 const commandSubject = computed(() => command.value === 'message.send'
-  ? `cloudphone.v1.cmd.${provider.value}.message.send`
-  : `cloudphone.v1.cmd.${provider.value}.device.${serialNumber.value || '<serialNumber>'}.${command.value}`)
+  ? `cloudphone.v1.cmd.${containerNumber.value || '<containerNumber>'}.message.send`
+  : `cloudphone.v1.cmd.${containerNumber.value || '<containerNumber>'}.device.${serialNumber.value || '<serialNumber>'}.${command.value}`)
 const needsDevice = computed(() => command.value !== 'message.send')
 const commands = [
   { label: '设备开关机 power.set', value: 'device.power.set' },
@@ -82,7 +84,7 @@ const commands = [
   { label: '发送消息 message.send', value: 'message.send' },
 ]
 const eventType = ref('task.completed')
-const eventSubject = computed(() => `cloudphone.v1.event.${provider.value}.${eventType.value}`)
+const eventSubject = computed(() => `cloudphone.v1.event.${containerNumber.value || '<containerNumber>'}.${eventType.value}`)
 const eventPayload = ref('')
 const events = [
   { label: '设备状态批量回传', value: 'device.status.batch' },
@@ -101,16 +103,16 @@ const templates = {
   'device.power.set': { type: 'device.power.set', version: 1, payload: { status: 'online' } },
   'device.refresh': { type: 'device.refresh', version: 1, payload: {} },
   'device.screenshot': { type: 'device.screenshot', version: 1, payload: {} },
-  'device.register.start': { type: 'device.register.start', version: 1, provider: 'default', deviceId: '', payload: { taskId: '', detailId: '', phoneNumber: '', country: 'BR', app: 'whatsapp' } },
+  'device.register.start': { type: 'device.register.start', version: 1, containerNumber: '', serialNumber: '', payload: { taskId: '', detailId: '', phoneNumber: '', country: 'BR', app: 'whatsapp' } },
   'device.register.stop': { type: 'device.register.stop', version: 1, payload: { taskId: '', detailId: '' } },
   'device.otp.push': { type: 'device.otp.push', version: 1, payload: { taskId: '', detailId: '', phoneNumber: '', otp: '123456' } },
-  'device.ws.link.code': { type: 'device.ws.link.code', version: 1, provider: 'default', deviceId: '', payload: { phoneNumber: '', verificationCode: 'ABCD-EFGH', expiresAt: new Date(Date.now() + 120000).toISOString() } },
-  'message.send': { type: 'message.send', version: 1, provider: 'default', payload: { senderNumber: '', receiverNumber: '', content: '', messageType: 'text' } },
+  'device.ws.link.code': { type: 'device.ws.link.code', version: 1, containerNumber: '', serialNumber: '', payload: { phoneNumber: '', verificationCode: 'ABCD-EFGH', expiresAt: new Date(Date.now() + 120000).toISOString() } },
+  'message.send': { type: 'message.send', version: 1, containerNumber: '', payload: { senderNumber: '', receiverNumber: '', content: '', messageType: 'text', serialNumber: '' } },
 }
 
 const applyCommandTemplate = () => { commandPayload.value = JSON.stringify(templates[command.value], null, 2) }
 const applyEventTemplate = () => {
-  const common = { version: 1, provider: provider.value, timestamp: new Date().toISOString(), payload: {} }
+  const common = { version: 1, containerNumber: containerNumber.value, timestamp: new Date().toISOString(), payload: {} }
   const payloads = {
     'device.status.batch': { reportedAt: new Date().toISOString(), devices: [{ deviceId: serialNumber.value, serialNumber: serialNumber.value, containerNumber: 'container-001', deviceStatus: 'online', agentStatus: 'online' }] },
     'device.web-status': { deviceId: serialNumber.value, serialNumber: serialNumber.value, webStatus: 'linked' },
@@ -125,11 +127,12 @@ const applyEventTemplate = () => {
   }
   eventPayload.value = JSON.stringify({ ...common, type: eventType.value, payload: payloads[eventType.value] }, null, 2)
 }
-const loadStatus = async () => { loadingStatus.value = true; try { const res = await api.get('/cloudphone/test/status'); Object.assign(status.value, res.data || {}); provider.value = res.data?.provider || provider.value } catch (e) { ElMessage.error(e.message || '获取连接状态失败') } finally { loadingStatus.value = false } }
+const loadStatus = async () => { loadingStatus.value = true; try { const res = await api.get('/cloudphone/test/status'); Object.assign(status.value, res.data || {}) } catch (e) { ElMessage.error(e.message || '获取连接状态失败') } finally { loadingStatus.value = false } }
+const loadContainers = async () => { try { const res = await api.get('/containers/list'); containers.value = res.data || []; if (!containerNumber.value && containers.value.length) containerNumber.value = containers.value[0].containerNumber } catch (e) { ElMessage.error(e.message || '获取容器失败') } }
 const parse = (value) => { try { return JSON.parse(value || '{}') } catch { ElMessage.error('Payload 不是有效 JSON'); return null } }
 const sendCommand = async () => { const payload = parse(commandPayload.value); if (!payload) return; if (needsDevice.value && !serialNumber.value) { ElMessage.warning('请输入设备序列号'); return } sending.value = true; try { const res = await api.post('/cloudphone/test/command', { subject: commandSubject.value, payload }); lastResult.value = res.data; ElMessage.success('命令已发送') } catch (e) { lastResult.value = e; ElMessage.error(e.message || '命令发送失败') } finally { sending.value = false } }
 const publishEvent = async () => { const payload = parse(eventPayload.value); if (!payload) return; publishing.value = true; try { const res = await api.post('/cloudphone/test/event', { subject: eventSubject.value, payload }); lastResult.value = res.data; ElMessage.success('事件已发布') } catch (e) { lastResult.value = e; ElMessage.error(e.message || '事件发布失败') } finally { publishing.value = false } }
-onMounted(() => { applyCommandTemplate(); applyEventTemplate(); loadStatus() })
+onMounted(() => { applyCommandTemplate(); applyEventTemplate(); loadStatus(); loadContainers() })
 </script>
 
 <style scoped>
