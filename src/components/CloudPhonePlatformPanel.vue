@@ -37,7 +37,7 @@
       <p class="hint">仅订阅当前 Provider 的 Subject，收到的消息会自动显示。</p>
       <el-form label-width="86px">
         <el-form-item label="容器"><el-select v-model="subscriptionContainer" placeholder="请选择容器" filterable style="width:100%"><el-option v-for="item in containers" :key="item.containerNumber" :label="item.containerNumber" :value="item.containerNumber" /></el-select></el-form-item>
-        <el-form-item label="类型"><el-radio-group v-model="subscriptionKind"><el-radio-button value="event">事件回传</el-radio-button><el-radio-button value="command">命令消息</el-radio-button></el-radio-group></el-form-item>
+        <el-form-item label="范围"><span class="subscription-scope">当前 Provider / 容器的命令和事件</span></el-form-item>
         <el-form-item label="Subject"><el-input v-model="subscriptionSubject" :disabled="Boolean(subscriptionId)" /></el-form-item>
         <el-button v-if="!subscriptionId" type="primary" :loading="subscribing" @click="subscribe">开始订阅</el-button>
         <el-button v-else type="danger" :loading="unsubscribing" @click="unsubscribe">取消订阅</el-button>
@@ -63,7 +63,6 @@ const eventType = ref('task.completed')
 const sending = ref(false)
 const publishing = ref(false)
 const subscriptionContainer = ref('')
-const subscriptionKind = ref('event')
 const subscriptionSubject = ref('')
 const subscriptionId = ref('')
 const subscribing = ref(false)
@@ -93,18 +92,19 @@ const eventFields = computed(() => eventFieldMap[eventType.value] || [])
 const eventSubject = computed(() => `cloudphone.v1.${provider.value || '<provider>'}.event.${container.value || '<containerNumber>'}.${eventType.value}`)
 const eventPayload = computed(() => { const payload = eventFields.value.reduce((result, field) => { const value = eventForm[field.key]; if (value !== '' && value !== undefined && value !== null) result[field.key] = value; return result }, {}); return JSON.stringify({ type: eventType.value, version: 1, timestamp: new Date().toISOString(), payload: eventType.value === 'device.status.batch' ? { reportedAt: new Date().toISOString(), devices: [payload] } : payload }, null, 2) })
 
-const applySubscriptionSubject = () => { subscriptionSubject.value = `cloudphone.v1.${provider.value || '<provider>'}.${subscriptionKind.value === 'event' ? 'event' : 'cmd'}.${subscriptionContainer.value || '<containerNumber>'}.>` }
+// 订阅当前 Provider 和容器下的全部方向，发布命令或事件都能在测试页收到。
+const applySubscriptionSubject = () => { subscriptionSubject.value = `cloudphone.v1.${provider.value || '<provider>'}.*.${subscriptionContainer.value || '<containerNumber>'}.>` }
 const sendCommand = async () => { sending.value = true; try { await api.post('/cloudphone/test/command', { subject: commandSubject.value, payload: JSON.parse(commandPayload.value) }); ElMessage.success('命令已发布') } catch (e) { ElMessage.error(e.message || '命令发布失败') } finally { sending.value = false } }
 const publishEvent = async () => { publishing.value = true; try { await api.post('/cloudphone/test/event', { subject: eventSubject.value, payload: JSON.parse(eventPayload.value) }); ElMessage.success('事件已发布') } catch (e) { ElMessage.error(e.message || '事件发布失败') } finally { publishing.value = false } }
 const poll = async () => { if (!subscriptionId.value) return; try { const res = await api.get(`/cloudphone/test/subscribe/${subscriptionId.value}/messages`); const messages = res.data?.messages || []; if (messages.length) subscriptionMessages.value = [...subscriptionMessages.value, ...messages].slice(-100) } catch (e) { if (subscriptionId.value) ElMessage.error(e.message || '读取订阅消息失败') } }
 const subscribe = async () => { if (!subscriptionSubject.value.trim()) return; subscribing.value = true; try { const res = await api.post('/cloudphone/test/subscribe', { subject: subscriptionSubject.value.trim() }); subscriptionId.value = res.data?.subscriptionId || ''; subscriptionMessages.value = []; ElMessage.success('订阅已建立') } catch (e) { ElMessage.error(e.message || '订阅失败') } finally { subscribing.value = false } }
 const unsubscribe = async () => { if (!subscriptionId.value) return; unsubscribing.value = true; const id = subscriptionId.value; try { await api.delete(`/cloudphone/test/subscribe/${id}`); subscriptionId.value = ''; ElMessage.success('订阅已取消') } catch (e) { ElMessage.error(e.message || '取消订阅失败') } finally { unsubscribing.value = false } }
-watch([provider, subscriptionContainer, subscriptionKind], applySubscriptionSubject)
+watch([provider, subscriptionContainer], applySubscriptionSubject)
 watch(() => props.containers, items => { if (items.length && !container.value) container.value = items[0].containerNumber; if (items.length && !subscriptionContainer.value) subscriptionContainer.value = items[0].containerNumber }, { immediate: true })
 onMounted(() => { applyCommandTemplate(); applySubscriptionSubject(); subscriptionTimer = window.setInterval(poll, 1000) })
 onBeforeUnmount(() => { if (subscriptionTimer) window.clearInterval(subscriptionTimer); if (subscriptionId.value) api.delete(`/cloudphone/test/subscribe/${subscriptionId.value}`).catch(() => {}) })
 </script>
 
 <style scoped>
-.page-card { margin-bottom: 16px; }.hint { margin: 0 0 12px; color: var(--muted,#9aa2af); font-size: 13px; }.subscription-state { margin-left: 12px; }.subscription-messages { max-height: 300px; overflow: auto; }.subscription-message { padding: 8px 10px; margin-top: 8px; border: 1px solid var(--border-color,#e5e7eb); border-radius: 8px; }.message-meta { display:flex; justify-content:space-between; gap:12px; font-size:12px; }.message-meta small { color:var(--muted,#9aa2af); }.subscription-message pre { margin:8px 0 0; white-space:pre-wrap; font-size:12px; }
+.page-card { margin-bottom: 16px; }.hint { margin: 0 0 12px; color: var(--muted,#9aa2af); font-size: 13px; }.subscription-scope { color: var(--muted,#9aa2af); font-size: 13px; }.subscription-state { margin-left: 12px; }.subscription-messages { max-height: 300px; overflow: auto; }.subscription-message { padding: 8px 10px; margin-top: 8px; border: 1px solid var(--border-color,#e5e7eb); border-radius: 8px; }.message-meta { display:flex; justify-content:space-between; gap:12px; font-size:12px; }.message-meta small { color:var(--muted,#9aa2af); }.subscription-message pre { margin:8px 0 0; white-space:pre-wrap; font-size:12px; }
 </style>
