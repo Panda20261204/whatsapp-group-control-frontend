@@ -4,12 +4,9 @@
       <div class="page-toolbar">
         <div>
           <h3>云手机管理</h3>
-          <p>选择云手机设备并创建 WhatsApp 号码注册任务</p>
+          <p>管理现有容器中的云手机及其运行状态</p>
         </div>
         <div class="toolbar-actions">
-          <el-button v-if="activeTab === 'devices'" type="success" plain :disabled="selectedDevices.length === 0" @click="openCreateTask">
-            <el-icon><VideoPlay /></el-icon> 创建注册任务
-          </el-button>
           <el-button @click="refreshCurrent"><el-icon><Refresh /></el-icon>刷新</el-button>
         </div>
       </div>
@@ -40,8 +37,7 @@
             </el-select>
             <el-button type="primary" @click="fetchDevices">查询</el-button>
           </div>
-          <el-table :data="devices" v-loading="loading" @selection-change="selectedDevices = $event">
-            <el-table-column type="selection" width="52" />
+          <el-table :data="devices" v-loading="loading">
             <el-table-column prop="serialNumber" label="序列号" min-width="180" />
             <el-table-column prop="containerNumber" label="容器编号" min-width="130" />
             <el-table-column label="代理分组" min-width="140"><template #default="{ row }"><span>{{ containerByNumber(row.containerNumber)?.proxyGroups?.[0] || '-' }}</span></template></el-table-column>
@@ -77,22 +73,6 @@
       <template #footer><el-button @click="editVisible = false">取消</el-button><el-button type="primary" :loading="editLoading" @click="updateContainer">保存</el-button></template>
     </el-dialog>
 
-    <el-dialog v-model="taskVisible" title="创建注册任务" width="620px">
-      <el-form label-width="80px" class="ddd-form">
-        <el-form-item label="注册平台"><el-select v-model="taskPlatform" style="width:100%" @change="refreshDDD"><el-option v-for="item in platforms" :key="item.code" :label="item.name" :value="item.code" /></el-select></el-form-item>
-        <template v-if="dddSupported">
-        <el-form-item label="DDD 区号">
-          <el-checkbox-group v-model="taskDDD">
-            <el-checkbox v-for="item in dddOptions" :key="item" :label="item">{{ item }}</el-checkbox>
-          </el-checkbox-group>
-        </el-form-item>
-        <el-button link type="primary" @click="taskDDD = [...dddOptions]">全选</el-button>
-        <el-button link @click="taskDDD = []">清空</el-button>
-        </template>
-      </el-form>
-      <template #footer><el-button @click="taskVisible = false">取消</el-button><el-button type="primary" :disabled="dddSupported && taskDDD.length === 0" @click="createTask">创建任务</el-button></template>
-    </el-dialog>
-
     <el-dialog v-model="detailVisible" title="注册详情" width="1100px"><el-table :data="details" v-loading="detailLoading"><el-table-column prop="id" label="ID" width="220" show-overflow-tooltip /><el-table-column prop="deviceSerial" label="设备序列号" width="180" /><el-table-column prop="number" label="号码" width="150" /><el-table-column prop="otp" label="OTP" width="100" /><el-table-column prop="otpTime" label="OTP时间" width="170" /><el-table-column prop="currentStep" label="当前步骤" width="110" /><el-table-column prop="errorMessage" label="错误描述" min-width="180" /><el-table-column prop="status" label="状态" width="100"><template #default="{ row }"><el-tag>{{ detailLabel(row.status) }}</el-tag></template></el-table-column></el-table></el-dialog>
   </div>
 </template>
@@ -100,15 +80,12 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Edit, Folder, Plus, Refresh, VideoPlay } from '@element-plus/icons-vue'
+import { Edit, Folder, Plus, Refresh } from '@element-plus/icons-vue'
 import api from '@/api'
-import { useRoute, useRouter } from 'vue-router'
 
-const route = useRoute(); const router = useRouter(); const activeTab = ref('devices'); const loading = ref(false); const taskLoading = ref(false); const detailLoading = ref(false)
-const devices = ref([]); const selectedDevices = ref([]); const deviceTotal = ref(0); const devicePage = ref(1); const devicePageSize = ref(20); const containers = ref([]); const proxyGroups = ref([])
-const tasks = ref([]); const taskTotal = ref(0); const taskPage = ref(1); const taskPageSize = ref(20)
-const details = ref([]); const detailVisible = ref(false); const taskVisible = ref(false); const currentTask = ref(null); const addVisible = ref(false); const addLoading = ref(false); const editVisible = ref(false); const editLoading = ref(false); const editingContainer = ref(null)
-const dddOptions = ref([]); const taskDDD = ref([]); const dddSupported = ref(false); const platforms = ref([]); const taskPlatform = ref('')
+const loading = ref(false); const detailLoading = ref(false)
+const devices = ref([]); const deviceTotal = ref(0); const devicePage = ref(1); const devicePageSize = ref(20); const containers = ref([]); const proxyGroups = ref([])
+const details = ref([]); const detailVisible = ref(false); const addVisible = ref(false); const addLoading = ref(false); const editVisible = ref(false); const editLoading = ref(false); const editingContainer = ref(null)
 const deviceFilters = reactive({ serialNumber: '', containerNumber: '', wsNumber: '', registrationStatus: '', deviceStatus: '', webStatus: '' })
 const addForm = reactive({ deviceType: 'android', proxyGroup: '' })
 const editForm = reactive({ proxyGroup: '' })
@@ -118,7 +95,6 @@ const containerByNumber = number => containers.value.find(item => item.container
 const fetchDevices = async () => { loading.value = true; try { const res = await api.get('/devices/list', { params: { ...deviceFilters, page: devicePage.value, page_size: devicePageSize.value } }); devices.value = res.data.data || []; deviceTotal.value = res.data.total || 0 } catch (e) { ElMessage.error(e.message || '获取设备失败') } finally { loading.value = false } }
 const fetchContainers = async () => { try { const res = await api.get('/containers/list'); containers.value = res.data || [] } catch (e) { ElMessage.error(e.message || '获取容器失败') } }
 const fetchProxyGroups = async () => { try { const res = await api.get('/proxies/groups'); proxyGroups.value = res.data || [] } catch (e) { ElMessage.error(e.message || '获取代理分组失败') } }
-const fetchTasks = async () => { taskLoading.value = true; try { const res = await api.get('/registration/tasks', { params: { page: taskPage.value, page_size: taskPageSize.value } }); tasks.value = res.data.data || []; taskTotal.value = res.data.total || 0 } catch (e) { ElMessage.error(e.message || '获取任务失败') } finally { taskLoading.value = false } }
 const refreshCurrent = () => fetchDevices()
 const selectContainer = value => { deviceFilters.containerNumber = value; devicePage.value = 1; fetchDevices() }
 const openAddContainer = async () => { addForm.deviceType = 'android'; addForm.proxyGroup = ''; await fetchProxyGroups(); addVisible.value = true }
@@ -128,13 +104,8 @@ const updateContainer = async () => { if (!editingContainer.value?.containerNumb
 const togglePower = async row => { try { await api.put(`/devices/${row.id}/power`, null, { params: { status: row.deviceStatus === 'online' ? 'offline' : 'online' } }); ElMessage.success('设备状态已更新'); fetchDevices() } catch (e) { ElMessage.error(e.message || '更新设备状态失败') } }
 const webLink = async row => { try { await api.post(`/devices/${row.id}/web-link`); ElMessage.success('WS 关联验证码已下发'); await fetchDevices() } catch (e) { ElMessage.error(e.message || 'WS 关联失败') } }
 const deleteDevice = async row => { try { await ElMessageBox.confirm(`确定删除云手机 ${row.serialNumber} 吗？删除后不可恢复。`, '删除云手机', { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }); await api.delete(`/devices/${row.id}`); ElMessage.success('云手机已删除'); await fetchDevices(); await fetchContainers() } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '删除云手机失败') } }
-const refreshDDD = async () => { const platform = platforms.value.find(item => item.code === taskPlatform.value); dddSupported.value = !!platform?.dddSupported; if (!dddSupported.value) { dddOptions.value = []; taskDDD.value = []; return } try { const res = await api.get(`/system/registration-platforms/${taskPlatform.value}/ddd`); dddOptions.value = res.data || []; taskDDD.value = [...dddOptions.value] } catch (e) { dddOptions.value = []; taskDDD.value = []; ElMessage.error(e.message || '获取可用 DDD 失败') } }
-const openCreateTask = async () => { try { const res = await api.get('/system/registration-platforms'); platforms.value = (res.data || []).filter(item => item.enabled); taskPlatform.value = platforms.value[0]?.code || ''; await refreshDDD(); taskVisible.value = true } catch (e) { ElMessage.error(e.message || '获取平台注册配置失败') } }
-const createTask = async () => { try { await ElMessageBox.confirm(`确定为选中的 ${selectedDevices.value.length} 台设备创建注册任务吗？`, '创建注册任务'); await api.post('/registration/tasks', { deviceIds: selectedDevices.value.map(item => item.id), platform: taskPlatform.value, ddd: dddSupported.value ? taskDDD.value : [] }); ElMessage.success('注册任务创建成功'); taskVisible.value = false; router.push('/registration-tasks') } catch (e) { if (e !== 'cancel') ElMessage.error(e.message || '创建任务失败') } }
-const setTaskStatus = async (row, status) => { try { await api.put(`/registration/tasks/${row.id}/status`, null, { params: { status } }); ElMessage.success(status === 'running' ? '任务已启动' : '任务已暂停'); fetchTasks() } catch (e) { ElMessage.error(e.message || '更新任务状态失败') } }
-const openDetails = async row => { currentTask.value = row; detailVisible.value = true; detailLoading.value = true; try { const res = await api.get(`/registration/tasks/${row.id}/details`); details.value = res.data.data || [] } catch (e) { ElMessage.error(e.message || '获取注册详情失败') } finally { detailLoading.value = false } }
-const taskLabel = status => ({ running: '进行中', stopped: '已停止', completed: '已完成' }[status] || status); const taskType = status => status === 'running' ? 'success' : status === 'completed' ? 'info' : 'warning'; const detailLabel = status => ({ queued: '队列中', in_progress: '进行中', completed: '已完成', failed: '失败' }[status] || status)
-onMounted(async () => { await Promise.all([refreshCurrent(), fetchContainers(), fetchProxyGroups()]); if (route.query.createTask === '1') await openCreateTask() })
+const detailLabel = status => ({ queued: '队列中', in_progress: '进行中', completed: '已完成', failed: '失败' }[status] || status)
+onMounted(async () => { await Promise.all([refreshCurrent(), fetchContainers(), fetchProxyGroups()]) })
 </script>
 
 <style scoped>
