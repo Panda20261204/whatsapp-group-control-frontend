@@ -21,9 +21,15 @@
                 <el-option v-for="item in commands" :key="item.value" :label="item.label" :value="item.value" />
               </el-select>
             </el-form-item>
-            <el-form-item v-if="needsDevice" label="设备序列号"><el-input v-model="serialNumber" placeholder="云手机唯一序列号" /></el-form-item>
-            <el-form-item label="Subject"><el-input v-model="commandSubject" /></el-form-item>
-            <el-form-item label="Payload"><el-input v-model="commandPayload" type="textarea" :rows="13" /></el-form-item>
+            <el-form-item v-for="field in commandFields" :key="field.key" :label="field.label">
+              <el-select v-if="field.type === 'select'" v-model="commandForm[field.key]" style="width:100%">
+                <el-option v-for="option in field.options" :key="option.value" :label="option.label" :value="option.value" />
+              </el-select>
+              <el-date-picker v-else-if="field.type === 'datetime'" v-model="commandForm[field.key]" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss[Z]" style="width:100%" />
+              <el-input v-else v-model="commandForm[field.key]" :placeholder="field.placeholder || ''" />
+            </el-form-item>
+            <el-form-item label="Subject"><el-input :model-value="commandSubject" readonly /></el-form-item>
+            <el-form-item label="Payload"><el-input :model-value="commandPayload" type="textarea" :rows="13" readonly /></el-form-item>
             <el-form-item><el-button type="primary" :loading="sending" @click="sendCommand">发布命令</el-button></el-form-item>
           </el-form>
         </el-card>
@@ -39,8 +45,14 @@
               </el-select>
             </el-form-item>
             <el-form-item label="容器"><el-select v-model="containerNumber" placeholder="请选择容器" filterable style="width:100%"><el-option v-for="item in containers" :key="item.containerNumber" :label="item.containerNumber" :value="item.containerNumber" /></el-select></el-form-item>
-            <el-form-item label="Subject"><el-input v-model="eventSubject" readonly /></el-form-item>
-            <el-form-item label="Payload"><el-input v-model="eventPayload" type="textarea" :rows="16" /></el-form-item>
+            <el-form-item v-for="field in eventFields" :key="field.key" :label="field.label">
+              <el-select v-if="field.type === 'select'" v-model="eventForm[field.key]" style="width:100%">
+                <el-option v-for="option in field.options" :key="option.value" :label="option.label" :value="option.value" />
+              </el-select>
+              <el-input v-else v-model="eventForm[field.key]" :placeholder="field.placeholder || ''" />
+            </el-form-item>
+            <el-form-item label="Subject"><el-input :model-value="eventSubject" readonly /></el-form-item>
+            <el-form-item label="Payload"><el-input :model-value="eventPayload" type="textarea" :rows="16" readonly /></el-form-item>
             <el-form-item><el-button type="warning" :loading="publishing" @click="publishEvent">发布事件</el-button></el-form-item>
           </el-form>
         </el-card>
@@ -81,12 +93,12 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
 import api from '@/api'
 
-const status = ref({ connected: false, provider: 'default', url: '' })
+const status = ref({ connected: false, url: '' })
 const containers = ref([])
 const loadingStatus = ref(false)
 const sending = ref(false)
@@ -95,13 +107,11 @@ const subscribing = ref(false)
 const unsubscribing = ref(false)
 const lastResult = ref(null)
 const containerNumber = ref('')
-const serialNumber = ref('')
 const command = ref('device.power.set')
-const commandPayload = ref('')
+const commandForm = reactive({ serialNumber: '', status: 'online', taskId: '', detailId: '', phoneNumber: '', country: 'BR', app: 'whatsapp', otp: '123456', verificationCode: 'ABCD-EFGH', expiresAt: '', senderNumber: '', receiverNumber: '', content: '', messageType: 'text' })
 const commandSubject = computed(() => command.value === 'message.send'
   ? `cloudphone.v1.cmd.${containerNumber.value || '<containerNumber>'}.message.send`
   : `cloudphone.v1.cmd.${containerNumber.value || '<containerNumber>'}.device.${command.value}`)
-const needsDevice = computed(() => command.value !== 'message.send')
 const commands = [
   { label: '设备开关机 power.set', value: 'device.power.set' },
   { label: '刷新设备 refresh', value: 'device.refresh' },
@@ -112,9 +122,24 @@ const commands = [
   { label: '下发 WS 关联验证码 ws.link.code', value: 'device.ws.link.code' },
   { label: '发送消息 message.send', value: 'message.send' },
 ]
+const selectOptions = {
+  status: [{ label: '在线', value: 'online' }, { label: '离线', value: 'offline' }],
+  messageType: [{ label: '文本', value: 'text' }],
+}
+const commandFieldMap = {
+  'device.power.set': [{ key: 'serialNumber', label: '设备序列号', placeholder: '可为空' }, { key: 'status', label: '目标状态', type: 'select', options: selectOptions.status }],
+  'device.refresh': [{ key: 'serialNumber', label: '设备序列号', placeholder: '可为空' }],
+  'device.screenshot': [{ key: 'serialNumber', label: '设备序列号', placeholder: '可为空' }],
+  'device.register.start': [{ key: 'serialNumber', label: '设备序列号', placeholder: '可为空' }, { key: 'taskId', label: '任务 ID' }, { key: 'detailId', label: '明细 ID' }, { key: 'phoneNumber', label: '注册号码' }, { key: 'country', label: '国家' }, { key: 'app', label: '应用' }],
+  'device.register.stop': [{ key: 'serialNumber', label: '设备序列号', placeholder: '可为空' }, { key: 'taskId', label: '任务 ID' }, { key: 'detailId', label: '明细 ID' }],
+  'device.otp.push': [{ key: 'serialNumber', label: '设备序列号', placeholder: '可为空' }, { key: 'taskId', label: '任务 ID' }, { key: 'detailId', label: '明细 ID' }, { key: 'phoneNumber', label: '注册号码' }, { key: 'otp', label: 'OTP' }],
+  'device.ws.link.code': [{ key: 'serialNumber', label: '设备序列号', placeholder: '可为空' }, { key: 'phoneNumber', label: 'WS 号码' }, { key: 'verificationCode', label: '关联验证码' }, { key: 'expiresAt', label: '过期时间', type: 'datetime' }],
+  'message.send': [{ key: 'serialNumber', label: '设备序列号', placeholder: '可为空' }, { key: 'senderNumber', label: '发送方号码' }, { key: 'receiverNumber', label: '接收方号码' }, { key: 'content', label: '消息内容' }, { key: 'messageType', label: '消息类型', type: 'select', options: selectOptions.messageType }],
+}
+const commandFields = computed(() => commandFieldMap[command.value] || [])
 const eventType = ref('task.completed')
 const eventSubject = computed(() => `cloudphone.v1.event.${containerNumber.value || '<containerNumber>'}.${eventType.value}`)
-const eventPayload = ref('')
+const eventForm = reactive({ serialNumber: '', deviceStatus: 'online', agentStatus: 'online', taskId: '', detailId: '', status: 'running', progress: 50, errorCode: 'TEST_FAILED', errorMessage: '测试失败', webStatus: 'linked', messageId: 'msg-test-001', requestId: 'req-test-001', senderNumber: '', receiverNumber: '', content: '测试消息', onlineCount: 1, onlineLimit: 5, availableSlots: 4 })
 const events = [
   { label: '设备状态批量回传', value: 'device.status.batch' },
   { label: '网页关联状态回传', value: 'device.web-status' },
@@ -127,6 +152,19 @@ const events = [
   { label: '消息发送成功', value: 'message.sent' },
   { label: '消息发送失败', value: 'message.failed' },
 ]
+const eventFieldMap = {
+  'device.status.batch': [{ key: 'serialNumber', label: '设备序列号' }, { key: 'deviceStatus', label: '设备状态', type: 'select', options: selectOptions.status }, { key: 'agentStatus', label: '代理状态', type: 'select', options: selectOptions.status }],
+  'device.web-status': [{ key: 'serialNumber', label: '设备序列号' }, { key: 'webStatus', label: '网页状态', type: 'select', options: [{ label: '已关联', value: 'linked' }, { label: '未关联', value: 'unlinked' }] }],
+  'container.capacity': [{ key: 'onlineCount', label: '在线数量' }, { key: 'onlineLimit', label: '在线上限' }, { key: 'availableSlots', label: '可用配额' }],
+  'task.accepted': [{ key: 'serialNumber', label: '设备序列号' }, { key: 'taskId', label: '任务 ID' }, { key: 'detailId', label: '明细 ID' }],
+  'task.progress': [{ key: 'serialNumber', label: '设备序列号' }, { key: 'taskId', label: '任务 ID' }, { key: 'detailId', label: '明细 ID' }, { key: 'progress', label: '进度' }],
+  'task.completed': [{ key: 'serialNumber', label: '设备序列号' }, { key: 'taskId', label: '任务 ID' }, { key: 'detailId', label: '明细 ID' }],
+  'task.failed': [{ key: 'serialNumber', label: '设备序列号' }, { key: 'taskId', label: '任务 ID' }, { key: 'detailId', label: '明细 ID' }, { key: 'errorCode', label: '错误码' }, { key: 'errorMessage', label: '错误描述' }],
+  'message.accepted': [{ key: 'serialNumber', label: '设备序列号' }, { key: 'messageId', label: '消息 ID' }, { key: 'requestId', label: '请求 ID' }],
+  'message.sent': [{ key: 'serialNumber', label: '设备序列号' }, { key: 'messageId', label: '消息 ID' }, { key: 'requestId', label: '请求 ID' }, { key: 'senderNumber', label: '发送方号码' }, { key: 'receiverNumber', label: '接收方号码' }, { key: 'content', label: '消息内容' }],
+  'message.failed': [{ key: 'serialNumber', label: '设备序列号' }, { key: 'messageId', label: '消息 ID' }, { key: 'requestId', label: '请求 ID' }, { key: 'errorCode', label: '错误码' }, { key: 'errorMessage', label: '错误描述' }],
+}
+const eventFields = computed(() => eventFieldMap[eventType.value] || [])
 const subscriptionContainer = ref('')
 const subscriptionKind = ref('event')
 const subscriptionSubject = ref('')
@@ -135,43 +173,23 @@ const subscribed = computed(() => Boolean(subscriptionId.value))
 const subscriptionMessages = ref([])
 let subscriptionTimer
 
-const templates = {
-  'device.power.set': { type: 'device.power.set', version: 1, payload: { serialNumber: '', status: 'online' } },
-  'device.refresh': { type: 'device.refresh', version: 1, payload: { serialNumber: '' } },
-  'device.screenshot': { type: 'device.screenshot', version: 1, payload: { serialNumber: '' } },
-  'device.register.start': { type: 'device.register.start', version: 1, payload: { serialNumber: '', taskId: '', detailId: '', phoneNumber: '', country: 'BR', app: 'whatsapp' } },
-  'device.register.stop': { type: 'device.register.stop', version: 1, payload: { serialNumber: '', taskId: '', detailId: '' } },
-  'device.otp.push': { type: 'device.otp.push', version: 1, payload: { serialNumber: '', taskId: '', detailId: '', phoneNumber: '', otp: '123456' } },
-  'device.ws.link.code': { type: 'device.ws.link.code', version: 1, payload: { serialNumber: '', phoneNumber: '', verificationCode: 'ABCD-EFGH', expiresAt: new Date(Date.now() + 120000).toISOString() } },
-  'message.send': { type: 'message.send', version: 1, payload: { senderNumber: '', receiverNumber: '', content: '', messageType: 'text', serialNumber: '' } },
-}
-
-const applyCommandTemplate = () => { commandPayload.value = JSON.stringify(templates[command.value], null, 2) }
+const commandPayload = computed(() => JSON.stringify({ type: command.value, version: 1, payload: commandFields.value.reduce((payload, field) => { const value = commandForm[field.key]; if (value !== '' && value !== undefined && value !== null) payload[field.key] = value; return payload }, {}) }, null, 2))
+const applyCommandTemplate = () => { if (command.value === 'device.ws.link.code' && !commandForm.expiresAt) commandForm.expiresAt = new Date(Date.now() + 120000).toISOString() }
+const applyEventTemplate = () => {}
 const applySubscriptionSubject = () => {
   const container = subscriptionContainer.value || '<containerNumber>'
   subscriptionSubject.value = `cloudphone.v1.${subscriptionKind.value === 'event' ? 'event' : 'cmd'}.${container}.>`
 }
-const applyEventTemplate = () => {
-  const common = { version: 1, containerNumber: containerNumber.value, timestamp: new Date().toISOString(), payload: {} }
-  const payloads = {
-    'device.status.batch': { reportedAt: new Date().toISOString(), devices: [{ deviceId: serialNumber.value, serialNumber: serialNumber.value, containerNumber: 'container-001', deviceStatus: 'online', agentStatus: 'online' }] },
-    'device.web-status': { deviceId: serialNumber.value, serialNumber: serialNumber.value, webStatus: 'linked' },
-    'container.capacity': { containerNumber: 'container-001', onlineCount: 1, onlineLimit: 5, availableSlots: 4 },
-    'task.accepted': { taskId: '', detailId: '', deviceId: serialNumber.value, status: 'accepted' },
-    'task.progress': { taskId: '', detailId: '', deviceId: serialNumber.value, status: 'running', progress: 50 },
-    'task.completed': { taskId: '', detailId: '', deviceId: serialNumber.value, status: 'completed' },
-    'task.failed': { taskId: '', detailId: '', deviceId: serialNumber.value, status: 'failed', errorCode: 'TEST_FAILED', errorMessage: '测试失败' },
-    'message.accepted': { messageId: 'msg-test-001', requestId: 'req-test-001', status: 'queued' },
-    'message.sent': { messageId: 'msg-test-001', requestId: 'req-test-001', senderNumber: '', receiverNumber: '', content: '测试消息', status: 'sent' },
-    'message.failed': { messageId: 'msg-test-001', requestId: 'req-test-001', senderNumber: '', receiverNumber: '', content: '测试消息', status: 'failed', errorCode: 'TEST_FAILED', errorMessage: '测试失败' },
-  }
-  eventPayload.value = JSON.stringify({ ...common, type: eventType.value, payload: payloads[eventType.value] }, null, 2)
-}
+const eventPayload = computed(() => {
+  const payload = eventFields.value.reduce((result, field) => { const value = eventForm[field.key]; if (value !== '' && value !== undefined && value !== null) result[field.key] = value; return result }, {})
+  if (eventType.value === 'device.status.batch') return JSON.stringify({ type: eventType.value, version: 1, timestamp: new Date().toISOString(), payload: { reportedAt: new Date().toISOString(), devices: [payload] } }, null, 2)
+  return JSON.stringify({ type: eventType.value, version: 1, timestamp: new Date().toISOString(), payload }, null, 2)
+})
 const loadStatus = async () => { loadingStatus.value = true; try { const res = await api.get('/cloudphone/test/status'); Object.assign(status.value, res.data || {}) } catch (e) { ElMessage.error(e.message || '获取连接状态失败') } finally { loadingStatus.value = false } }
 const loadContainers = async () => { try { const res = await api.get('/containers/list'); containers.value = res.data || []; if (!containerNumber.value && containers.value.length) containerNumber.value = containers.value[0].containerNumber; if (!subscriptionContainer.value && containers.value.length) subscriptionContainer.value = containers.value[0].containerNumber; applySubscriptionSubject() } catch (e) { ElMessage.error(e.message || '获取容器失败') } }
-const parse = (value) => { try { return JSON.parse(value || '{}') } catch { ElMessage.error('Payload 不是有效 JSON'); return null } }
-const sendCommand = async () => { const payload = parse(commandPayload.value); if (!payload) return; if (needsDevice.value && !serialNumber.value) { ElMessage.warning('请输入设备序列号'); return } sending.value = true; try { const res = await api.post('/cloudphone/test/command', { subject: commandSubject.value, payload }); lastResult.value = res.data; ElMessage.success('命令已发布') } catch (e) { lastResult.value = e; ElMessage.error(e.message || '命令发布失败') } finally { sending.value = false } }
-const publishEvent = async () => { const payload = parse(eventPayload.value); if (!payload) return; publishing.value = true; try { const res = await api.post('/cloudphone/test/event', { subject: eventSubject.value, payload }); lastResult.value = res.data; ElMessage.success('事件已发布') } catch (e) { lastResult.value = e; ElMessage.error(e.message || '事件发布失败') } finally { publishing.value = false } }
+const parse = value => JSON.parse(value)
+const sendCommand = async () => { sending.value = true; try { const res = await api.post('/cloudphone/test/command', { subject: commandSubject.value, payload: parse(commandPayload.value) }); lastResult.value = res.data; ElMessage.success('命令已发布') } catch (e) { lastResult.value = e; ElMessage.error(e.message || '命令发布失败') } finally { sending.value = false } }
+const publishEvent = async () => { publishing.value = true; try { const res = await api.post('/cloudphone/test/event', { subject: eventSubject.value, payload: parse(eventPayload.value) }); lastResult.value = res.data; ElMessage.success('事件已发布') } catch (e) { lastResult.value = e; ElMessage.error(e.message || '事件发布失败') } finally { publishing.value = false } }
 const pollSubscriptionMessages = async () => {
   if (!subscriptionId.value) return
   try {
