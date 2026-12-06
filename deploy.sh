@@ -7,6 +7,7 @@ APP_NAME="whatsapp-frontend"
 DEPLOY_DIR="${DEPLOY_DIR:-/opt/$APP_NAME}"
 USE_NGINX=false
 NPM_BIN=""
+NODE_BIN=""
 
 # 优先加载生产环境配置，PORT 可在前端 .env.production 中覆盖默认端口。
 if [[ -f "$SCRIPT_DIR/.env.production" ]]; then
@@ -31,7 +32,19 @@ check_requirements() {
   command -v git >/dev/null 2>&1 || die "未找到 Git。"
   command -v node >/dev/null 2>&1 || die "未找到 Node.js。"
   command -v npm >/dev/null 2>&1 || die "未找到 npm。"
+  NODE_BIN="$(command -v node)"
   NPM_BIN="$(command -v npm)"
+}
+
+install_global_package() {
+  local package="$1"
+  local npm_prefix
+  npm_prefix="$("$NPM_BIN" config get prefix)"
+  if [[ -w "$npm_prefix" ]]; then
+    "$NPM_BIN" install -g "$package" --registry=https://registry.npmmirror.com
+  else
+    sudo env "PATH=$(dirname "$NODE_BIN"):$PATH" "$NPM_BIN" install -g "$package" --registry=https://registry.npmmirror.com
+  fi
 }
 
 sync_code() {
@@ -90,8 +103,8 @@ build_and_deploy() {
     sudo systemctl restart nginx
     ok "前端已通过 Nginx 部署：http://localhost:$PORT"
   else
-    command -v pm2 >/dev/null 2>&1 || sudo "$NPM_BIN" install -g pm2 --registry=https://registry.npmmirror.com
-    command -v serve >/dev/null 2>&1 || sudo "$NPM_BIN" install -g serve --registry=https://registry.npmmirror.com
+    command -v pm2 >/dev/null 2>&1 || install_global_package pm2
+    command -v serve >/dev/null 2>&1 || install_global_package serve
     pm2 delete "$APP_NAME" 2>/dev/null || true
     pm2 serve "$DEPLOY_DIR" "$PORT" --name "$APP_NAME" --spa
     pm2 save
