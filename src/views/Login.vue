@@ -115,12 +115,16 @@ const handleLogin = async () => {
 
 <style scoped>
 .login-container {
+  width:100%;
+  min-width:0;
   display: flex;
   align-items: stretch;
   min-height: 100vh;
+  height:100dvh;
+  overflow:hidden;
   background:#f3f6fb;
 }
-.login-decoration { position:relative; width:53.2%; overflow:hidden; padding:35px 7%; color:#fff; background:#10213f; }
+.login-decoration { position:relative; flex:0 1 53.2%; min-width:0; overflow:hidden; padding:35px 7%; color:#fff; background:#10213f; }
 .decoration-grid { position:absolute; inset:0; opacity:.16; background-image:linear-gradient(rgba(255,255,255,.14) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.14) 1px,transparent 1px); background-size:44px 44px; mask-image:linear-gradient(135deg,black,transparent 72%); }
 .login-brand,.hero-copy { position:relative; z-index:1; }
 .login-brand { display:flex; align-items:center; gap:11px; font-size:18px; }
@@ -134,7 +138,7 @@ const handleLogin = async () => {
 .orb-one { width:420px; height:420px; right:-160px; bottom:-90px; box-shadow:0 0 0 35px rgba(105,165,255,.035),0 0 0 70px rgba(105,165,255,.025); }
 .orb-two { width:90px; height:90px; right:22%; top:18%; background:rgba(40,120,255,.12); box-shadow:0 0 45px rgba(40,120,255,.4); }
 .login-box {
-  flex:0 0 21%; width:21%; max-width:460px; min-width:380px; padding:0 40px; display:flex; flex-direction:column; justify-content:center;
+  flex:0 0 clamp(380px, 21%, 460px); width:auto; max-width:460px; min-width:380px; padding:0 40px; display:flex; flex-direction:column; justify-content:center;
   background:#fff;
 }
 .login-box > .login-header,
@@ -154,5 +158,8 @@ const handleLogin = async () => {
 .login-box :deep(.remember-item) { margin-top:-8px; margin-bottom:12px; }
 .login-box :deep(.remember-item .el-form-item__content) { line-height:20px; }
 .login-box :deep(.el-button) { height:46px; border-radius:9px; margin-top:8px; font-weight:600; }
-@media (max-width:760px) { .login-decoration { display:none; } .login-box { width:100%; max-width:none; padding:0 28px; } }
+@media (max-width:760px) {
+  .login-decoration { display:none; }
+  .login-box { flex:1 1 auto; width:100%; max-width:none; min-width:0; padding:0 28px; }
+}
 </style>
