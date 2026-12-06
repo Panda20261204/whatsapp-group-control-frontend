@@ -6,8 +6,6 @@ cd "$SCRIPT_DIR"
 APP_NAME="whatsapp-frontend"
 DEPLOY_DIR="${DEPLOY_DIR:-/opt/$APP_NAME}"
 USE_NGINX=false
-NPM_BIN=""
-NODE_BIN=""
 
 # 优先加载生产环境配置，PORT 可在前端 .env.production 中覆盖默认端口。
 if [[ -f "$SCRIPT_DIR/.env.production" ]]; then
@@ -33,26 +31,6 @@ check_requirements() {
   command -v git >/dev/null 2>&1 || die "未找到 Git。"
   command -v node >/dev/null 2>&1 || die "未找到 Node.js。"
   command -v npm >/dev/null 2>&1 || die "未找到 npm。"
-  NODE_BIN="$(command -v node)"
-  NPM_BIN="$(command -v npm)"
-  export PATH="$(dirname "$NODE_BIN"):$PATH"
-}
-
-install_global_package() {
-  local package="$1"
-  local npm_prefix
-  npm_prefix="$("$NPM_BIN" config get prefix)"
-  if [[ -w "$npm_prefix" ]]; then
-    "$NPM_BIN" install -g "$package" --registry=https://registry.npmmirror.com
-  else
-    sudo env "PATH=$(dirname "$NODE_BIN"):$PATH" "$NPM_BIN" install -g "$package" --registry=https://registry.npmmirror.com
-  fi
-}
-
-run_pm2() {
-  local pm2_bin
-  pm2_bin="$(command -v pm2)" || die "未找到 PM2。"
-  "$NODE_BIN" "$pm2_bin" "$@"
 }
 
 sync_code() {
@@ -138,36 +116,33 @@ build_and_deploy() {
     sudo systemctl restart nginx
     ok "前端已通过 Nginx 部署：http://localhost:$PORT"
   else
-    die "未检测到 Nginx。当前前端使用同源 /api 代理，必须先安装 Nginx 才能隐藏后台真实地址。"
+    die "未检测到 Nginx。前端仅支持 Nginx 部署，请先安装 Nginx。"
   fi
 }
 
 start_service() {
-  detect_server
-  if [[ "$USE_NGINX" == true ]]; then sudo systemctl start nginx; else run_pm2 start "$APP_NAME"; fi
+  command -v nginx >/dev/null 2>&1 || die "未检测到 Nginx。"
+  sudo systemctl start nginx
   ok "前端服务已启动。"
 }
 
 stop_service() {
-  detect_server
-  if [[ "$USE_NGINX" == true ]]; then sudo systemctl stop nginx; else run_pm2 stop "$APP_NAME"; fi
+  sudo systemctl stop nginx
   ok "前端服务已停止。"
 }
 
 restart_service() {
-  detect_server
-  if [[ "$USE_NGINX" == true ]]; then sudo systemctl restart nginx; else run_pm2 restart "$APP_NAME"; fi
+  command -v nginx >/dev/null 2>&1 || die "未检测到 Nginx。"
+  sudo systemctl restart nginx
   ok "前端服务已重启。"
 }
 
 status_service() {
-  detect_server
-  if [[ "$USE_NGINX" == true ]]; then sudo systemctl status nginx --no-pager || true; else run_pm2 status "$APP_NAME"; fi
+  sudo systemctl status nginx --no-pager || true
 }
 
 logs_service() {
-  detect_server
-  if [[ "$USE_NGINX" == true ]]; then sudo tail -f /var/log/nginx/access.log; else run_pm2 logs "$APP_NAME"; fi
+  sudo tail -f /var/log/nginx/access.log
 }
 
 clean_service() {
@@ -234,7 +209,7 @@ case "${1:-menu}" in
   restart            重启服务
   status|ps          查看服务状态
   logs               查看服务日志
-  clean              清理已部署静态文件
+  clean              停止 Nginx 并清理已部署静态文件
   sync|pull|update   拉取当前项目最新代码
   menu               进入交互式菜单（默认）
 EOF
