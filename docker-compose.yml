@@ -10,8 +10,6 @@ services:
       SERVER_NAME: ${SERVER_NAME:-_}
       BACKEND_UPSTREAM: ${BACKEND_UPSTREAM:-backend:8090}
       SSL_ENABLED: ${SSL_ENABLED:-false}
-      SSL_CERTIFICATE: ${SSL_CERTIFICATE:-/etc/nginx/certs/origin.crt}
-      SSL_CERTIFICATE_KEY: ${SSL_CERTIFICATE_KEY:-/etc/nginx/certs/origin.key}
     volumes:
       - ${SSL_CERT_DIR:-./certs}:/etc/nginx/certs:ro
     networks:
