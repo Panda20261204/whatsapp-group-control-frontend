@@ -57,7 +57,27 @@ run_pm2() {
 
 sync_code() {
   info "==> 拉取前端项目最新代码"
-  git -C "$SCRIPT_DIR" pull --ff-only
+  local backup_dir pull_status file
+  backup_dir="$(mktemp -d)"
+  for file in .env .env.production; do
+    if [[ -f "$SCRIPT_DIR/$file" ]]; then
+      cp "$SCRIPT_DIR/$file" "$backup_dir/$(basename "$file")"
+    fi
+  done
+  # 服务器旧版本可能仍将环境文件视为已跟踪文件，先恢复 Git 状态再拉取。
+  git -C "$SCRIPT_DIR" checkout -- .env .env.production 2>/dev/null || true
+  if git -C "$SCRIPT_DIR" pull --ff-only; then
+    pull_status=0
+  else
+    pull_status=$?
+  fi
+  for file in .env .env.production; do
+    if [[ -f "$backup_dir/$file" ]]; then
+      cp "$backup_dir/$file" "$SCRIPT_DIR/$file"
+    fi
+  done
+  rm -rf "$backup_dir"
+  [[ "$pull_status" -eq 0 ]] || return "$pull_status"
   ok "前端项目代码同步完成。"
 }
 

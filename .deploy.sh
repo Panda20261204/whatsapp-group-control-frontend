@@ -12,7 +12,26 @@ sync_code() {
   command -v git >/dev/null 2>&1 || die "未找到 Git。"
   [[ -d "$SCRIPT_DIR/.git" ]] || die "当前目录不是 Git 仓库：$SCRIPT_DIR"
   info "==> 同步前端项目代码"
-  git -C "$SCRIPT_DIR" pull --ff-only
+  local backup_dir pull_status file
+  backup_dir="$(mktemp -d)"
+  for file in .env .env.production; do
+    if [[ -f "$SCRIPT_DIR/$file" ]]; then
+      cp "$SCRIPT_DIR/$file" "$backup_dir/$(basename "$file")"
+    fi
+  done
+  git -C "$SCRIPT_DIR" checkout -- .env .env.production 2>/dev/null || true
+  if git -C "$SCRIPT_DIR" pull --ff-only; then
+    pull_status=0
+  else
+    pull_status=$?
+  fi
+  for file in .env .env.production; do
+    if [[ -f "$backup_dir/$file" ]]; then
+      cp "$backup_dir/$file" "$SCRIPT_DIR/$file"
+    fi
+  done
+  rm -rf "$backup_dir"
+  [[ "$pull_status" -eq 0 ]] || return "$pull_status"
   ok "前端项目代码同步完成。"
 }
 
