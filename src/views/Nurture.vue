@@ -530,8 +530,8 @@
                                                     }}</span>
                                                 <el-tag size="small"
                                                     style="margin-left: 4px; padding: 0 4px; height: 18px; line-height: 16px;"
-                                                    :type="msg.status === 'read' ? 'success' : 'info'">
-                                                    {{ msg.status === 'read' ? '已读' : msg.status === 'delivered' ? '已送达'
+                                                    :type="msg.status === 'failed' ? 'danger' : msg.status === 'queued' ? 'warning' : (msg.status === 'read' || msg.status === 'delivered') ? 'success' : 'info'">
+                                                    {{ msg.status === 'failed' ? '失败' : msg.status === 'queued' ? '云手机排队中' : msg.status === 'read' ? '已读' : msg.status === 'delivered' ? '已送达'
                                                         : '已发送'
                                                     }}
                                                 </el-tag>
@@ -849,12 +849,12 @@ const getStatusType = (status) => statusTypeMap[status] || 'info'
 const formatTime = (time) => time ? dayjs(time).format('YYYY-MM-DD HH:mm:ss') : '-'
 
 const getMessageStatusType = (status) => {
-    const map = { sent: 'info', delivered: 'success', read: 'success', failed: 'danger' }
+    const map = { queued: 'warning', sent: 'info', delivered: 'success', read: 'success', failed: 'danger' }
     return map[status] || 'info'
 }
 
 const getMessageStatusLabel = (status) => {
-    const map = { sent: '已发送', delivered: '已送达', read: '已读', failed: '失败' }
+    const map = { queued: '云手机排队中', sent: '已发送', delivered: '已送达', read: '已读', failed: '失败' }
     return map[status] || status
 }
 
