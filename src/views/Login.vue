@@ -35,6 +35,9 @@
             @keyup.enter="handleLogin"
           />
         </el-form-item>
+        <el-form-item class="remember-item">
+          <el-checkbox v-model="rememberLogin">记住账号密码</el-checkbox>
+        </el-form-item>
         <el-form-item>
           <el-button
             type="primary"
@@ -61,10 +64,17 @@ const router = useRouter()
 const authStore = useAuthStore()
 const formRef = ref()
 const loading = ref(false)
+let rememberedCredentials = {}
+try {
+  rememberedCredentials = JSON.parse(localStorage.getItem('remembered-login') || 'null') || {}
+} catch {
+  localStorage.removeItem('remembered-login')
+}
+const rememberLogin = ref(localStorage.getItem('remember-login') === 'true')
 
 const form = reactive({
-  username: 'admin',
-  password: 'Admin@123456'
+  username: rememberedCredentials.username || '',
+  password: rememberedCredentials.password || ''
 })
 
 const rules = {
@@ -80,6 +90,16 @@ const handleLogin = async () => {
   try {
     const result = await authStore.login(form.username, form.password)
     if (result.success) {
+      if (rememberLogin.value) {
+        localStorage.setItem('remember-login', 'true')
+        localStorage.setItem('remembered-login', JSON.stringify({
+          username: form.username,
+          password: form.password
+        }))
+      } else {
+        localStorage.removeItem('remember-login')
+        localStorage.removeItem('remembered-login')
+      }
       ElMessage.success('登录成功')
       router.push('/')
     } else {
@@ -131,6 +151,8 @@ const handleLogin = async () => {
 }
 .login-header .welcome { color:#2878ff; font-size:10px; font-weight:700; letter-spacing:2px; }
 .login-box :deep(.el-form-item) { margin-bottom:21px; }
+.login-box :deep(.remember-item) { margin-top:-8px; margin-bottom:12px; }
+.login-box :deep(.remember-item .el-form-item__content) { line-height:20px; }
 .login-box :deep(.el-button) { height:46px; border-radius:9px; margin-top:8px; font-weight:600; }
 @media (max-width:760px) { .login-decoration { display:none; } .login-box { width:100%; max-width:none; padding:0 28px; } }
 </style>
