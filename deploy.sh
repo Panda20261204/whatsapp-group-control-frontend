@@ -23,6 +23,14 @@ check_requirements() {
   docker compose version >/dev/null 2>&1 || die "未找到 Docker Compose 插件。"
 }
 
+ensure_network() {
+  local network="${DOCKER_NETWORK_NAME:-whatsapp-local}"
+  if ! docker network inspect "$network" >/dev/null 2>&1; then
+    info "==> 创建 Docker 网络：$network"
+    docker network create "$network" >/dev/null
+  fi
+}
+
 sync_code() {
   info "==> 拉取前端项目最新代码"
   local backup_dir pull_status file
@@ -42,6 +50,7 @@ sync_code() {
 
 deploy() {
   info "==> 构建并启动前端 Docker Nginx"
+  ensure_network
   export VITE_BUILD_ID="$(date +%s)"
   "${COMPOSE[@]}" up -d --build
   ok "前端容器已启动：http://localhost:${FRONTEND_PORT:-80}"
@@ -79,10 +88,10 @@ EOF
     read -r -p "请选择 [0-9]：" choice
     case "$choice" in
       1) deploy ;;
-      2) "${COMPOSE[@]}" up -d ;;
+      2) ensure_network; "${COMPOSE[@]}" up -d ;;
       3) "${COMPOSE[@]}" down ;;
       4) "${COMPOSE[@]}" restart ;;
-      5) export VITE_BUILD_ID="$(date +%s)"; "${COMPOSE[@]}" up -d --build --force-recreate ;;
+      5) ensure_network; export VITE_BUILD_ID="$(date +%s)"; "${COMPOSE[@]}" up -d --build --force-recreate ;;
       6) "${COMPOSE[@]}" ps ;;
       7) logs ;;
       8) clean ;;
@@ -97,10 +106,10 @@ check_requirements
 case "${1:-menu}" in
   menu) menu ;;
   deploy|up) deploy ;;
-  start) "${COMPOSE[@]}" up -d ;;
+  start) ensure_network; "${COMPOSE[@]}" up -d ;;
   stop|down) "${COMPOSE[@]}" down ;;
   restart) "${COMPOSE[@]}" restart ;;
-  rebuild) export VITE_BUILD_ID="$(date +%s)"; "${COMPOSE[@]}" up -d --build --force-recreate ;;
+  rebuild) ensure_network; export VITE_BUILD_ID="$(date +%s)"; "${COMPOSE[@]}" up -d --build --force-recreate ;;
   status|ps) "${COMPOSE[@]}" ps ;;
   logs) logs ;;
   clean) clean ;;

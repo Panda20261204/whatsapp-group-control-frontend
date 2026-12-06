@@ -19,8 +19,11 @@ RUN BUILD_ID="${VITE_BUILD_ID:-$(date +%s)}"; \
 FROM nginx:alpine
 
 COPY --from=builder /app/dist /usr/share/nginx/html
-COPY nginx.conf /etc/nginx/templates/default.conf.template
+COPY nginx.conf /etc/nginx/custom-templates/http.conf.template
+COPY nginx-ssl.conf /etc/nginx/custom-templates/https.conf.template
+COPY docker/render-nginx-config.sh /docker-entrypoint.d/05-render-nginx-config.sh
+RUN chmod +x /docker-entrypoint.d/05-render-nginx-config.sh
 
-EXPOSE 80
+EXPOSE 80 443
 
 CMD ["nginx", "-g", "daemon off;"]
