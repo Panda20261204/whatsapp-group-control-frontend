@@ -28,6 +28,11 @@ yarn-error.log*
 .env.local
 .env.*.local
 
+# TLS 证书与私钥
+certs/
+*.crt
+*.key
+
 # 缓存
 .cache/
 .temp/
