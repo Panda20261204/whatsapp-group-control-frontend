@@ -5,8 +5,21 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 APP_NAME="whatsapp-frontend"
 DEPLOY_DIR="${DEPLOY_DIR:-/opt/$APP_NAME}"
-PORT="${PORT:-3000}"
 USE_NGINX=false
+
+# 优先加载生产环境配置，PORT 可在前端 .env.production 中覆盖默认端口。
+if [[ -f "$SCRIPT_DIR/.env.production" ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source "$SCRIPT_DIR/.env.production"
+  set +a
+elif [[ -f "$SCRIPT_DIR/.env" ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source "$SCRIPT_DIR/.env"
+  set +a
+fi
+PORT="${PORT:-3000}"
 
 info() { printf '\033[36m%s\033[0m\n' "$*"; }
 ok() { printf '\033[32m%s\033[0m\n' "$*"; }
