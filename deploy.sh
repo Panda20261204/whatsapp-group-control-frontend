@@ -3,12 +3,16 @@ set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
-COMPOSE=(docker compose -f docker-compose.yml)
+ENV_FILE="$SCRIPT_DIR/.env"
+if [[ -f "$SCRIPT_DIR/.env.production" ]]; then
+  ENV_FILE="$SCRIPT_DIR/.env.production"
+fi
+COMPOSE=(docker compose --env-file "$ENV_FILE" -f docker-compose.yml)
 
-if [[ -f "$SCRIPT_DIR/.env" ]]; then
+if [[ -f "$ENV_FILE" ]]; then
   set -a
   # shellcheck disable=SC1091
-  source "$SCRIPT_DIR/.env"
+  source "$ENV_FILE"
   set +a
 fi
 
