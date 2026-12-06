@@ -138,7 +138,7 @@ const handleLogin = async () => {
 .orb-one { width:420px; height:420px; right:-160px; bottom:-90px; box-shadow:0 0 0 35px rgba(105,165,255,.035),0 0 0 70px rgba(105,165,255,.025); }
 .orb-two { width:90px; height:90px; right:22%; top:18%; background:rgba(40,120,255,.12); box-shadow:0 0 45px rgba(40,120,255,.4); }
 .login-box {
-  flex:0 0 clamp(380px, 21%, 460px); width:auto; max-width:460px; min-width:380px; padding:0 40px; display:flex; flex-direction:column; justify-content:center;
+  flex:1 1 auto; width:auto; max-width:none; min-width:380px; padding:0 40px; display:flex; flex-direction:column; justify-content:center;
   background:#fff;
 }
 .login-box > .login-header,

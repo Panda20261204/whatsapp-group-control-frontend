@@ -47,7 +47,8 @@ const checkForUpdate = async () => {
 
 onMounted(() => {
   checkForUpdate()
-  updateTimer = window.setInterval(checkForUpdate, 30000)
+  // 发布后尽快提示新版本，同时保留进入页面立即检查。
+  updateTimer = window.setInterval(checkForUpdate, 5000)
   document.addEventListener('visibilitychange', checkForUpdate)
 })
 
