@@ -1,19 +1,17 @@
-version: '3.8'
-
 services:
   frontend:
     build: .
     container_name: whatsapp-frontend
     restart: always
     ports:
-      - "80:80"
+      - "${FRONTEND_PORT:-80}:80"
     environment:
-      - VITE_API_BASE_URL=http://backend:8090/api
-    depends_on:
-      - backend
+      SERVER_NAME: ${SERVER_NAME:-_}
+      BACKEND_UPSTREAM: ${BACKEND_UPSTREAM:-backend:8090}
     networks:
       - app-network
 
 networks:
   app-network:
     external: true
+    name: ${DOCKER_NETWORK_NAME:-whatsapp-local}
