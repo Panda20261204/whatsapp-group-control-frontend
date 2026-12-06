@@ -34,6 +34,7 @@ check_requirements() {
   command -v npm >/dev/null 2>&1 || die "未找到 npm。"
   NODE_BIN="$(command -v node)"
   NPM_BIN="$(command -v npm)"
+  export PATH="$(dirname "$NODE_BIN"):$PATH"
 }
 
 install_global_package() {
@@ -45,6 +46,12 @@ install_global_package() {
   else
     sudo env "PATH=$(dirname "$NODE_BIN"):$PATH" "$NPM_BIN" install -g "$package" --registry=https://registry.npmmirror.com
   fi
+}
+
+run_pm2() {
+  local pm2_bin
+  pm2_bin="$(command -v pm2)" || die "未找到 PM2。"
+  "$NODE_BIN" "$pm2_bin" "$@"
 }
 
 sync_code() {
@@ -104,40 +111,39 @@ build_and_deploy() {
     ok "前端已通过 Nginx 部署：http://localhost:$PORT"
   else
     command -v pm2 >/dev/null 2>&1 || install_global_package pm2
-    command -v serve >/dev/null 2>&1 || install_global_package serve
-    pm2 delete "$APP_NAME" 2>/dev/null || true
-    pm2 serve "$DEPLOY_DIR" "$PORT" --name "$APP_NAME" --spa
-    pm2 save
+    run_pm2 delete "$APP_NAME" 2>/dev/null || true
+    run_pm2 serve "$DEPLOY_DIR" "$PORT" --name "$APP_NAME" --spa
+    run_pm2 save
     ok "前端已通过 PM2 部署：http://localhost:$PORT"
   fi
 }
 
 start_service() {
   detect_server
-  if [[ "$USE_NGINX" == true ]]; then sudo systemctl start nginx; else pm2 start "$APP_NAME"; fi
+  if [[ "$USE_NGINX" == true ]]; then sudo systemctl start nginx; else run_pm2 start "$APP_NAME"; fi
   ok "前端服务已启动。"
 }
 
 stop_service() {
   detect_server
-  if [[ "$USE_NGINX" == true ]]; then sudo systemctl stop nginx; else pm2 stop "$APP_NAME"; fi
+  if [[ "$USE_NGINX" == true ]]; then sudo systemctl stop nginx; else run_pm2 stop "$APP_NAME"; fi
   ok "前端服务已停止。"
 }
 
 restart_service() {
   detect_server
-  if [[ "$USE_NGINX" == true ]]; then sudo systemctl restart nginx; else pm2 restart "$APP_NAME"; fi
+  if [[ "$USE_NGINX" == true ]]; then sudo systemctl restart nginx; else run_pm2 restart "$APP_NAME"; fi
   ok "前端服务已重启。"
 }
 
 status_service() {
   detect_server
-  if [[ "$USE_NGINX" == true ]]; then sudo systemctl status nginx --no-pager || true; else pm2 status "$APP_NAME"; fi
+  if [[ "$USE_NGINX" == true ]]; then sudo systemctl status nginx --no-pager || true; else run_pm2 status "$APP_NAME"; fi
 }
 
 logs_service() {
   detect_server
-  if [[ "$USE_NGINX" == true ]]; then sudo tail -f /var/log/nginx/access.log; else pm2 logs "$APP_NAME"; fi
+  if [[ "$USE_NGINX" == true ]]; then sudo tail -f /var/log/nginx/access.log; else run_pm2 logs "$APP_NAME"; fi
 }
 
 clean_service() {
