@@ -2,7 +2,8 @@ import axios from 'axios'
 
 // 创建 axios 实例
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8090/api',
+  // 生产环境使用同源相对路径，由 Nginx/Vite 代理到后台，避免暴露后台真实地址。
+  baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
   timeout: 30000
 })
 

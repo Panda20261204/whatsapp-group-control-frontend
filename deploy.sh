@@ -22,6 +22,7 @@ elif [[ -f "$SCRIPT_DIR/.env" ]]; then
   set +a
 fi
 PORT="${PORT:-3000}"
+BACKEND_URL="${BACKEND_URL:-http://127.0.0.1:8090}"
 
 info() { printf '\033[36m%s\033[0m\n' "$*"; }
 ok() { printf '\033[32m%s\033[0m\n' "$*"; }
@@ -81,6 +82,13 @@ server {
     server_name _;
     root $DEPLOY_DIR;
     index index.html;
+    location /api/ {
+        proxy_pass $BACKEND_URL/api/;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+    }
     location / { try_files \$uri \$uri/ /index.html; }
     location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot)$ {
         expires 1y;
@@ -110,11 +118,7 @@ build_and_deploy() {
     sudo systemctl restart nginx
     ok "前端已通过 Nginx 部署：http://localhost:$PORT"
   else
-    command -v pm2 >/dev/null 2>&1 || install_global_package pm2
-    run_pm2 delete "$APP_NAME" 2>/dev/null || true
-    run_pm2 serve "$DEPLOY_DIR" "$PORT" --name "$APP_NAME" --spa
-    run_pm2 save
-    ok "前端已通过 PM2 部署：http://localhost:$PORT"
+    die "未检测到 Nginx。当前前端使用同源 /api 代理，必须先安装 Nginx 才能隐藏后台真实地址。"
   fi
 }
 
