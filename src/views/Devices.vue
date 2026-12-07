@@ -26,6 +26,9 @@
           <div class="filters">
             <el-input v-model="deviceFilters.serialNumber" placeholder="搜索序列号" clearable />
             <el-input v-model="deviceFilters.wsNumber" placeholder="搜索 WS 号码" clearable />
+            <el-select v-model="deviceFilters.wsStatus" placeholder="WS状态" clearable>
+              <el-option label="正常" value="normal" /><el-option label="封禁" value="banned" /><el-option label="禁言" value="muted" />
+            </el-select>
             <el-select v-model="deviceFilters.deviceStatus" placeholder="设备状态" clearable>
               <el-option label="已开机" value="online" /><el-option label="已关机" value="offline" />
             </el-select>
@@ -33,15 +36,18 @@
               <el-option label="已关联" value="linked" /><el-option label="未关联" value="unlinked" />
             </el-select>
             <el-button type="primary" @click="fetchDevices">查询</el-button>
+            <el-button type="danger" :disabled="!bannedSelectedDevices.length || !deviceFilters.containerNumber" @click="deleteBannedDevices">批量删除封禁</el-button>
           </div>
-          <el-table :data="devices" v-loading="loading">
+          <el-table :data="devices" v-loading="loading" @selection-change="selectedDevices = $event">
+            <el-table-column type="selection" width="48" />
             <el-table-column prop="serialNumber" label="序列号" min-width="180" />
             <el-table-column prop="containerNumber" label="容器编号" min-width="130" />
             <el-table-column label="代理分组" min-width="140"><template #default="{ row }"><span>{{ containerByNumber(row.containerNumber)?.proxyGroups?.[0] || '-' }}</span></template></el-table-column>
             <el-table-column prop="wsNumber" label="WS号码" min-width="150"><template #default="{row}">{{ row.wsNumber || '-' }}</template></el-table-column>
+            <el-table-column prop="wsStatus" label="WS状态" width="100"><template #default="{ row }"><el-tag :type="row.wsStatus === 'banned' ? 'danger' : row.wsStatus === 'muted' ? 'warning' : 'success'">{{ row.wsStatus === 'banned' ? '封禁' : row.wsStatus === 'muted' ? '禁言' : '正常' }}</el-tag></template></el-table-column>
             <el-table-column prop="deviceStatus" label="设备状态" width="110"><template #default="{ row }"><el-tag :type="row.deviceStatus === 'online' ? 'success' : 'info'">{{ row.deviceStatus === 'online' ? '已开机' : '已关机' }}</el-tag></template></el-table-column>
             <el-table-column prop="webStatus" label="网页状态" width="100"><template #default="{ row }"><el-tag :type="row.webStatus === 'linked' ? 'success' : 'info'">{{ row.webStatus === 'linked' ? '已关联' : '未关联' }}</el-tag></template></el-table-column>
-            <el-table-column label="操作" width="300" fixed="right"><template #default="{ row }"><el-button link type="primary" @click="togglePower(row)">{{ row.deviceStatus === 'online' ? '发布关机' : '发布开机' }}</el-button><el-button link type="success" :disabled="!canSendMessage(row)" @click="openMessage(row)">发消息</el-button><el-button link type="danger" @click="deleteDevice(row)">删除</el-button></template></el-table-column>
+            <el-table-column label="操作" width="220" fixed="right"><template #default="{ row }"><el-button link type="primary" @click="togglePower(row)">{{ row.deviceStatus === 'online' ? '关机' : '开机' }}</el-button><el-button link type="success" :disabled="!canSendMessage(row)" @click="openMessage(row)">发消息</el-button></template></el-table-column>
           </el-table>
           <div class="pager"><el-pagination v-model:current-page="devicePage" v-model:page-size="devicePageSize" :total="deviceTotal" layout="total, prev, pager, next" @current-change="fetchDevices" /></div>
         </main>
@@ -102,15 +108,16 @@ import { Edit, Folder, Plus, Refresh } from '@element-plus/icons-vue'
 import api from '@/api'
 
 const loading = ref(false); const detailLoading = ref(false)
-const devices = ref([]); const deviceTotal = ref(0); const devicePage = ref(1); const devicePageSize = ref(20); const containers = ref([]); const proxyGroups = ref([])
+const devices = ref([]); const selectedDevices = ref([]); const deviceTotal = ref(0); const devicePage = ref(1); const devicePageSize = ref(20); const containers = ref([]); const proxyGroups = ref([])
 const details = ref([]); const detailVisible = ref(false); const addVisible = ref(false); const addLoading = ref(false); const createDeviceVisible = ref(false); const createDeviceLoading = ref(false); const editVisible = ref(false); const editLoading = ref(false); const editingContainer = ref(null)
 const messageVisible = ref(false); const messageLoading = ref(false); const messageReceiptCountdown = ref(0); const messageDevice = ref(null); const messageForm = reactive({ receiverNumber: '', content: '' })
-const deviceFilters = reactive({ serialNumber: '', containerNumber: '', wsNumber: '', deviceStatus: '', webStatus: '' })
+const deviceFilters = reactive({ serialNumber: '', containerNumber: '', wsNumber: '', wsStatus: '', deviceStatus: '', webStatus: '' })
 const addForm = reactive({ deviceType: 'android', provider: '', proxyGroup: '' })
 const createDeviceForm = reactive({ containerNumber: '', availableSlots: 0, count: 1 })
 const editForm = reactive({ provider: '', proxyGroup: '' })
 const containerGroups = computed(() => { const groups = new Map(containers.value.map(item => [item.containerNumber, { name: item.containerNumber, provider: item.provider || '', count: 0, proxyGroups: item.proxyGroups || [], onlineCount: item.onlineCount || 0, onlineLimit: item.onlineLimit || 0, availableSlots: item.availableSlots || 0 }])); devices.value.forEach(item => { if (item.containerNumber) { const group = groups.get(item.containerNumber) || { name: item.containerNumber, provider: item.provider || '', count: 0, proxyGroups: [], onlineCount: 0, onlineLimit: 0, availableSlots: 0 }; group.count += 1; groups.set(item.containerNumber, group) } }); return [...groups.values()] })
 const containerByNumber = number => containers.value.find(item => item.containerNumber === number) || containerGroups.value.find(item => item.name === number)
+const bannedSelectedDevices = computed(() => selectedDevices.value.filter(item => item.wsStatus === 'banned'))
 
 const fetchDevices = async () => { loading.value = true; try { const res = await api.get('/devices/list', { params: { ...deviceFilters, page: devicePage.value, page_size: devicePageSize.value } }); devices.value = res.data.data || []; deviceTotal.value = res.data.total || 0 } catch (e) { ElMessage.error(e.message || '获取设备失败') } finally { loading.value = false } }
 const fetchContainers = async () => { try { const res = await api.get('/containers/list'); containers.value = res.data || [] } catch (e) { ElMessage.error(e.message || '获取容器失败') } }
@@ -129,7 +136,7 @@ const openMessage = row => { messageDevice.value = row; messageForm.receiverNumb
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const waitForMessageReceipt = async messageId => { for (let i = 0; i < 120; i += 1) { messageReceiptCountdown.value = Math.max(0, 60 - Math.floor(i / 2)); try { const res = await api.get(`/devices/messages/${encodeURIComponent(messageId)}/status`); const receipt = res.data || {}; if (receipt.status === 'sent' || receipt.status === 'failed') return receipt } catch (e) { if (e?.response?.status !== 404) throw e } await sleep(500) } messageReceiptCountdown.value = 0; return { status: 'timeout' } }
 const sendMessage = async () => { if (!messageDevice.value || !messageForm.receiverNumber.trim() || !messageForm.content.trim()) { ElMessage.warning('请输入接收号码和消息内容'); return } messageLoading.value = true; messageReceiptCountdown.value = 60; try { const res = await api.post(`/devices/${messageDevice.value.id}/message`, { receiverNumber: messageForm.receiverNumber.trim(), content: messageForm.content.trim() }); const messageId = res.data?.messageId; if (!messageId) throw new Error('未获取到消息 ID'); const receipt = await waitForMessageReceipt(messageId); messageVisible.value = false; if (receipt.status === 'sent') await ElMessageBox.alert('云手机已确认消息发送成功。', '消息发送结果', { type: 'success', confirmButtonText: '确定' }); else if (receipt.status === 'failed') await ElMessageBox.alert(receipt.errorMessage || receipt.errorCode || '云手机发送失败', '消息发送结果', { type: 'error', confirmButtonText: '确定' }); else await ElMessageBox.alert('消息已下发，但 60 秒内未收到云手机回执，请稍后查看设备状态。', '消息发送结果', { type: 'warning', confirmButtonText: '确定' }) } catch (e) { ElMessage.error(e.message || '消息下发失败') } finally { messageLoading.value = false; messageReceiptCountdown.value = 0 } }
-const deleteDevice = async row => { try { await ElMessageBox.confirm(`确定删除云手机 ${row.serialNumber} 吗？删除后不可恢复。`, '删除云手机', { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }); await api.delete(`/devices/${row.id}`); ElMessage.success('云手机已删除'); await fetchDevices(); await fetchContainers() } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '删除云手机失败') } }
+const deleteBannedDevices = async () => { if (!deviceFilters.containerNumber || !bannedSelectedDevices.value.length) { ElMessage.warning('请先选择容器和封禁设备'); return } try { await ElMessageBox.confirm(`确定删除选中的 ${bannedSelectedDevices.value.length} 台封禁云手机吗？删除后不可恢复。`, '批量删除封禁设备', { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }); const res = await api.post(`/containers/${encodeURIComponent(deviceFilters.containerNumber)}/devices/batch-delete`, { serialNumbers: bannedSelectedDevices.value.map(item => item.serialNumber) }); ElMessage.success(`已删除 ${res.data?.deleted || 0} 台封禁云手机`); selectedDevices.value = []; await fetchDevices(); await fetchContainers() } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '批量删除封禁设备失败') } }
 const detailLabel = status => ({ queued: '队列中', in_progress: '进行中', completed: '已完成', failed: '失败' }[status] || status)
 onMounted(async () => { await Promise.all([refreshCurrent(), fetchContainers(), fetchProxyGroups()]) })
 </script>
