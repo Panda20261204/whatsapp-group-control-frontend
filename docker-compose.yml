@@ -12,6 +12,7 @@ services:
       SSL_ENABLED: ${SSL_ENABLED:-false}
     volumes:
       - ${SSL_CERT_DIR:-./certs}:/etc/nginx/certs:ro
+      - ./updates:/usr/share/nginx/html/updates:ro
     networks:
       - app-network
 
