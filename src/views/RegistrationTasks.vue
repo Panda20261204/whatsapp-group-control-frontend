@@ -1,6 +1,6 @@
 <template>
   <div class="tasks-page">
-    <el-card class="page-card"><div class="page-toolbar"><div><h3>注册任务</h3><p>根据现有容器自动创建并管理号码注册任务</p></div><div class="toolbar-actions"><el-button type="primary" @click="openCreateTask"><el-icon><Plus /></el-icon>新建任务</el-button><el-button @click="fetchTasks"><el-icon><Refresh /></el-icon>刷新</el-button></div></div></el-card>
+    <el-card class="page-card"><div class="page-toolbar"><div><h3>注册任务</h3><p>根据现有容器自动创建并管理号码注册任务</p></div><div class="toolbar-actions"><el-button @click="$router.push('/registration-tasks/test')">流程测试</el-button><el-button type="primary" @click="openCreateTask"><el-icon><Plus /></el-icon>新建任务</el-button><el-button @click="fetchTasks"><el-icon><Refresh /></el-icon>刷新</el-button></div></div></el-card>
     <el-card>
       <el-table :data="tasks" v-loading="loading">
         <el-table-column prop="id" label="任务ID" min-width="230" show-overflow-tooltip />

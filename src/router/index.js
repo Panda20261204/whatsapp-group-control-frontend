@@ -84,6 +84,12 @@ const routes = [
         meta: { title: "注册任务", icon: Document, roles: [1], group: "devices" },
       },
       {
+        path: "registration-tasks/test",
+        name: "RegistrationTaskTest",
+        component: () => import("@/views/RegistrationTaskTest.vue"),
+        meta: { title: "注册流程测试", icon: Document, roles: [1], group: "devices", hidden: true },
+      },
+      {
         path: "targets",
         name: "TargetAccounts",
         component: () => import("@/views/TargetAccounts.vue"),
