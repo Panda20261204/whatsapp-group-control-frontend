@@ -26,9 +26,6 @@
           <div class="filters">
             <el-input v-model="deviceFilters.serialNumber" placeholder="搜索序列号" clearable />
             <el-input v-model="deviceFilters.wsNumber" placeholder="搜索 WS 号码" clearable />
-            <el-select v-model="deviceFilters.registrationStatus" placeholder="注册状态" clearable>
-              <el-option label="已注册" value="registered" /><el-option label="未注册" value="unregistered" />
-            </el-select>
             <el-select v-model="deviceFilters.deviceStatus" placeholder="设备状态" clearable>
               <el-option label="已开机" value="online" /><el-option label="已关机" value="offline" />
             </el-select>
@@ -42,10 +39,9 @@
             <el-table-column prop="containerNumber" label="容器编号" min-width="130" />
             <el-table-column label="代理分组" min-width="140"><template #default="{ row }"><span>{{ containerByNumber(row.containerNumber)?.proxyGroups?.[0] || '-' }}</span></template></el-table-column>
             <el-table-column prop="wsNumber" label="WS号码" min-width="150"><template #default="{row}">{{ row.wsNumber || '-' }}</template></el-table-column>
-            <el-table-column prop="registrationStatus" label="注册状态" width="110"><template #default="{ row }"><el-tag :type="row.registrationStatus === 'registered' ? 'success' : 'info'">{{ row.registrationStatus === 'registered' ? '已注册' : '未注册' }}</el-tag></template></el-table-column>
             <el-table-column prop="deviceStatus" label="设备状态" width="110"><template #default="{ row }"><el-tag :type="row.deviceStatus === 'online' ? 'success' : 'info'">{{ row.deviceStatus === 'online' ? '已开机' : '已关机' }}</el-tag></template></el-table-column>
             <el-table-column prop="webStatus" label="网页状态" width="100"><template #default="{ row }"><el-tag :type="row.webStatus === 'linked' ? 'success' : 'info'">{{ row.webStatus === 'linked' ? '已关联' : '未关联' }}</el-tag></template></el-table-column>
-            <el-table-column label="操作" width="390" fixed="right"><template #default="{ row }"><el-button link type="primary" @click="togglePower(row)">{{ row.deviceStatus === 'online' ? '发布关机' : '发布开机' }}</el-button><el-button link type="warning" :disabled="row.registrationStatus !== 'registered' || row.webStatus === 'linked'" @click="webLink(row)">下发验证码</el-button><el-button link type="success" :disabled="!canSendMessage(row)" @click="openMessage(row)">发消息</el-button><el-button link type="danger" @click="deleteDevice(row)">删除</el-button></template></el-table-column>
+            <el-table-column label="操作" width="390" fixed="right"><template #default="{ row }"><el-button link type="primary" @click="togglePower(row)">{{ row.deviceStatus === 'online' ? '发布关机' : '发布开机' }}</el-button><el-button link type="warning" :disabled="!row.wsNumber || row.webStatus === 'linked'" @click="webLink(row)">下发验证码</el-button><el-button link type="success" :disabled="!canSendMessage(row)" @click="openMessage(row)">发消息</el-button><el-button link type="danger" @click="deleteDevice(row)">删除</el-button></template></el-table-column>
           </el-table>
           <div class="pager"><el-pagination v-model:current-page="devicePage" v-model:page-size="devicePageSize" :total="deviceTotal" layout="total, prev, pager, next" @current-change="fetchDevices" /></div>
         </main>
@@ -97,7 +93,7 @@ const loading = ref(false); const detailLoading = ref(false)
 const devices = ref([]); const deviceTotal = ref(0); const devicePage = ref(1); const devicePageSize = ref(20); const containers = ref([]); const proxyGroups = ref([])
 const details = ref([]); const detailVisible = ref(false); const addVisible = ref(false); const addLoading = ref(false); const editVisible = ref(false); const editLoading = ref(false); const editingContainer = ref(null)
 const messageVisible = ref(false); const messageLoading = ref(false); const messageDevice = ref(null); const messageForm = reactive({ receiverNumber: '', content: '' })
-const deviceFilters = reactive({ serialNumber: '', containerNumber: '', wsNumber: '', registrationStatus: '', deviceStatus: '', webStatus: '' })
+const deviceFilters = reactive({ serialNumber: '', containerNumber: '', wsNumber: '', deviceStatus: '', webStatus: '' })
 const addForm = reactive({ deviceType: 'android', proxyGroup: '' })
 const editForm = reactive({ proxyGroup: '' })
 const containerGroups = computed(() => { const groups = new Map(containers.value.map(item => [item.containerNumber, { name: item.containerNumber, count: 0, proxyGroups: item.proxyGroups || [] }])); devices.value.forEach(item => { if (item.containerNumber) { const group = groups.get(item.containerNumber) || { name: item.containerNumber, count: 0, proxyGroups: [] }; group.count += 1; groups.set(item.containerNumber, group) } }); return [...groups.values()] })
@@ -114,7 +110,7 @@ const openEditContainer = async item => { const number = item.containerNumber ||
 const updateContainer = async () => { if (!editingContainer.value?.containerNumber || !editForm.proxyGroup) { ElMessage.warning('请选择代理分组'); return } editLoading.value = true; try { const number = editingContainer.value.containerNumber; const res = await api.put(`/containers/${encodeURIComponent(number)}`, { proxyGroups: [editForm.proxyGroup] }); ElMessage.success(`容器 ${number} 已更新，已重新分配 ${res.data?.assigned || 0} 个账号代理`); editVisible.value = false; await fetchContainers(); await fetchDevices() } catch (e) { ElMessage.error(e.message || '更新容器失败') } finally { editLoading.value = false } }
 const togglePower = async row => { try { await api.put(`/devices/${row.id}/power`, null, { params: { status: row.deviceStatus === 'online' ? 'offline' : 'online' } }); ElMessage.success('设备命令已发布'); fetchDevices() } catch (e) { ElMessage.error(e.message || '发布设备命令失败') } }
 const webLink = async row => { try { await api.post(`/devices/${row.id}/web-link`); ElMessage.success('WS 关联码已发布'); await fetchDevices() } catch (e) { ElMessage.error(e.message || '发布 WS 关联码失败') } }
-const canSendMessage = row => Boolean(row.wsNumber && row.registrationStatus === 'registered' && row.deviceStatus === 'online')
+const canSendMessage = row => Boolean(row.wsNumber && row.deviceStatus === 'online')
 const openMessage = row => { messageDevice.value = row; messageForm.receiverNumber = ''; messageForm.content = ''; messageVisible.value = true }
 const sendMessage = async () => { if (!messageDevice.value || !messageForm.receiverNumber.trim() || !messageForm.content.trim()) { ElMessage.warning('请输入接收号码和消息内容'); return } messageLoading.value = true; try { await api.post(`/devices/${messageDevice.value.id}/message`, { receiverNumber: messageForm.receiverNumber.trim(), content: messageForm.content.trim() }); ElMessage.success('消息已下发'); messageVisible.value = false } catch (e) { ElMessage.error(e.message || '消息下发失败') } finally { messageLoading.value = false } }
 const deleteDevice = async row => { try { await ElMessageBox.confirm(`确定删除云手机 ${row.serialNumber} 吗？删除后不可恢复。`, '删除云手机', { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }); await api.delete(`/devices/${row.id}`); ElMessage.success('云手机已删除'); await fetchDevices(); await fetchContainers() } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '删除云手机失败') } }
