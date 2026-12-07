@@ -18,7 +18,7 @@
           <div class="group-panel-title"><span>容器编号</span><el-button link type="primary" @click="openAddContainer"><el-icon><Plus /></el-icon>新增</el-button></div>
           <button class="group-item" :class="{ active: !deviceFilters.containerNumber }" @click="selectContainer('')"><span><el-icon><Folder /></el-icon>全部容器</span><b>{{ containerGroups.length }}</b></button>
           <button v-for="item in containerGroups" :key="item.name" class="group-item" :class="{ active: deviceFilters.containerNumber === item.name }" @click="selectContainer(item.name)">
-            <span class="group-item-main"><el-icon><Folder /></el-icon><span><strong>{{ item.name }}</strong><small v-if="item.onlineLimit > 0" class="container-capacity">在线 {{ item.onlineCount }}/{{ item.onlineLimit }} · 剩余 {{ item.availableSlots }}</small></span></span>
+            <span class="group-item-main"><el-icon><Folder /></el-icon><span><strong>{{ item.name }}</strong><small v-if="item.onlineLimit > 0" class="container-capacity">在线数量 {{ item.onlineCount }} · 在线限额 {{ item.onlineLimit }} · 剩余配额 {{ item.availableSlots }}</small></span></span>
             <span class="group-item-side"><b>{{ item.count }}</b><el-button link size="small" title="编辑容器" aria-label="编辑容器" @click.stop="openEditContainer(item)"><el-icon><Edit /></el-icon></el-button></span>
           </button>
         </aside>
