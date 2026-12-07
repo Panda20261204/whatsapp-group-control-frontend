@@ -19,6 +19,7 @@ RUN BUILD_ID="${VITE_BUILD_ID:-$(date +%s)}"; \
 FROM nginx:alpine
 
 COPY --from=builder /app/dist /usr/share/nginx/html
+RUN mkdir -p /usr/share/nginx/html/updates
 COPY nginx.conf /etc/nginx/custom-templates/http.conf.template
 COPY nginx-ssl.conf /etc/nginx/custom-templates/https.conf.template
 COPY docker/render-nginx-config.sh /docker-entrypoint.d/05-render-nginx-config.sh
