@@ -19,7 +19,7 @@
           <button class="group-item" :class="{ active: !deviceFilters.containerNumber }" @click="selectContainer('')"><span><el-icon><Folder /></el-icon>全部容器</span><b>{{ containerGroups.length }}</b></button>
           <button v-for="item in containerGroups" :key="item.name" class="group-item" :class="{ active: deviceFilters.containerNumber === item.name }" @click="selectContainer(item.name)">
             <span class="group-item-main"><el-icon><Folder /></el-icon><span><strong>{{ item.name }}</strong><small v-if="item.onlineLimit > 0" class="container-capacity">在线 {{ item.onlineCount }}/{{ item.onlineLimit }} · 剩余 {{ item.availableSlots }}</small></span></span>
-            <span class="group-item-side"><b>{{ item.count }}</b><el-button link size="small" title="编辑容器" aria-label="编辑容器" @click.stop="openEditContainer(item)"><el-icon><Edit /></el-icon></el-button></span>
+            <span class="group-item-side"><b>{{ item.count }}</b><el-button link size="small" title="创建设备" aria-label="创建设备" :disabled="item.availableSlots <= 0" @click.stop="openCreateDevices(item)"><el-icon><Plus /></el-icon></el-button><el-button link size="small" title="编辑容器" aria-label="编辑容器" @click.stop="openEditContainer(item)"><el-icon><Edit /></el-icon></el-button></span>
           </button>
         </aside>
         <main class="management-main">
@@ -55,6 +55,15 @@
         <el-form-item label="代理分组" required><el-select v-model="addForm.proxyGroup" placeholder="请选择代理分组" style="width:100%"><el-option v-for="item in proxyGroups" :key="item.name" :label="`${item.name}（${item.count}个）`" :value="item.name" /></el-select></el-form-item>
       </el-form>
       <template #footer><el-button @click="addVisible = false">取消</el-button><el-button type="primary" :loading="addLoading" @click="addContainer">保存</el-button></template>
+    </el-dialog>
+
+    <el-dialog v-model="createDeviceVisible" title="创建设备" width="440px">
+      <el-form label-width="100px">
+        <el-form-item label="容器编号"><span>{{ createDeviceForm.containerNumber || '-' }}</span></el-form-item>
+        <el-form-item label="剩余容量"><span>{{ createDeviceForm.availableSlots }}</span></el-form-item>
+        <el-form-item label="创建数量" required><el-input-number v-model="createDeviceForm.count" :min="1" :max="Math.max(1, createDeviceForm.availableSlots)" :disabled="createDeviceForm.availableSlots <= 0" /></el-form-item>
+      </el-form>
+      <template #footer><el-button @click="createDeviceVisible = false">取消</el-button><el-button type="primary" :loading="createDeviceLoading" :disabled="createDeviceForm.availableSlots <= 0" @click="createDevices">创建</el-button></template>
     </el-dialog>
 
     <el-dialog v-model="editVisible" title="编辑容器" width="520px">
@@ -94,10 +103,11 @@ import api from '@/api'
 
 const loading = ref(false); const detailLoading = ref(false)
 const devices = ref([]); const deviceTotal = ref(0); const devicePage = ref(1); const devicePageSize = ref(20); const containers = ref([]); const proxyGroups = ref([])
-const details = ref([]); const detailVisible = ref(false); const addVisible = ref(false); const addLoading = ref(false); const editVisible = ref(false); const editLoading = ref(false); const editingContainer = ref(null)
+const details = ref([]); const detailVisible = ref(false); const addVisible = ref(false); const addLoading = ref(false); const createDeviceVisible = ref(false); const createDeviceLoading = ref(false); const editVisible = ref(false); const editLoading = ref(false); const editingContainer = ref(null)
 const messageVisible = ref(false); const messageLoading = ref(false); const messageReceiptCountdown = ref(0); const messageDevice = ref(null); const messageForm = reactive({ receiverNumber: '', content: '' })
 const deviceFilters = reactive({ serialNumber: '', containerNumber: '', wsNumber: '', deviceStatus: '', webStatus: '' })
 const addForm = reactive({ deviceType: 'android', provider: '', proxyGroup: '' })
+const createDeviceForm = reactive({ containerNumber: '', availableSlots: 0, count: 1 })
 const editForm = reactive({ provider: '', proxyGroup: '' })
 const containerGroups = computed(() => { const groups = new Map(containers.value.map(item => [item.containerNumber, { name: item.containerNumber, provider: item.provider || '', count: 0, proxyGroups: item.proxyGroups || [], onlineCount: item.onlineCount || 0, onlineLimit: item.onlineLimit || 0, availableSlots: item.availableSlots || 0 }])); devices.value.forEach(item => { if (item.containerNumber) { const group = groups.get(item.containerNumber) || { name: item.containerNumber, provider: item.provider || '', count: 0, proxyGroups: [], onlineCount: 0, onlineLimit: 0, availableSlots: 0 }; group.count += 1; groups.set(item.containerNumber, group) } }); return [...groups.values()] })
 const containerByNumber = number => containers.value.find(item => item.containerNumber === number) || containerGroups.value.find(item => item.name === number)
@@ -109,6 +119,8 @@ const refreshCurrent = () => fetchDevices()
 const selectContainer = value => { deviceFilters.containerNumber = value; devicePage.value = 1; fetchDevices() }
 const openAddContainer = async () => { addForm.deviceType = 'android'; addForm.provider = ''; addForm.proxyGroup = ''; await fetchProxyGroups(); addVisible.value = true }
 const addContainer = async () => { if (!addForm.deviceType || !addForm.provider.trim() || !addForm.proxyGroup) { ElMessage.warning('请填写 Provider 并选择设备类型和代理分组'); return } addLoading.value = true; try { const res = await api.post('/containers/add', { ...addForm, provider: addForm.provider.trim() }); ElMessage.success(`容器已新增，编号 ${res.data?.containerNumber || ''}`); addVisible.value = false; await fetchContainers() } catch (e) { ElMessage.error(e.message || '新增容器失败') } finally { addLoading.value = false } }
+const openCreateDevices = item => { createDeviceForm.containerNumber = item.containerNumber || item.name; createDeviceForm.availableSlots = Number(item.availableSlots || 0); createDeviceForm.count = createDeviceForm.availableSlots > 0 ? 1 : 0; createDeviceVisible.value = true }
+const createDevices = async () => { const count = Number(createDeviceForm.count); if (!createDeviceForm.containerNumber || count < 1 || count > createDeviceForm.availableSlots) { ElMessage.warning(`创建数量必须在 1-${createDeviceForm.availableSlots} 之间`); return } createDeviceLoading.value = true; try { const res = await api.post(`/containers/${encodeURIComponent(createDeviceForm.containerNumber)}/devices`, { count }); ElMessage.success(`已提交创建设备请求（${res.data?.count || count} 台）`); createDeviceVisible.value = false; await fetchContainers(); await fetchDevices() } catch (e) { ElMessage.error(e.message || '创建设备失败') } finally { createDeviceLoading.value = false } }
 const openEditContainer = async item => { const number = item.containerNumber || item.name; editingContainer.value = { ...item, containerNumber: number }; editForm.provider = item.provider || ''; editForm.proxyGroup = item.proxyGroups?.[0] || containerByNumber(number)?.proxyGroups?.[0] || ''; await fetchProxyGroups(); editVisible.value = true }
 const updateContainer = async () => { if (!editingContainer.value?.containerNumber || !editForm.provider.trim() || !editForm.proxyGroup) { ElMessage.warning('请填写 Provider 并选择代理分组'); return } editLoading.value = true; try { const number = editingContainer.value.containerNumber; const res = await api.put(`/containers/${encodeURIComponent(number)}`, { provider: editForm.provider.trim(), proxyGroups: [editForm.proxyGroup] }); ElMessage.success(`容器 ${number} 已更新，已重新分配 ${res.data?.assigned || 0} 个账号代理`); editVisible.value = false; await fetchContainers(); await fetchDevices() } catch (e) { ElMessage.error(e.message || '更新容器失败') } finally { editLoading.value = false } }
 const togglePower = async row => { try { await api.put(`/devices/${row.id}/power`, null, { params: { status: row.deviceStatus === 'online' ? 'offline' : 'online' } }); ElMessage.success('设备命令已发布'); fetchDevices() } catch (e) { ElMessage.error(e.message || '发布设备命令失败') } }
