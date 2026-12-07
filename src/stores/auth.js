@@ -9,9 +9,9 @@ export const useAuthStore = defineStore('auth', () => {
 
   const isAuthenticated = computed(() => !!token.value)
 
-  const login = async (username, password) => {
+  const login = async (username, password, turnstileToken = '') => {
     try {
-      const res = await api.post('/login', { username, password })
+      const res = await api.post('/login', { username, password, turnstileToken })
       if (res.code === 0) {
         token.value = res.data.token
         userInfo.value = res.data.userInfo

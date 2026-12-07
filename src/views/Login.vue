@@ -35,6 +35,7 @@
             @keyup.enter="handleLogin"
           />
         </el-form-item>
+        <div v-if="turnstileSiteKey" ref="turnstileRef" class="turnstile-container"></div>
         <el-form-item class="remember-item">
           <el-checkbox v-model="rememberLogin">记住账号密码</el-checkbox>
         </el-form-item>
@@ -55,7 +56,7 @@
 </template>
 
 <script setup>
-import { ref, reactive } from 'vue'
+import { ref, reactive, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
@@ -64,6 +65,11 @@ const router = useRouter()
 const authStore = useAuthStore()
 const formRef = ref()
 const loading = ref(false)
+const turnstileRef = ref(null)
+const turnstileToken = ref('')
+const turnstileSiteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY || ''
+let turnstileWidgetId = null
+let turnstileScript
 let rememberedCredentials = {}
 try {
   rememberedCredentials = JSON.parse(localStorage.getItem('remembered-login') || 'null') || {}
@@ -82,13 +88,65 @@ const rules = {
   password: [{ required: true, message: '请输入密码', trigger: 'blur' }]
 }
 
+const loadTurnstile = () => new Promise((resolve, reject) => {
+  if (!turnstileSiteKey) return resolve(null)
+  if (window.turnstile) return resolve(window.turnstile)
+  const existing = document.querySelector('script[data-cloudflare-turnstile]')
+  if (existing) {
+    existing.addEventListener('load', () => resolve(window.turnstile), { once: true })
+    existing.addEventListener('error', reject, { once: true })
+    return
+  }
+  turnstileScript = document.createElement('script')
+  turnstileScript.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+  turnstileScript.async = true
+  turnstileScript.defer = true
+  turnstileScript.dataset.cloudflareTurnstile = 'true'
+  turnstileScript.onload = () => resolve(window.turnstile)
+  turnstileScript.onerror = reject
+  document.head.appendChild(turnstileScript)
+})
+
+const renderTurnstile = async () => {
+  if (!turnstileSiteKey || !turnstileRef.value) return
+  try {
+    const turnstile = await loadTurnstile()
+    if (!turnstile || turnstileWidgetId !== null) return
+    turnstileWidgetId = turnstile.render(turnstileRef.value, {
+      sitekey: turnstileSiteKey,
+      theme: 'light',
+      size: 'flexible',
+      callback: token => { turnstileToken.value = token },
+      'expired-callback': () => { turnstileToken.value = '' },
+      'error-callback': () => { turnstileToken.value = '' }
+    })
+  } catch {
+    ElMessage.warning('Cloudflare 验证加载失败，请刷新页面重试')
+  }
+}
+
+const resetTurnstile = () => {
+  turnstileToken.value = ''
+  if (window.turnstile && turnstileWidgetId !== null) window.turnstile.reset(turnstileWidgetId)
+}
+
+onMounted(renderTurnstile)
+onBeforeUnmount(() => {
+  if (window.turnstile && turnstileWidgetId !== null) window.turnstile.remove(turnstileWidgetId)
+  turnstileWidgetId = null
+})
+
 const handleLogin = async () => {
   const valid = await formRef.value?.validate().catch(() => false)
   if (!valid) return
+  if (turnstileSiteKey && !turnstileToken.value) {
+    ElMessage.warning('请先完成 Cloudflare 安全验证')
+    return
+  }
 
   loading.value = true
   try {
-    const result = await authStore.login(form.username, form.password)
+    const result = await authStore.login(form.username, form.password, turnstileToken.value)
     if (result.success) {
       if (rememberLogin.value) {
         localStorage.setItem('remember-login', 'true')
@@ -103,10 +161,12 @@ const handleLogin = async () => {
       ElMessage.success('登录成功')
       router.push('/')
     } else {
+      resetTurnstile()
       ElMessage.error(result.message || '登录失败')
     }
   } catch (error) {
-    ElMessage.error('登录失败，请重试')
+    resetTurnstile()
+    ElMessage.error(error?.message || error?.response?.data?.message || '登录失败，请重试')
   } finally {
     loading.value = false
   }
@@ -155,6 +215,7 @@ const handleLogin = async () => {
 }
 .login-header .welcome { color:#2878ff; font-size:10px; font-weight:700; letter-spacing:2px; }
 .login-box :deep(.el-form-item) { margin-bottom:21px; }
+.turnstile-container { width:100%; min-height:65px; margin:-4px 0 14px; overflow:hidden; }
 .login-box :deep(.remember-item) { margin-top:-8px; margin-bottom:12px; }
 .login-box :deep(.remember-item .el-form-item__content) { line-height:20px; }
 .login-box :deep(.el-button) { height:46px; border-radius:9px; margin-top:8px; font-weight:600; }
