@@ -36,6 +36,7 @@
 import { computed, onUnmounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Monitor } from '@element-plus/icons-vue'
+import api from '@/api'
 
 const form = reactive({ platform: 'rentws', containerNumber: '1001', serialNumber: '', phoneNumber: '' })
 const activeStep = ref(0)
@@ -64,7 +65,7 @@ const syncDetail = detail => {
   else if (stepText.includes('等待注册结果')) activeStep.value = 4
   logs.value = [{ time: new Date().toLocaleTimeString(), text: `${currentStep.value.title}：${stepText || detail.status}`, subject: currentStep.value.subject }]
 }
-const pollDetails = async () => { if (!taskId.value) return; polling.value = true; try { const res = await fetch(`/api/registration/tasks/${taskId.value}/details?page=1&page_size=1`, { headers: { Authorization: `Bearer ${localStorage.getItem('token') || ''}` } }); const body = await res.json(); const detail = body.data?.data?.[0]; syncDetail(detail); if (detail && ['completed', 'failed'].includes(detail.status)) { polling.value = false; return } } catch (e) { ElMessage.error(e.message || '读取真实注册进度失败') } polling.value = false }
+const pollDetails = async () => { if (!taskId.value) return; polling.value = true; try { const body = await api.get(`/registration/tasks/${taskId.value}/details`, { params: { page: 1, page_size: 1 } }); const detail = body.data?.data?.[0]; syncDetail(detail); if (detail && ['completed', 'failed'].includes(detail.status)) return } catch (e) { ElMessage.error(e.message || '读取真实注册进度失败') } finally { polling.value = false } }
 const startOrRefresh = async () => {
   if (taskId.value) { await pollDetails(); return }
   if (!form.containerNumber.trim()) { ElMessage.warning('请输入容器编号'); return }
@@ -72,15 +73,12 @@ const startOrRefresh = async () => {
   try {
     const query = { containerNumber: form.containerNumber.trim(), registrationStatus: 'unregistered', page: 1, page_size: 100 }
     if (form.serialNumber.trim()) query.serialNumber = form.serialNumber.trim()
-    const devicesRes = await fetch(`/api/devices/list?${new URLSearchParams(query)}`, { headers: { Authorization: `Bearer ${localStorage.getItem('token') || ''}` } })
-    const devicesBody = await devicesRes.json(); const device = devicesBody.data?.data?.[0]
+    const devicesBody = await api.get('/devices/list', { params: query }); const device = devicesBody.data?.data?.[0]
     if (!device) throw new Error('容器中没有可用于注册的未注册云手机')
     form.serialNumber = device.serialNumber || ''
-    const createRes = await fetch('/api/registration/tasks', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token') || ''}` }, body: JSON.stringify({ deviceIds: [device.id], platform: form.platform, count: 1, ddd: [] }) })
-    const createBody = await createRes.json(); if (!createRes.ok || !createBody.data?.id) throw new Error(createBody.message || '创建真实注册任务失败')
+    const createBody = await api.post('/registration/tasks', { deviceIds: [device.id], platform: form.platform, count: 1, ddd: [] }); if (!createBody.data?.id) throw new Error('创建真实注册任务失败')
     taskId.value = createBody.data.id
-    const runRes = await fetch(`/api/registration/tasks/${taskId.value}/status?status=running`, { method: 'PUT', headers: { Authorization: `Bearer ${localStorage.getItem('token') || ''}` } })
-    if (!runRes.ok) { const runBody = await runRes.json(); throw new Error(runBody.message || '启动真实注册任务失败') }
+    await api.put(`/registration/tasks/${taskId.value}/status`, null, { params: { status: 'running' } })
     logs.value.push({ time: new Date().toLocaleTimeString(), text: '已创建并启动真实注册任务，正在向平台注册平台请求号码', subject: steps[0].subject })
     await pollDetails()
   } catch (e) { ElMessage.error(e.message || '启动真实注册测试失败') } finally { starting.value = false }
