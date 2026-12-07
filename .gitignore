@@ -8,6 +8,10 @@ dist/
 build/
 .vite/
 
+# 本地版本更新文件（保留目录占位文件）
+updates/*
+!updates/.gitkeep
+
 # IDE
 .idea/
 .vscode/
