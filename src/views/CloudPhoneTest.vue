@@ -24,11 +24,11 @@ import { Refresh } from '@element-plus/icons-vue'
 import api from '@/api'
 import CloudPhonePlatformPanel from '@/components/CloudPhonePlatformPanel.vue'
 
-const status = ref({ connected: false, url: '' })
+const status = ref({ connected: false, url: '', provider: '' })
 const containers = ref([])
 const loadingStatus = ref(false)
 const platforms = reactive([{ key: 'platform-1', index: 0, provider: 'rentws' }, { key: 'platform-2', index: 1, provider: 'other-platform' }])
-const loadStatus = async () => { loadingStatus.value = true; try { const res = await api.get('/cloudphone/test/status'); Object.assign(status.value, res.data || {}) } catch (e) { ElMessage.error(e.message || '获取连接状态失败') } finally { loadingStatus.value = false } }
+const loadStatus = async () => { loadingStatus.value = true; try { const res = await api.get('/cloudphone/test/status'); Object.assign(status.value, res.data || {}); if (status.value.provider) platforms[0].provider = status.value.provider } catch (e) { ElMessage.error(e.message || '获取连接状态失败') } finally { loadingStatus.value = false } }
 const loadContainers = async () => { try { const res = await api.get('/containers/list'); containers.value = res.data || [] } catch (e) { ElMessage.error(e.message || '获取容器失败') } }
 onMounted(() => { loadStatus(); loadContainers() })
 </script>
