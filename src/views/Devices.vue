@@ -51,6 +51,7 @@
     <el-dialog v-model="addVisible" title="新增容器" width="520px">
       <el-form :model="addForm" label-width="90px">
         <el-form-item label="设备类型" required><el-select v-model="addForm.deviceType" style="width:100%"><el-option label="安卓（容器编号从 1001 开始）" value="android" /><el-option label="iOS（容器编号从 2001 开始）" value="ios" /></el-select></el-form-item>
+        <el-form-item label="Provider" required><el-input v-model="addForm.provider" placeholder="请输入云手机平台 Provider" /></el-form-item>
         <el-form-item label="代理分组" required><el-select v-model="addForm.proxyGroup" placeholder="请选择代理分组" style="width:100%"><el-option v-for="item in proxyGroups" :key="item.name" :label="`${item.name}（${item.count}个）`" :value="item.name" /></el-select></el-form-item>
       </el-form>
       <template #footer><el-button @click="addVisible = false">取消</el-button><el-button type="primary" :loading="addLoading" @click="addContainer">保存</el-button></template>
@@ -59,6 +60,7 @@
     <el-dialog v-model="editVisible" title="编辑容器" width="520px">
       <el-form :model="editForm" label-width="90px">
         <el-form-item label="容器编号"><span>{{ editingContainer?.containerNumber || '-' }}</span></el-form-item>
+        <el-form-item label="Provider" required><el-input v-model="editForm.provider" placeholder="请输入云手机平台 Provider" /></el-form-item>
         <el-form-item label="代理分组">
           <el-select v-model="editForm.proxyGroup" placeholder="请选择代理分组" style="width:100%">
             <el-option v-for="item in proxyGroups" :key="item.name" :label="`${item.name}（${item.count}个）`" :value="item.name" />
@@ -95,8 +97,8 @@ const devices = ref([]); const deviceTotal = ref(0); const devicePage = ref(1); 
 const details = ref([]); const detailVisible = ref(false); const addVisible = ref(false); const addLoading = ref(false); const editVisible = ref(false); const editLoading = ref(false); const editingContainer = ref(null)
 const messageVisible = ref(false); const messageLoading = ref(false); const messageReceiptCountdown = ref(0); const messageDevice = ref(null); const messageForm = reactive({ receiverNumber: '', content: '' })
 const deviceFilters = reactive({ serialNumber: '', containerNumber: '', wsNumber: '', deviceStatus: '', webStatus: '' })
-const addForm = reactive({ deviceType: 'android', proxyGroup: '' })
-const editForm = reactive({ proxyGroup: '' })
+const addForm = reactive({ deviceType: 'android', provider: '', proxyGroup: '' })
+const editForm = reactive({ provider: '', proxyGroup: '' })
 const containerGroups = computed(() => { const groups = new Map(containers.value.map(item => [item.containerNumber, { name: item.containerNumber, count: 0, proxyGroups: item.proxyGroups || [], onlineCount: item.onlineCount || 0, onlineLimit: item.onlineLimit || 0, availableSlots: item.availableSlots || 0 }])); devices.value.forEach(item => { if (item.containerNumber) { const group = groups.get(item.containerNumber) || { name: item.containerNumber, count: 0, proxyGroups: [], onlineCount: 0, onlineLimit: 0, availableSlots: 0 }; group.count += 1; groups.set(item.containerNumber, group) } }); return [...groups.values()] })
 const containerByNumber = number => containers.value.find(item => item.containerNumber === number) || containerGroups.value.find(item => item.name === number)
 
@@ -105,10 +107,10 @@ const fetchContainers = async () => { try { const res = await api.get('/containe
 const fetchProxyGroups = async () => { try { const res = await api.get('/proxies/groups'); proxyGroups.value = res.data || [] } catch (e) { ElMessage.error(e.message || '获取代理分组失败') } }
 const refreshCurrent = () => fetchDevices()
 const selectContainer = value => { deviceFilters.containerNumber = value; devicePage.value = 1; fetchDevices() }
-const openAddContainer = async () => { addForm.deviceType = 'android'; addForm.proxyGroup = ''; await fetchProxyGroups(); addVisible.value = true }
-const addContainer = async () => { if (!addForm.deviceType || !addForm.proxyGroup) { ElMessage.warning('请选择设备类型和代理分组'); return } addLoading.value = true; try { const res = await api.post('/containers/add', addForm); ElMessage.success(`容器已新增，编号 ${res.data?.containerNumber || ''}`); addVisible.value = false; await fetchContainers() } catch (e) { ElMessage.error(e.message || '新增容器失败') } finally { addLoading.value = false } }
-const openEditContainer = async item => { const number = item.containerNumber || item.name; editingContainer.value = { ...item, containerNumber: number }; editForm.proxyGroup = item.proxyGroups?.[0] || containerByNumber(number)?.proxyGroups?.[0] || ''; await fetchProxyGroups(); editVisible.value = true }
-const updateContainer = async () => { if (!editingContainer.value?.containerNumber || !editForm.proxyGroup) { ElMessage.warning('请选择代理分组'); return } editLoading.value = true; try { const number = editingContainer.value.containerNumber; const res = await api.put(`/containers/${encodeURIComponent(number)}`, { proxyGroups: [editForm.proxyGroup] }); ElMessage.success(`容器 ${number} 已更新，已重新分配 ${res.data?.assigned || 0} 个账号代理`); editVisible.value = false; await fetchContainers(); await fetchDevices() } catch (e) { ElMessage.error(e.message || '更新容器失败') } finally { editLoading.value = false } }
+const openAddContainer = async () => { addForm.deviceType = 'android'; addForm.provider = ''; addForm.proxyGroup = ''; await fetchProxyGroups(); addVisible.value = true }
+const addContainer = async () => { if (!addForm.deviceType || !addForm.provider.trim() || !addForm.proxyGroup) { ElMessage.warning('请填写 Provider 并选择设备类型和代理分组'); return } addLoading.value = true; try { const res = await api.post('/containers/add', { ...addForm, provider: addForm.provider.trim() }); ElMessage.success(`容器已新增，编号 ${res.data?.containerNumber || ''}`); addVisible.value = false; await fetchContainers() } catch (e) { ElMessage.error(e.message || '新增容器失败') } finally { addLoading.value = false } }
+const openEditContainer = async item => { const number = item.containerNumber || item.name; editingContainer.value = { ...item, containerNumber: number }; editForm.provider = item.provider || ''; editForm.proxyGroup = item.proxyGroups?.[0] || containerByNumber(number)?.proxyGroups?.[0] || ''; await fetchProxyGroups(); editVisible.value = true }
+const updateContainer = async () => { if (!editingContainer.value?.containerNumber || !editForm.provider.trim() || !editForm.proxyGroup) { ElMessage.warning('请填写 Provider 并选择代理分组'); return } editLoading.value = true; try { const number = editingContainer.value.containerNumber; const res = await api.put(`/containers/${encodeURIComponent(number)}`, { provider: editForm.provider.trim(), proxyGroups: [editForm.proxyGroup] }); ElMessage.success(`容器 ${number} 已更新，已重新分配 ${res.data?.assigned || 0} 个账号代理`); editVisible.value = false; await fetchContainers(); await fetchDevices() } catch (e) { ElMessage.error(e.message || '更新容器失败') } finally { editLoading.value = false } }
 const togglePower = async row => { try { await api.put(`/devices/${row.id}/power`, null, { params: { status: row.deviceStatus === 'online' ? 'offline' : 'online' } }); ElMessage.success('设备命令已发布'); fetchDevices() } catch (e) { ElMessage.error(e.message || '发布设备命令失败') } }
 const canSendMessage = row => Boolean(row.wsNumber && row.deviceStatus === 'online')
 const openMessage = row => { messageDevice.value = row; messageForm.receiverNumber = ''; messageForm.content = ''; messageVisible.value = true }
