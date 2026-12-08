@@ -12,7 +12,7 @@
         <el-form-item label="注册平台"><el-select v-model="form.platform" style="width:180px"><el-option label="RentWS" value="rentws" /><el-option label="其他平台" value="other" /></el-select></el-form-item>
         <el-form-item label="容器编号"><el-select v-model="form.containerNumber" placeholder="选择容器" style="width:180px" :loading="containersLoading" @change="handleContainerChange"><el-option v-for="item in containers" :key="item.containerNumber" :label="item.containerNumber" :value="item.containerNumber" /></el-select></el-form-item>
         <el-form-item label="Provider"><el-input :model-value="selectedContainer?.provider || ''" placeholder="选择容器后自动显示" style="width:220px" readonly /></el-form-item>
-        <el-form-item label="设备序列号"><el-select v-model="form.serialNumber" placeholder="创建设备后选择未注册设备" style="width:220px" :loading="devicesLoading" :disabled="!form.containerNumber || devicesLoading" clearable><el-option v-for="item in unregisteredDevices" :key="item.serialNumber" :label="item.serialNumber" :value="item.serialNumber" /></el-select></el-form-item>
+        <el-form-item label="设备序列号"><el-select v-model="form.serialNumber" placeholder="第一步创建设备后自动加载" style="width:220px" :loading="devicesLoading" :disabled="!form.containerNumber || devicesLoading || activeStep === 0 || Boolean(taskId)" clearable><el-option v-for="item in unregisteredDevices" :key="item.serialNumber" :label="item.serialNumber" :value="item.serialNumber" /></el-select></el-form-item>
         <el-form-item label="平台返回号码"><el-input v-model="form.phoneNumber" placeholder="启动测试后由平台注册平台返回" style="width:220px" readonly /></el-form-item>
       </el-form>
       <el-alert v-if="selectedContainer && !selectedContainer.provider" title="当前容器没有配置 Provider，无法下发云手机协议，请先到设备管理补充。" type="error" :closable="false" show-icon />
@@ -132,7 +132,8 @@ const startOrRefresh = async () => {
   if (!canProceed.value) { ElMessage.warning(`当前步骤无法继续：缺少${missingConditions.value.join('、')}`); return }
   starting.value = true
   try {
-    const createBody = await api.post('/registration/tasks', { containerNumber: form.containerNumber, serialNumber: form.serialNumber, platform: form.platform, count: 1, ddd: [] }); if (!createBody.data?.id) throw new Error('创建真实注册任务失败')
+    // 第一步设备尚未创建，不能把页面上旧的未注册设备序列号提交给后端。
+    const createBody = await api.post('/registration/tasks', { containerNumber: form.containerNumber, serialNumber: '', platform: form.platform, count: 1, ddd: [] }); if (!createBody.data?.id) throw new Error('创建真实注册任务失败')
     taskId.value = createBody.data.id
     await api.put(`/registration/tasks/${taskId.value}/status`, null, { params: { status: 'running' } })
     logs.value.push({ time: new Date().toLocaleTimeString(), text: '已创建并启动真实注册任务，正在准备容器并等待新云手机状态', subject: currentSubject.value })
