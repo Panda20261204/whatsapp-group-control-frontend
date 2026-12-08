@@ -37,7 +37,7 @@
           <div v-if="missingConditions.length" class="missing-hint">缺少：{{ missingConditions.join('、') }}</div>
         </div>
         <div class="step-timer">当前步骤耗时：{{ stepElapsedText }}</div>
-        <el-button type="primary" :loading="starting" :disabled="!canProceed || activeStep >= steps.length - 1 || (taskId && (polling || stopped))" @click="startOrRefresh">{{ stopped ? '测试已停止' : (polling ? '读取真实回传' : actionLabel) }}</el-button>
+        <el-button type="primary" :loading="starting" :disabled="starting || polling || stopped || activeStep >= steps.length - 1" @click="startOrRefresh">{{ stopped ? '测试已停止' : (polling ? '读取真实回传' : actionLabel) }}</el-button>
         <el-button v-if="taskId && !stopped && activeStep < steps.length - 1" type="danger" plain :loading="stopping" @click="stopTest">手动停止</el-button>
       </div>
       <el-divider />
@@ -156,6 +156,10 @@ const syncDetail = detail => {
 const pollDetails = async () => { if (!taskId.value) return; polling.value = true; try { const body = await api.get(`/registration/tasks/${taskId.value}/details`, { params: { page: 1, page_size: 1 } }); const detail = body.data?.data?.[0]; syncDetail(detail); if (detail && ['completed', 'failed'].includes(detail.status)) return } catch (e) { ElMessage.error(e.message || '读取真实注册进度失败') } finally { polling.value = false } }
 const startOrRefresh = async () => {
   // 流程测试页面由用户手动读取并进入下一步，不自动跳转步骤。
+  if (!canProceed.value) {
+    ElMessage.warning(`当前步骤无法继续：缺少${missingConditions.value.join('、')}`)
+    return
+  }
   if (taskId.value) {
     if (stopped.value) return
     if (activeStep.value === 0) {
@@ -204,7 +208,6 @@ const startOrRefresh = async () => {
     }
     return
   }
-  if (!canProceed.value) { ElMessage.warning(`当前步骤无法继续：缺少${missingConditions.value.join('、')}`); return }
   starting.value = true
   try {
     const preferredSerialNumber = activeStep.value >= 1 ? form.serialNumber : ''
