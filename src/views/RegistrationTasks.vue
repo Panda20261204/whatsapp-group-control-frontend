@@ -9,7 +9,7 @@
         <el-table-column prop="queued" label="队列中" width="90" /><el-table-column prop="inProgress" label="进行中" width="90" /><el-table-column prop="completed" label="已完成" width="90" /><el-table-column prop="failed" label="失败" width="80" />
         <el-table-column label="进度" width="190"><template #default="{ row }"><div class="progress-cell"><el-progress :percentage="taskProgress(row)" :status="row.status === 'completed' ? 'success' : undefined" :stroke-width="8" /><span>{{ taskFinished(row) }}/{{ row.total || 0 }}</span></div></template></el-table-column>
         <el-table-column prop="status" label="状态" width="100"><template #default="{ row }"><el-tag :type="taskType(row.status)">{{ taskLabel(row.status) }}</el-tag></template></el-table-column>
-        <el-table-column label="操作" width="260" fixed="right"><template #default="{ row }"><el-button link type="primary" @click="openDetails(row)">注册详情</el-button><el-button v-if="row.status !== 'running' && row.status !== 'completed'" link type="success" @click="setTaskStatus(row, 'running')">启动</el-button><el-button v-if="row.status === 'running'" link type="warning" @click="setTaskStatus(row, 'stopped')">暂停</el-button></template></el-table-column>
+        <el-table-column label="操作" width="300" fixed="right"><template #default="{ row }"><el-button link type="primary" @click="$router.push(`/registration-tasks/${row.id}`)">查看步骤</el-button><el-button v-if="row.status !== 'running' && row.status !== 'completed'" link type="success" @click="setTaskStatus(row, 'running')">启动</el-button><el-button v-if="row.status === 'running'" link type="warning" @click="setTaskStatus(row, 'stopped')">暂停</el-button></template></el-table-column>
       </el-table>
       <div class="pager"><el-pagination v-model:current-page="page" v-model:page-size="pageSize" :page-sizes="[10, 20, 50, 100]" :total="total" layout="total, sizes, prev, pager, next, jumper" @size-change="fetchTasks" @current-change="fetchTasks" /></div>
     </el-card>
@@ -32,26 +32,6 @@
         </template>
       </el-form>
       <template #footer><el-button @click="createVisible = false">取消</el-button><el-button type="primary" :loading="createLoading" :disabled="createLoading || !taskPlatform || !taskCount || (dddSupported && taskDDD.length === 0)" @click="createTask">创建任务</el-button></template>
-    </el-dialog>
-    <el-dialog v-model="detailVisible" title="注册任务详情" width="1220px" top="5vh" @close="closeDetails">
-      <el-table :data="details" v-loading="detailLoading" class="detail-table" @row-click="selectDetail">
-        <el-table-column prop="id" label="ID" width="220" show-overflow-tooltip />
-        <el-table-column prop="deviceSerial" label="设备序列号" width="180" />
-        <el-table-column prop="number" label="号码" width="150" />
-        <el-table-column prop="currentStep" label="当前步骤" width="145" />
-        <el-table-column prop="deviceStatus" label="设备状态" width="100" />
-        <el-table-column prop="status" label="状态" width="100" />
-        <el-table-column label="操作" width="110" fixed="right"><template #default="{ row }"><el-button link type="primary" @click.stop="selectDetail(row)">查看步骤</el-button></template></el-table-column>
-      </el-table>
-      <div v-if="selectedDetail" class="detail-progress">
-        <div class="detail-progress-header"><div><strong>步骤进度</strong><span class="detail-device">{{ selectedDetail.deviceSerial || '设备待分配' }}</span></div><el-tag :type="detailStatusType(selectedDetail.status)">{{ detailStatusLabel(selectedDetail.status) }}</el-tag></div>
-        <el-steps :active="detailActiveStep" :process-status="selectedDetail.status === 'failed' ? 'error' : 'process'" :finish-status="selectedDetail.status === 'completed' ? 'success' : 'process'" align-center class="detail-steps">
-          <el-step v-for="(step, index) in detailSteps" :key="step.key" :title="step.title" :description="step.description" @click="detailStep = index" />
-        </el-steps>
-        <div class="detail-step-buttons"><button v-for="(step, index) in detailSteps" :key="step.key" type="button" :class="{ active: detailStep === index }" @click="detailStep = index">{{ index + 1 }}. {{ step.title }}</button></div>
-        <div class="step-detail-panel"><div class="step-detail-title"><span>{{ detailSteps[detailStep].title }}</span><el-tag size="small" :type="detailStepType(detailStep)">{{ detailStepStatus(detailStep) }}</el-tag></div><p>{{ detailSteps[detailStep].detail }}</p><div class="detail-fields"><div><label>当前步骤</label><span>{{ selectedDetail.currentStep || '未开始' }}</span></div><div><label>设备序列号</label><span>{{ selectedDetail.deviceSerial || '未分配' }}</span></div><div><label>注册号码</label><span>{{ selectedDetail.number || '未获取' }}</span></div><div><label>OTP</label><span>{{ selectedDetail.otp || '未获取' }}</span></div><div><label>OTP时间</label><span>{{ selectedDetail.otpTime || '—' }}</span></div><div><label>设备状态</label><span>{{ selectedDetail.deviceStatus || '未知' }}</span></div><div><label>WS号码状态</label><span>{{ selectedDetail.wsStatus || '—' }}</span></div><div v-if="selectedDetail.errorMessage" class="error-field"><label>错误信息</label><span>{{ selectedDetail.errorMessage }}</span></div></div></div>
-      </div>
-      <el-empty v-else description="暂无注册明细" />
     </el-dialog>
   </div>
 </template>

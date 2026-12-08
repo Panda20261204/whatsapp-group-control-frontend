@@ -3,12 +3,12 @@
     <div class="login-decoration">
       <div class="decoration-grid"></div>
       <div class="login-brand"><span class="brand-mark">G</span><strong>GeekWS</strong></div>
-      <div class="hero-copy"><p class="eyebrow">WHATSAPP CONTROL CENTER</p><h2>让每一次连接<br><em>都更有价值</em></h2><p class="hero-desc">统一管理账号、消息与群组任务，实时掌握你的 WhatsApp 运营工作台。</p></div>
+      <div class="hero-copy"><p class="eyebrow">WHATSAPP 管理中心</p><h2>让每一次连接<br><em>都更有价值</em></h2><p class="hero-desc">统一管理账号、消息与群组任务，实时掌握你的 WhatsApp 运营工作台。</p></div>
       <div class="decoration-orb orb-one"></div><div class="decoration-orb orb-two"></div>
     </div>
     <div class="login-box">
       <div class="login-header">
-        <p class="welcome">WELCOME BACK</p><h1>登录工作台</h1><p>请输入账号密码继续使用</p>
+        <p class="welcome">欢迎回来</p><h1>登录工作台</h1><p>请输入账号密码继续使用</p>
       </div>
       <el-form
         ref="formRef"
