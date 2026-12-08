@@ -14,7 +14,7 @@
         <el-form-item label="设备序列号"><el-input v-model="form.serialNumber" placeholder="可选，不填则由云手机回传" style="width:220px" /></el-form-item>
         <el-form-item label="平台返回号码"><el-input v-model="form.phoneNumber" placeholder="启动测试后由平台注册平台返回" style="width:220px" readonly /></el-form-item>
       </el-form>
-      <el-alert title="本页面会创建真实注册任务，真实请求平台注册平台并通过 NATS 向云手机下发注册命令。设备序列号可留空，系统会从容器中自动选择未注册设备。" type="warning" :closable="false" show-icon />
+      <el-alert title="本页面会创建真实注册任务：先关机、创建云手机、等待状态同步，再真实请求平台注册平台并通过 NATS 下发注册命令。设备序列号可留空。" type="warning" :closable="false" show-icon />
     </el-card>
 
     <el-card class="page-card flow-card">
@@ -46,9 +46,10 @@ const starting = ref(false)
 const polling = ref(false)
 let pollTimer
 const steps = [
-  { key: 'request-number', title: '请求平台号码', description: '本平台请求注册平台', status: '待请求', detail: '本平台先根据注册任务配置，向平台注册平台请求可用号码；RentWS 会在此步骤完成租号。', subject: 'registration.platform.rent' },
-  { key: 'register', title: '下发注册', description: '云手机开始注册', status: '待下发', detail: '本平台向指定容器下发 device.register.start，携带注册号码。', subject: 'cloudphone.v1.provider.cmd.container.device.register.start' },
-  { key: 'otp-request', title: '请求 OTP', description: '云手机请求验证码', status: '待请求', detail: '云手机注册过程中向本平台请求 OTP，超过 2 分钟未获取则失败。', subject: 'cloudphone.v1.provider.req.container.otp.get' },
+  { key: 'prepare', title: '准备云手机', description: '关机并创建设备', status: '准备中', detail: '本平台先关闭容器内在线设备，并根据剩余容量创建本次所需云手机。', subject: 'cloudphone.v1.provider.cmd.container.device.create' },
+  { key: 'request-number', title: '请求平台号码', description: '本平台请求注册平台', status: '待请求', detail: '状态同步发现未注册云手机后，本平台请求注册平台号码。', subject: 'registration.platform.rent' },
+  { key: 'register', title: '下发注册', description: '云手机开始注册', status: '待下发', detail: '设备开机后，本平台向指定容器下发 device.register.start。', subject: 'cloudphone.v1.provider.cmd.container.device.register.start' },
+  { key: 'otp-request', title: '请求 OTP', description: '云手机请求验证码', status: '待请求', detail: '云手机注册过程中向本平台请求 OTP，平台持续 90 秒获取验证码。', subject: 'cloudphone.v1.provider.req.container.otp.get' },
   { key: 'otp-push', title: '推送 OTP', description: '平台下发验证码', status: '待推送', detail: '本平台从注册平台获取 OTP，并向云手机下发 device.otp.push。', subject: 'cloudphone.v1.provider.cmd.container.device.otp.push' },
   { key: 'result', title: '注册结果', description: '云手机回传结果', status: '待回传', detail: '云手机回传 task.completed 或 task.failed，本平台更新注册明细。', subject: 'cloudphone.v1.provider.event.container.task.completed' }
 ]
@@ -58,11 +59,12 @@ const syncDetail = detail => {
   form.phoneNumber = detail.number || ''
   const stepText = detail.currentStep || ''
   if (detail.status === 'completed' || stepText.includes('完成')) activeStep.value = steps.length - 1
-  else if (detail.status === 'failed' || stepText.includes('失败')) activeStep.value = Math.min(steps.length - 1, 4)
-  else if (stepText.includes('租号')) activeStep.value = 0
-  else if (stepText.includes('等待云手机')) activeStep.value = 1
-  else if (stepText.includes('推送OTP')) activeStep.value = 3
-  else if (stepText.includes('等待注册结果')) activeStep.value = 4
+  else if (detail.status === 'failed' || stepText.includes('失败')) activeStep.value = Math.min(steps.length - 1, 5)
+  else if (stepText.includes('准备') || stepText.includes('设备开机')) activeStep.value = 0
+  else if (stepText.includes('租号')) activeStep.value = 1
+  else if (stepText.includes('等待云手机') || stepText.includes('未注册云手机')) activeStep.value = 2
+  else if (stepText.includes('推送OTP')) activeStep.value = 4
+  else if (stepText.includes('等待注册结果')) activeStep.value = 5
   logs.value = [{ time: new Date().toLocaleTimeString(), text: `${currentStep.value.title}：${stepText || detail.status}`, subject: currentStep.value.subject }]
 }
 const pollDetails = async () => { if (!taskId.value) return; polling.value = true; try { const body = await api.get(`/registration/tasks/${taskId.value}/details`, { params: { page: 1, page_size: 1 } }); const detail = body.data?.data?.[0]; syncDetail(detail); if (detail && ['completed', 'failed'].includes(detail.status)) return } catch (e) { ElMessage.error(e.message || '读取真实注册进度失败') } finally { polling.value = false } }
@@ -71,15 +73,10 @@ const startOrRefresh = async () => {
   if (!form.containerNumber.trim()) { ElMessage.warning('请输入容器编号'); return }
   starting.value = true
   try {
-    const query = { containerNumber: form.containerNumber.trim(), registrationStatus: 'unregistered', page: 1, page_size: 100 }
-    if (form.serialNumber.trim()) query.serialNumber = form.serialNumber.trim()
-    const devicesBody = await api.get('/devices/list', { params: query }); const device = devicesBody.data?.data?.[0]
-    if (!device) throw new Error('容器中没有可用于注册的未注册云手机')
-    form.serialNumber = device.serialNumber || ''
-    const createBody = await api.post('/registration/tasks', { deviceIds: [device.id], platform: form.platform, count: 1, ddd: [] }); if (!createBody.data?.id) throw new Error('创建真实注册任务失败')
+    const createBody = await api.post('/registration/tasks', { containerNumber: form.containerNumber.trim(), platform: form.platform, count: 1, ddd: [] }); if (!createBody.data?.id) throw new Error('创建真实注册任务失败')
     taskId.value = createBody.data.id
     await api.put(`/registration/tasks/${taskId.value}/status`, null, { params: { status: 'running' } })
-    logs.value.push({ time: new Date().toLocaleTimeString(), text: '已创建并启动真实注册任务，正在向平台注册平台请求号码', subject: steps[0].subject })
+    logs.value.push({ time: new Date().toLocaleTimeString(), text: '已创建并启动真实注册任务，正在准备容器并等待新云手机状态', subject: steps[0].subject })
     await pollDetails()
   } catch (e) { ElMessage.error(e.message || '启动真实注册测试失败') } finally { starting.value = false }
 }
