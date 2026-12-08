@@ -7,7 +7,8 @@
         <el-form-item label="容器"><el-select v-model="container" placeholder="请选择容器" filterable style="width:100%"><el-option v-for="item in containers" :key="item.containerNumber" :label="item.containerNumber" :value="item.containerNumber" /></el-select></el-form-item>
         <el-form-item label="接口"><el-select v-model="command" style="width:100%" @change="applyCommandTemplate"><el-option v-for="item in commands" :key="item.value" :label="item.label" :value="item.value" /></el-select></el-form-item>
         <el-form-item v-for="field in commandFields" :key="field.key" :label="field.label">
-          <el-select v-if="field.type === 'select'" v-model="commandForm[field.key]" style="width:100%"><el-option v-for="option in field.options" :key="option.value" :label="option.label" :value="option.value" /></el-select>
+          <el-select v-if="field.key === 'serialNumber'" v-model="commandForm[field.key]" filterable clearable :loading="deviceLoading" style="width:100%" placeholder="请选择设备序列号"><el-option v-for="device in deviceOptions" :key="device.serialNumber" :label="device.serialNumber" :value="device.serialNumber" /></el-select>
+          <el-select v-else-if="field.type === 'select'" v-model="commandForm[field.key]" style="width:100%"><el-option v-for="option in field.options" :key="option.value" :label="option.label" :value="option.value" /></el-select>
           <el-input-number v-else-if="field.type === 'number'" v-model="commandForm[field.key]" :min="1" controls-position="right" style="width:100%" />
           <el-date-picker v-else-if="field.type === 'datetime'" v-model="commandForm[field.key]" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss[Z]" style="width:100%" />
           <el-input v-else v-model="commandForm[field.key]" :placeholder="field.placeholder || ''" />
@@ -24,7 +25,8 @@
         <el-form-item label="事件类型"><el-select v-model="eventType" style="width:100%"><el-option v-for="item in events" :key="item.value" :label="item.label" :value="item.value" /></el-select></el-form-item>
         <el-form-item label="容器"><el-select v-model="container" placeholder="请选择容器" filterable style="width:100%"><el-option v-for="item in containers" :key="item.containerNumber" :label="item.containerNumber" :value="item.containerNumber" /></el-select></el-form-item>
         <el-form-item v-for="field in eventFields" :key="field.key" :label="field.label">
-          <el-select v-if="field.type === 'select'" v-model="eventForm[field.key]" style="width:100%"><el-option v-for="option in field.options" :key="option.value" :label="option.label" :value="option.value" /></el-select>
+          <el-select v-if="field.key === 'serialNumber'" v-model="eventForm[field.key]" filterable clearable :loading="deviceLoading" style="width:100%" placeholder="请选择设备序列号"><el-option v-for="device in deviceOptions" :key="device.serialNumber" :label="device.serialNumber" :value="device.serialNumber" /></el-select>
+          <el-select v-else-if="field.type === 'select'" v-model="eventForm[field.key]" style="width:100%"><el-option v-for="option in field.options" :key="option.value" :label="option.label" :value="option.value" /></el-select>
           <el-input-number v-else-if="field.type === 'number'" v-model="eventForm[field.key]" :min="0" controls-position="right" style="width:100%" />
           <el-input v-else v-model="eventForm[field.key]" :placeholder="field.placeholder || ''" />
         </el-form-item>
@@ -70,6 +72,8 @@ const subscriptionId = ref('')
 const subscribing = ref(false)
 const unsubscribing = ref(false)
 const subscriptionMessages = ref([])
+const deviceOptions = ref([])
+const deviceLoading = ref(false)
 let subscriptionTimer
 
 const selectOptions = { status: [{ label: '在线', value: 'online' }, { label: '离线', value: 'offline' }], wsStatus: [{ label: '未注册', value: 'unregistered' }, { label: '正常', value: 'normal' }, { label: '登出', value: 'logout' }, { label: '封禁', value: 'banned' }, { label: '禁言', value: 'muted' }], messageType: [{ label: '文本', value: 'text' }] }
@@ -99,6 +103,8 @@ const eventFields = computed(() => eventFieldMap[eventType.value] || [])
 const eventSubject = computed(() => `cloudphone.v1.${provider.value || '<provider>'}.event.${container.value || '<containerNumber>'}.${eventType.value}`)
 const eventPayload = computed(() => { const payload = eventFields.value.reduce((result, field) => { const value = field.key === 'serialNumbers' ? normalizeList(eventForm[field.key]) : eventForm[field.key]; if (value !== '' && value !== undefined && value !== null && !(Array.isArray(value) && !value.length)) result[field.key] = value; return result }, {}); const body = eventType.value === 'device.status.batch' ? { reportedAt: new Date().toISOString(), devices: [payload] } : payload; return JSON.stringify({ eventId: 'event-test-' + Date.now(), type: eventType.value, version: 1, timestamp: new Date().toISOString(), payload: body }, null, 2) })
 
+const fetchDeviceOptions = async () => { deviceOptions.value = []; commandForm.serialNumber = ''; eventForm.serialNumber = ''; if (!container.value) return; deviceLoading.value = true; try { const res = await api.get('/devices/list', { params: { containerNumber: container.value, page: 1, page_size: 1000 } }); deviceOptions.value = res.data?.data || [] } catch (e) { ElMessage.error(e.message || '获取容器设备失败') } finally { deviceLoading.value = false } }
+
 // 订阅当前 Provider 和容器下的全部方向，发布命令或事件都能在测试页收到。
 const applySubscriptionSubject = () => { subscriptionSubject.value = `cloudphone.v1.${provider.value || '<provider>'}.*.${subscriptionContainer.value || '<containerNumber>'}.>` }
 const sendCommand = async () => { sending.value = true; try { await api.post('/cloudphone/test/command', { subject: commandSubject.value, payload: JSON.parse(commandPayload.value) }); ElMessage.success('命令已发布') } catch (e) { ElMessage.error(e.message || '命令发布失败') } finally { sending.value = false } }
@@ -107,6 +113,7 @@ const poll = async () => { if (!subscriptionId.value) return; try { const res = 
 const subscribe = async () => { if (!subscriptionSubject.value.trim()) return; subscribing.value = true; try { const res = await api.post('/cloudphone/test/subscribe', { subject: subscriptionSubject.value.trim() }); subscriptionId.value = res.data?.subscriptionId || ''; subscriptionMessages.value = []; ElMessage.success('订阅已建立') } catch (e) { ElMessage.error(e.message || '订阅失败') } finally { subscribing.value = false } }
 const unsubscribe = async () => { if (!subscriptionId.value) return; unsubscribing.value = true; const id = subscriptionId.value; try { await api.delete(`/cloudphone/test/subscribe/${id}`); subscriptionId.value = ''; ElMessage.success('订阅已取消') } catch (e) { ElMessage.error(e.message || '取消订阅失败') } finally { unsubscribing.value = false } }
 watch([provider, subscriptionContainer], applySubscriptionSubject)
+watch(container, fetchDeviceOptions)
 watch(() => props.containers, items => { if (items.length && !container.value) container.value = items[0].containerNumber; if (items.length && !subscriptionContainer.value) subscriptionContainer.value = items[0].containerNumber }, { immediate: true })
 onMounted(() => { applyCommandTemplate(); applySubscriptionSubject(); subscriptionTimer = window.setInterval(poll, 1000) })
 onBeforeUnmount(() => { if (subscriptionTimer) window.clearInterval(subscriptionTimer); if (subscriptionId.value) api.delete(`/cloudphone/test/subscribe/${subscriptionId.value}`).catch(() => {}) })
