@@ -126,21 +126,21 @@ const canProceed = computed(() => missingConditions.value.length === 0)
 const stepElapsedText = computed(() => { const value = stepElapsedSeconds.value; const hours = Math.floor(value / 3600); const minutes = Math.floor((value % 3600) / 60); const seconds = value % 60; return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}` })
 const resetStepTimer = () => { stepStartedAt = Date.now(); stepElapsedSeconds.value = 0 }
 const startStepTimer = () => { if (stepTimer) clearInterval(stepTimer); resetStepTimer(); stepTimer = setInterval(() => { if (stepStartedAt) stepElapsedSeconds.value = Math.floor((Date.now() - stepStartedAt) / 1000) }, 1000) }
-const fetchContainers = async () => {
+const fetchContainers = async (silent = false) => {
   containersLoading.value = true
   try {
     const res = await api.get('/containers/list')
     containers.value = res.data || []
-  } catch (e) { ElMessage.error(e.message || '获取容器失败') } finally { containersLoading.value = false }
+  } catch (e) { if (!silent) ElMessage.error(e.message || '获取容器失败') } finally { containersLoading.value = false }
 }
-const fetchUnregisteredDevices = async () => {
+const fetchUnregisteredDevices = async (silent = false) => {
   if (!form.containerNumber) { unregisteredDevices.value = []; form.serialNumber = ''; return }
   devicesLoading.value = true
   try {
     const res = await api.get('/devices/list', { params: { containerNumber: form.containerNumber, wsStatus: 'unregistered', page: 1, page_size: 100 } })
     unregisteredDevices.value = res.data?.data || []
     if (form.serialNumber && !unregisteredDevices.value.some(item => item.serialNumber === form.serialNumber)) form.serialNumber = ''
-  } catch (e) { ElMessage.error(e.message || '获取未注册设备失败') } finally { devicesLoading.value = false }
+  } catch (e) { if (!silent) ElMessage.error(e.message || '获取未注册设备失败') } finally { devicesLoading.value = false }
 }
 const handleProviderChange = () => { form.containerNumber = ''; form.serialNumber = ''; unregisteredDevices.value = []; activeStep.value = 0 }
 const handleContainerChange = async () => { form.serialNumber = ''; activeStep.value = 0; await fetchUnregisteredDevices() }
@@ -282,7 +282,17 @@ const resetFlow = async () => {
   localStorage.removeItem(flowCacheKey)
   ElMessage.success('流程缓存已清除')
 }
-onMounted(async () => { restoreFlow(); await fetchContainers(); if (form.containerNumber) await fetchUnregisteredDevices() })
+onMounted(async () => {
+  restoreFlow()
+  await fetchContainers()
+  if (form.containerNumber) await fetchUnregisteredDevices()
+  // 静默刷新只同步容器和设备状态，不自动推进当前手动流程步骤。
+  pollTimer = setInterval(async () => {
+    if (starting.value || polling.value || stopped.value) return
+    await fetchContainers(true)
+    await fetchUnregisteredDevices(true)
+  }, 5000)
+})
 watch([form, taskId, activeStep, logs, stopped], persistFlow, { deep: true })
 watch(activeStep, () => { if (taskId.value && !stopped.value) resetStepTimer() })
 watch(() => [form.provider, form.containerNumber, form.serialNumber, form.phoneNumber, form.otp], () => {
