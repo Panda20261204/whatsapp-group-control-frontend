@@ -11,10 +11,10 @@
       <el-form :model="form" label-width="100px" inline>
         <el-form-item label="注册平台"><el-select v-model="form.platform" style="width:180px"><el-option label="RentWS" value="rentws" /><el-option label="其他平台" value="other" /></el-select></el-form-item>
         <el-form-item label="容器编号"><el-input v-model="form.containerNumber" placeholder="例如 1001" style="width:180px" /></el-form-item>
-        <el-form-item label="设备序列号"><el-input v-model="form.serialNumber" placeholder="可选，不填则由云手机回传" style="width:220px" /></el-form-item>
+        <el-form-item label="设备序列号"><el-input v-model="form.serialNumber" placeholder="启动时可为空，发现设备后自动填充" style="width:220px" readonly /></el-form-item>
         <el-form-item label="平台返回号码"><el-input v-model="form.phoneNumber" placeholder="启动测试后由平台注册平台返回" style="width:220px" readonly /></el-form-item>
       </el-form>
-      <el-alert title="本页面会创建真实注册任务：先关机、创建云手机、等待状态同步，再真实请求平台注册平台并通过 NATS 下发注册命令。设备序列号可留空。" type="warning" :closable="false" show-icon />
+      <el-alert title="启动时无需填写设备序列号。系统会先关机并创建云手机，状态同步发现未注册设备后自动填充序列号；只有拿到序列号后才会下发注册命令。" type="warning" :closable="false" show-icon />
     </el-card>
 
     <el-card class="page-card flow-card">
@@ -57,6 +57,7 @@ const currentStep = computed(() => steps[activeStep.value])
 const syncDetail = detail => {
   if (!detail) return
   form.phoneNumber = detail.number || ''
+  if (detail.deviceSerial) form.serialNumber = detail.deviceSerial
   const stepText = detail.currentStep || ''
   if (detail.status === 'completed' || stepText.includes('完成')) activeStep.value = steps.length - 1
   else if (detail.status === 'failed' || stepText.includes('失败')) activeStep.value = Math.min(steps.length - 1, 5)
