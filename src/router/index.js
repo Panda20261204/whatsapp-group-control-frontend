@@ -8,6 +8,7 @@ import {
   Iphone,
   ChatDotRound,
   Document,
+  DocumentCopy,
   Connection,
   User,
   Setting,
@@ -201,6 +202,12 @@ const routes = [
         name: "Permissions",
         component: () => import("@/views/Permissions.vue"),
         meta: { title: "系统权限", icon: Lock, roles: [1], group: "system" },
+      },
+      {
+        path: "api-docs",
+        name: "ApiDocs",
+        component: () => import("@/views/ApiDocs.vue"),
+        meta: { title: "接口文档", icon: DocumentCopy, roles: [1], group: "system" },
       },
       {
         path: "platform-settings",
