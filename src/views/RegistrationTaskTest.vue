@@ -37,7 +37,7 @@
           <div v-if="missingConditions.length" class="missing-hint">缺少：{{ missingConditions.join('、') }}</div>
         </div>
         <div class="step-timer">当前步骤耗时：{{ stepElapsedText }}</div>
-        <el-button type="primary" :loading="starting" :disabled="starting || polling || stopped || activeStep >= steps.length - 1" @click="startOrRefresh">{{ stopped ? '测试已停止' : (polling ? '读取真实回传' : actionLabel) }}</el-button>
+        <el-button type="primary" :loading="starting" :disabled="!canProceed || starting || polling || stopped || activeStep >= steps.length - 1" @click="startOrRefresh">{{ stopped ? '测试已停止' : (polling ? '读取真实回传' : actionLabel) }}</el-button>
         <el-button v-if="taskId && !stopped && activeStep < steps.length - 1" type="danger" plain :loading="stopping" @click="stopTest">手动停止</el-button>
       </div>
       <el-divider />
