@@ -32,6 +32,12 @@ const routes = [
     meta: { title: "登录" },
   },
   {
+    path: "/docs/share/:token",
+    name: "SharedApiDocs",
+    component: () => import("@/views/ApiDocs.vue"),
+    meta: { title: "共享接口文档", public: true },
+  },
+  {
     path: "/",
     component: () => import("../views/Layout.vue"),
     redirect: "/dashboard",
@@ -229,7 +235,9 @@ router.beforeEach((to, from, next) => {
   const token = localStorage.getItem("token");
   const userInfoStr = localStorage.getItem("userInfo");
 
-  if (to.path !== "/login" && !token) {
+  if (to.meta?.public) {
+    next();
+  } else if (to.path !== "/login" && !token) {
     next("/login");
   } else if (to.path === "/login" && token) {
     next("/");
