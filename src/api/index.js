@@ -51,6 +51,8 @@ api.interceptors.request.use(
 // 响应拦截器 - 处理错误
 api.interceptors.response.use(
   (response) => {
+    const renewedToken = response.headers?.['x-renewed-token']
+    if (renewedToken) localStorage.setItem('token', renewedToken)
     const data = response.data
     if (data.code !== 0) {
       return Promise.reject(data)
@@ -58,7 +60,14 @@ api.interceptors.response.use(
     return data
   },
   (error) => {
-    if (error.response?.status === 401) {
+    const responseData = error.response?.data || {}
+    const authMessage = String(responseData.message || responseData.error || '')
+    // 业务接口也可能使用 401（例如第三方账号凭证失效），只有后台 JWT
+    // 明确失效时才清理登录态，避免误跳转到登录页。
+    const isAuthFailure = error.response?.status === 401 && (
+      /token|未授权|认证/.test(authMessage.toLowerCase())
+    )
+    if (isAuthFailure) {
       localStorage.removeItem('token')
       localStorage.removeItem('userInfo')
       window.location.href = '/login'
