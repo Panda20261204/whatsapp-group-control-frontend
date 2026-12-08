@@ -13,6 +13,7 @@
       <div class="section-title"><strong>设备注册明细</strong><span>共 {{ total }} 条</span></div>
       <el-table :data="details" v-loading="loading" stripe>
         <el-table-column type="index" label="序号" width="70" />
+        <el-table-column label="注册类型" width="110"><template #default>{{ taskKindLabel(task?.taskType) }}</template></el-table-column>
         <el-table-column prop="deviceSerial" label="设备序列号" min-width="180" show-overflow-tooltip />
         <el-table-column prop="number" label="注册号码" min-width="150" show-overflow-tooltip />
         <el-table-column prop="currentStep" label="当前步骤" min-width="150" />
@@ -26,7 +27,7 @@
     </el-card>
     <el-dialog v-model="stepsVisible" title="注册步骤详情" width="1000px" top="6vh">
       <template v-if="selected">
-        <div class="device-title"><span>设备：{{ selected.deviceSerial || '待分配' }}</span><el-tag :type="detailType(selected.status)">{{ detailLabel(selected.status) }}</el-tag></div>
+        <div class="device-title"><span>设备：{{ selected.deviceSerial || '待分配' }}　注册类型：{{ taskKindLabel(task?.taskType) }}</span><el-tag :type="detailType(selected.status)">{{ detailLabel(selected.status) }}</el-tag></div>
         <el-steps :active="activeStep" :process-status="selected.status === 'failed' ? 'error' : 'process'" :finish-status="selected.status === 'completed' ? 'success' : 'process'" align-center>
           <el-step v-for="step in steps" :key="step.key" :title="step.title" :description="step.description" />
         </el-steps>
