@@ -105,7 +105,6 @@ const currentSubject = computed(() => currentStep.value.subject
 const currentConditions = computed(() => {
   const hasContainer = Boolean(form.containerNumber)
   const hasProvider = Boolean(selectedContainer.value?.provider?.trim())
-  const hasTask = Boolean(taskId.value)
   const hasNumber = Boolean(form.phoneNumber)
   const hasOTP = Boolean(form.otp)
   const hasDeviceOnline = selectedDevice.value?.deviceStatus === 'online'
@@ -116,12 +115,11 @@ const currentConditions = computed(() => {
   const deviceCondition = { label: '已回传未注册设备序列号', ready: Boolean(form.serialNumber) }
   const onlineCondition = { label: '设备已开机', ready: hasDeviceOnline }
   if (activeStep.value === 0) return containerConditions
-  if (activeStep.value === 1 && !hasTask) return [...containerConditions, deviceCondition, onlineCondition]
-  if (activeStep.value === 1) return [...containerConditions, { label: '真实注册任务已创建', ready: hasTask }, deviceCondition, onlineCondition]
-  if (activeStep.value === 2) return [...containerConditions, { label: '真实注册任务已创建', ready: hasTask }, deviceCondition, onlineCondition, { label: '已取得平台注册号码', ready: hasNumber }]
-  if (activeStep.value === 3) return [...containerConditions, { label: '真实注册任务已创建', ready: hasTask }, deviceCondition, onlineCondition, { label: '已取得平台注册号码', ready: hasNumber }]
-  if (activeStep.value === 4) return [...containerConditions, { label: '云手机已请求 OTP', ready: hasTask }, deviceCondition, onlineCondition, { label: '已取得平台注册号码', ready: hasNumber }, { label: '已取得 OTP', ready: hasOTP }]
-  return [...containerConditions, { label: '已创建并启动真实注册任务', ready: hasTask }, deviceCondition, onlineCondition]
+  if (activeStep.value === 1) return [...containerConditions, deviceCondition, onlineCondition]
+  if (activeStep.value === 2) return [...containerConditions, deviceCondition, onlineCondition, { label: '已取得平台注册号码', ready: hasNumber }]
+  if (activeStep.value === 3) return [...containerConditions, deviceCondition, onlineCondition, { label: '已取得平台注册号码', ready: hasNumber }]
+  if (activeStep.value === 4) return [...containerConditions, { label: '云手机已请求 OTP', ready: true }, deviceCondition, onlineCondition, { label: '已取得平台注册号码', ready: hasNumber }, { label: '已取得 OTP', ready: hasOTP }]
+  return [...containerConditions, deviceCondition, onlineCondition]
 })
 const missingConditions = computed(() => currentConditions.value.filter(item => !item.ready).map(item => item.label))
 const canProceed = computed(() => missingConditions.value.length === 0)
