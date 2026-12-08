@@ -34,7 +34,9 @@
           </div>
           <div v-if="missingConditions.length" class="missing-hint">缺少：{{ missingConditions.join('、') }}</div>
         </div>
-        <el-button type="primary" :loading="starting" :disabled="!canProceed || activeStep >= steps.length - 1 || (taskId && polling)" @click="startOrRefresh">{{ taskId ? (polling ? '等待真实回传' : '下一步测试') : '开始真实测试' }}</el-button>
+        <div class="step-timer">当前步骤耗时：{{ stepElapsedText }}</div>
+        <el-button type="primary" :loading="starting" :disabled="!canProceed || activeStep >= steps.length - 1 || (taskId && (polling || stopped))" @click="startOrRefresh">{{ taskId ? (stopped ? '测试已停止' : (polling ? '等待真实回传' : '下一步测试')) : '开始真实测试' }}</el-button>
+        <el-button v-if="taskId && !stopped && activeStep < steps.length - 1" type="danger" plain :loading="stopping" @click="stopTest">手动停止</el-button>
       </div>
       <el-divider />
       <div class="event-log"><div class="event-log-title">流程事件</div><el-timeline><el-timeline-item v-for="(item, index) in logs" :key="index" :type="index === logs.length - 1 ? 'primary' : 'success'" :timestamp="item.time">{{ item.text }}<code v-if="item.subject">{{ item.subject }}</code></el-timeline-item></el-timeline><el-empty v-if="!logs.length" description="点击模拟下一步开始测试" :image-size="60" /></div>
@@ -43,7 +45,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { CircleCheck, Monitor, Warning } from '@element-plus/icons-vue'
 import api from '@/api'
@@ -58,7 +60,12 @@ const logs = ref([])
 const taskId = ref('')
 const starting = ref(false)
 const polling = ref(false)
+const stopping = ref(false)
+const stopped = ref(false)
+const stepElapsedSeconds = ref(0)
 let pollTimer
+let stepTimer
+let stepStartedAt = 0
 const steps = [
   { key: 'prepare', title: '准备云手机', description: '关机并创建设备', status: '准备中', detail: '本平台先关闭容器内在线设备，并根据剩余容量创建本次所需云手机。', subject: 'cloudphone.v1.provider.cmd.container.device.create' },
   { key: 'request-number', title: '请求平台号码', description: '本平台请求注册平台', status: '待请求', detail: '状态同步发现未注册云手机后，本平台请求注册平台号码。', subject: 'registration.platform.rent' },
@@ -92,6 +99,9 @@ const currentConditions = computed(() => {
 })
 const missingConditions = computed(() => currentConditions.value.filter(item => !item.ready).map(item => item.label))
 const canProceed = computed(() => missingConditions.value.length === 0)
+const stepElapsedText = computed(() => { const value = stepElapsedSeconds.value; const hours = Math.floor(value / 3600); const minutes = Math.floor((value % 3600) / 60); const seconds = value % 60; return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}` })
+const resetStepTimer = () => { stepStartedAt = Date.now(); stepElapsedSeconds.value = 0 }
+const startStepTimer = () => { if (stepTimer) clearInterval(stepTimer); resetStepTimer(); stepTimer = setInterval(() => { if (stepStartedAt) stepElapsedSeconds.value = Math.floor((Date.now() - stepStartedAt) / 1000) }, 1000) }
 const fetchContainers = async () => {
   containersLoading.value = true
   try {
@@ -130,25 +140,39 @@ const syncDetail = detail => {
 }
 const pollDetails = async () => { if (!taskId.value) return; polling.value = true; try { const body = await api.get(`/registration/tasks/${taskId.value}/details`, { params: { page: 1, page_size: 1 } }); const detail = body.data?.data?.[0]; syncDetail(detail); if (detail && ['completed', 'failed'].includes(detail.status)) return } catch (e) { ElMessage.error(e.message || '读取真实注册进度失败') } finally { polling.value = false } }
 const startOrRefresh = async () => {
-  if (taskId.value) { await pollDetails(); return }
+  if (taskId.value) { if (!stopped.value) await pollDetails(); return }
   if (!canProceed.value) { ElMessage.warning(`当前步骤无法继续：缺少${missingConditions.value.join('、')}`); return }
   starting.value = true
   try {
     const preferredSerialNumber = activeStep.value >= 1 ? form.serialNumber : ''
     const createBody = await api.post('/registration/tasks', { containerNumber: form.containerNumber, serialNumber: preferredSerialNumber, platform: form.platform, count: 1, ddd: [] }); if (!createBody.data?.id) throw new Error('创建真实注册任务失败')
     taskId.value = createBody.data.id
+    stopped.value = false
+    startStepTimer()
     await api.put(`/registration/tasks/${taskId.value}/status`, null, { params: { status: 'running' } })
     logs.value.push({ time: new Date().toLocaleTimeString(), text: '已创建并启动真实注册任务，正在准备容器并等待新云手机状态', subject: currentSubject.value })
     await pollDetails()
   } catch (e) { ElMessage.error(e.message || '启动真实注册测试失败') } finally { starting.value = false }
 }
-const resetFlow = () => { if (pollTimer) clearInterval(pollTimer); taskId.value = ''; polling.value = false; activeStep.value = 0; logs.value = []; form.phoneNumber = ''; form.serialNumber = '' }
+const stopTest = async () => {
+  if (!taskId.value || stopping.value || stopped.value) return
+  stopping.value = true
+  try {
+    await api.put(`/registration/tasks/${taskId.value}/status`, null, { params: { status: 'stopped' } })
+    stopped.value = true
+    logs.value.push({ time: new Date().toLocaleTimeString(), text: '已手动停止注册测试，后台不再继续推进后续步骤', subject: currentSubject.value })
+    ElMessage.success('注册测试已停止')
+  } catch (e) { ElMessage.error(e.message || '停止注册测试失败') } finally { stopping.value = false }
+}
+const resetFlow = () => { if (pollTimer) clearInterval(pollTimer); if (stepTimer) clearInterval(stepTimer); taskId.value = ''; polling.value = false; stopped.value = false; stepStartedAt = 0; stepElapsedSeconds.value = 0; activeStep.value = 0; logs.value = []; form.phoneNumber = ''; form.serialNumber = '' }
 pollTimer = setInterval(() => { if (taskId.value && !polling.value) pollDetails() }, 3000)
 onMounted(fetchContainers)
-onUnmounted(() => { if (pollTimer) clearInterval(pollTimer) })
+watch(activeStep, () => { if (taskId.value && !stopped.value) resetStepTimer() })
+onUnmounted(() => { if (pollTimer) clearInterval(pollTimer); if (stepTimer) clearInterval(stepTimer) })
 </script>
 
 <style scoped>
 .flow-page{min-height:100%}.page-card{margin-bottom:16px}.page-toolbar{display:flex;align-items:center;justify-content:space-between;gap:20px}.page-toolbar h3{margin:0 0 6px;font-size:18px}.page-toolbar p{margin:0;color:var(--muted,#9aa2af);font-size:13px}.toolbar-actions{display:flex;gap:10px}.flow-card{min-height:520px}.flow-content{text-align:center;padding:42px 20px 28px}.flow-icon{display:flex;align-items:center;justify-content:center;width:52px;height:52px;margin:0 auto 14px;border-radius:16px;background:#eaf2ff;color:#3478f6;font-size:26px}.flow-content h3{margin:0 0 8px}.flow-content p{margin:0 auto 20px;max-width:680px;color:var(--muted,#8b95a5)}.protocol-box{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;margin:0 auto 24px;color:var(--muted,#8b95a5);font-size:13px}.protocol-box code,.event-log code{display:block;margin-top:6px;padding:6px 9px;border-radius:6px;background:var(--el-fill-color-light,#f5f7fa);color:var(--el-text-color-regular,#606266);font-size:12px}.event-log{max-width:860px;margin:auto}.event-log-title{margin-bottom:16px;font-weight:600}.event-log .el-timeline{padding-left:8px}.event-log code{white-space:normal;word-break:break-all}.el-alert{margin-top:4px}@media(max-width:800px){.page-toolbar{align-items:flex-start;flex-direction:column}.toolbar-actions{width:100%}.flow-card :deep(.el-step__description){display:none}}
 .step-checks{max-width:560px;margin:0 auto 18px;padding:12px 16px;border:1px solid var(--el-border-color-lighter,#ebeef5);border-radius:10px;text-align:left;background:var(--el-fill-color-blank,#fff)}.step-check-title{margin-bottom:8px;font-size:13px;font-weight:600;color:var(--el-text-color-primary,#303133)}.step-check{display:flex;align-items:center;gap:7px;margin:6px 0;color:var(--el-color-warning,#e6a23c);font-size:13px}.step-check.ready{color:var(--el-color-success,#67c23a)}.step-check .el-icon{font-size:15px}.missing-hint{margin-top:9px;color:var(--el-color-danger,#f56c6c);font-size:12px}
+.step-timer{display:inline-flex;align-items:center;margin:0 12px;color:var(--el-text-color-secondary,#909399);font-size:13px;font-variant-numeric:tabular-nums}
 </style>
