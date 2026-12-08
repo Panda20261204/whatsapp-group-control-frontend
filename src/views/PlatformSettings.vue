@@ -7,7 +7,7 @@
       <template #header><div class="card-header"><div><b>{{ item.name }}</b><span class="code">{{ item.code }}</span></div><el-switch v-model="item.enabled" active-text="启用" /></div></template>
       <el-form label-width="100px" class="platform-form">
         <el-form-item label="平台地址"><el-input v-model="item.baseUrl" placeholder="https://..." /></el-form-item>
-        <el-form-item label="API Key"><el-input v-model="item.apiKey" type="text" show-password placeholder="留空则保持原密钥不变" /><div class="hint">当前密钥：{{ item.apiKeyMasked || '未配置' }}</div></el-form-item>
+        <el-form-item label="API Key"><el-input v-model="item.apiKey" type="text" placeholder="请输入 API Key" /><div class="hint">当前密钥明文显示，保存后立即生效。</div></el-form-item>
         <el-form-item><el-button type="primary" :loading="saving" @click="save(item)">保存配置</el-button></el-form-item>
       </el-form>
     </el-card>
@@ -21,8 +21,8 @@ import { Refresh } from '@element-plus/icons-vue'
 import api from '@/api'
 
 const platforms = ref([]); const loading = ref(false); const saving = ref(false)
-const load = async () => { loading.value = true; try { const res = await api.get('/system/registration-platforms'); platforms.value = (res.data || []).map(item => ({ ...item, apiKey: '' })) } catch (e) { ElMessage.error(e.message || '获取平台配置失败') } finally { loading.value = false } }
-const save = async item => { saving.value = true; try { const res = await api.put(`/system/registration-platforms/${item.code}`, { name: item.name, enabled: item.enabled, baseUrl: item.baseUrl, apiKey: item.apiKey }); const updated = (res.data || [])[0]; if (updated) Object.assign(item, { ...updated, apiKey: '' }); ElMessage.success('平台配置已保存') } catch (e) { ElMessage.error(e.message || '保存平台配置失败') } finally { saving.value = false } }
+const load = async () => { loading.value = true; try { const res = await api.get('/system/registration-platforms'); platforms.value = res.data || [] } catch (e) { ElMessage.error(e.message || '获取平台配置失败') } finally { loading.value = false } }
+const save = async item => { saving.value = true; try { const res = await api.put(`/system/registration-platforms/${item.code}`, { name: item.name, enabled: item.enabled, baseUrl: item.baseUrl, apiKey: item.apiKey }); const updated = (res.data || []).find(entry => entry.code === item.code); if (updated) Object.assign(item, updated); ElMessage.success('平台配置已保存') } catch (e) { ElMessage.error(e.message || '保存平台配置失败') } finally { saving.value = false } }
 onMounted(load)
 </script>
 
