@@ -286,7 +286,24 @@ watch([form, taskId, activeStep, logs, stopped], persistFlow, { deep: true })
 watch(activeStep, () => { if (taskId.value && !stopped.value) resetStepTimer() })
 watch(() => [form.provider, form.containerNumber, form.serialNumber, form.phoneNumber, form.otp], () => {
   if (starting.value || polling.value || stopped.value) return
-  if (inputReadyStep.value > activeStep.value) activeStep.value = inputReadyStep.value
+  // 清空前置参数时自动回退到对应步骤；注册结果页保留最终结果，不因输入框仍有值回退。
+  if (!form.containerNumber || !form.provider) {
+    activeStep.value = 0
+    return
+  }
+  if (!form.serialNumber) {
+    activeStep.value = Math.min(activeStep.value, 0)
+    return
+  }
+  if (!form.phoneNumber) {
+    activeStep.value = Math.min(activeStep.value, 1)
+    return
+  }
+  if (!form.otp && activeStep.value >= 4 && activeStep.value < steps.length - 1) {
+    activeStep.value = 3
+    return
+  }
+  if (activeStep.value < steps.length - 1 && inputReadyStep.value > activeStep.value) activeStep.value = inputReadyStep.value
 })
 onUnmounted(() => { if (pollTimer) clearInterval(pollTimer); if (stepTimer) clearInterval(stepTimer) })
 </script>
