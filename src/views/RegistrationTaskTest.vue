@@ -96,6 +96,7 @@ const actionLabel = computed(() => {
   return '读取注册结果'
 })
 const selectedContainer = computed(() => containers.value.find(item => item.containerNumber === form.containerNumber) || null)
+const selectedDevice = computed(() => unregisteredDevices.value.find(item => item.serialNumber === form.serialNumber) || null)
 const cloudphoneProviders = computed(() => [...new Set(containers.value.map(item => String(item.provider || '').trim()).filter(Boolean))])
 const filteredContainers = computed(() => containers.value.filter(item => item.provider === form.provider))
 const currentSubject = computed(() => currentStep.value.subject
@@ -107,18 +108,20 @@ const currentConditions = computed(() => {
   const hasTask = Boolean(taskId.value)
   const hasNumber = Boolean(form.phoneNumber)
   const hasOTP = Boolean(form.otp)
+  const hasDeviceOnline = selectedDevice.value?.deviceStatus === 'online'
   const containerConditions = [
     { label: '已选择容器', ready: hasContainer },
     { label: '容器已配置 Provider', ready: hasProvider }
   ]
   const deviceCondition = { label: '已回传未注册设备序列号', ready: Boolean(form.serialNumber) }
+  const onlineCondition = { label: '设备已开机', ready: hasDeviceOnline }
   if (activeStep.value === 0) return containerConditions
-  if (activeStep.value === 1 && !hasTask) return [...containerConditions, deviceCondition]
-  if (activeStep.value === 1) return [...containerConditions, { label: '真实注册任务已创建', ready: hasTask }, deviceCondition]
-  if (activeStep.value === 2) return [...containerConditions, { label: '真实注册任务已创建', ready: hasTask }, deviceCondition, { label: '已取得平台注册号码', ready: hasNumber }]
-  if (activeStep.value === 3) return [...containerConditions, { label: '真实注册任务已创建', ready: hasTask }, deviceCondition, { label: '已取得平台注册号码', ready: hasNumber }]
-  if (activeStep.value === 4) return [...containerConditions, { label: '云手机已请求 OTP', ready: hasTask }, deviceCondition, { label: '已取得平台注册号码', ready: hasNumber }, { label: '已取得 OTP', ready: hasOTP }]
-  return [...containerConditions, { label: '已创建并启动真实注册任务', ready: hasTask }, deviceCondition]
+  if (activeStep.value === 1 && !hasTask) return [...containerConditions, deviceCondition, onlineCondition]
+  if (activeStep.value === 1) return [...containerConditions, { label: '真实注册任务已创建', ready: hasTask }, deviceCondition, onlineCondition]
+  if (activeStep.value === 2) return [...containerConditions, { label: '真实注册任务已创建', ready: hasTask }, deviceCondition, onlineCondition, { label: '已取得平台注册号码', ready: hasNumber }]
+  if (activeStep.value === 3) return [...containerConditions, { label: '真实注册任务已创建', ready: hasTask }, deviceCondition, onlineCondition, { label: '已取得平台注册号码', ready: hasNumber }]
+  if (activeStep.value === 4) return [...containerConditions, { label: '云手机已请求 OTP', ready: hasTask }, deviceCondition, onlineCondition, { label: '已取得平台注册号码', ready: hasNumber }, { label: '已取得 OTP', ready: hasOTP }]
+  return [...containerConditions, { label: '已创建并启动真实注册任务', ready: hasTask }, deviceCondition, onlineCondition]
 })
 const missingConditions = computed(() => currentConditions.value.filter(item => !item.ready).map(item => item.label))
 const canProceed = computed(() => missingConditions.value.length === 0)
