@@ -79,6 +79,13 @@ const steps = [
   { key: 'result', title: '注册结果', description: '云手机回传结果', status: '待回传', detail: '云手机回传 task.completed 或 task.failed，本平台更新注册明细。', subject: 'cloudphone.v1.provider.event.container.task.completed' }
 ]
 const currentStep = computed(() => steps[activeStep.value])
+const inputReadyStep = computed(() => {
+  if (!form.provider || !form.containerNumber) return 0
+  if (!form.serialNumber) return 0
+  if (!form.phoneNumber) return 1
+  if (!form.otp) return 2
+  return 4
+})
 const actionLabel = computed(() => {
   if (activeStep.value >= steps.length - 1) return '流程已结束'
   if (activeStep.value === 0) return taskId.value ? '刷新未注册设备' : '执行准备云手机'
@@ -277,6 +284,10 @@ const resetFlow = async () => {
 onMounted(async () => { restoreFlow(); await fetchContainers(); if (form.containerNumber) await fetchUnregisteredDevices() })
 watch([form, taskId, activeStep, logs, stopped], persistFlow, { deep: true })
 watch(activeStep, () => { if (taskId.value && !stopped.value) resetStepTimer() })
+watch(() => [form.provider, form.containerNumber, form.serialNumber, form.phoneNumber, form.otp], () => {
+  if (starting.value || polling.value || stopped.value) return
+  if (inputReadyStep.value > activeStep.value) activeStep.value = inputReadyStep.value
+})
 onUnmounted(() => { if (pollTimer) clearInterval(pollTimer); if (stepTimer) clearInterval(stepTimer) })
 </script>
 
