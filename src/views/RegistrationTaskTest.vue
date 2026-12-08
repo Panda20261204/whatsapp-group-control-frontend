@@ -12,11 +12,11 @@
         <el-form-item label="注册平台"><el-select v-model="form.platform" style="width:180px"><el-option label="RentWS" value="rentws" /><el-option label="其他平台" value="other" /></el-select></el-form-item>
         <el-form-item label="容器编号"><el-select v-model="form.containerNumber" placeholder="选择容器" style="width:180px" :loading="containersLoading" @change="handleContainerChange"><el-option v-for="item in containers" :key="item.containerNumber" :label="item.containerNumber" :value="item.containerNumber" /></el-select></el-form-item>
         <el-form-item label="Provider"><el-input :model-value="selectedContainer?.provider || ''" placeholder="选择容器后自动显示" style="width:220px" readonly /></el-form-item>
-        <el-form-item label="设备序列号"><el-select v-model="form.serialNumber" placeholder="选择未注册设备" style="width:220px" :loading="devicesLoading" :disabled="!form.containerNumber || devicesLoading" clearable><el-option v-for="item in unregisteredDevices" :key="item.serialNumber" :label="item.serialNumber" :value="item.serialNumber" /></el-select></el-form-item>
+        <el-form-item label="设备序列号"><el-select v-model="form.serialNumber" placeholder="创建设备后选择未注册设备" style="width:220px" :loading="devicesLoading" :disabled="!form.containerNumber || devicesLoading" clearable><el-option v-for="item in unregisteredDevices" :key="item.serialNumber" :label="item.serialNumber" :value="item.serialNumber" /></el-select></el-form-item>
         <el-form-item label="平台返回号码"><el-input v-model="form.phoneNumber" placeholder="启动测试后由平台注册平台返回" style="width:220px" readonly /></el-form-item>
       </el-form>
       <el-alert v-if="selectedContainer && !selectedContainer.provider" title="当前容器没有配置 Provider，无法下发云手机协议，请先到设备管理补充。" type="error" :closable="false" show-icon />
-      <el-alert v-else title="测试使用真实注册流程。系统会按步骤检查容器、Provider、未注册设备和任务回传条件，条件满足后才允许继续。" type="info" :closable="false" show-icon />
+      <el-alert v-else title="第一步只需要容器和 Provider。云手机创建完成并回传状态后，系统才会加载未注册设备序列号。" type="info" :closable="false" show-icon />
     </el-card>
 
     <el-card class="page-card flow-card">
@@ -75,20 +75,19 @@ const currentSubject = computed(() => currentStep.value.subject
 const currentConditions = computed(() => {
   const hasContainer = Boolean(form.containerNumber)
   const hasProvider = Boolean(selectedContainer.value?.provider?.trim())
-  const hasDevice = Boolean(form.serialNumber)
   const hasTask = Boolean(taskId.value)
   const hasNumber = Boolean(form.phoneNumber)
-  const common = [
+  const containerConditions = [
     { label: '已选择容器', ready: hasContainer },
-    { label: '容器已配置 Provider', ready: hasProvider },
-    { label: '已选择未注册设备序列号', ready: hasDevice }
+    { label: '容器已配置 Provider', ready: hasProvider }
   ]
-  if (activeStep.value === 0) return common
-  if (activeStep.value === 1) return [...common, { label: '真实注册任务已创建', ready: hasTask }]
-  if (activeStep.value === 2) return [...common, { label: '已取得平台注册号码', ready: hasNumber }, { label: '真实注册任务已创建', ready: hasTask }]
-  if (activeStep.value === 3) return [...common, { label: '已取得平台注册号码', ready: hasNumber }, { label: '真实注册任务已创建', ready: hasTask }]
-  if (activeStep.value === 4) return [...common, { label: '云手机已请求 OTP', ready: hasTask }, { label: '已取得平台注册号码', ready: hasNumber }]
-  return [...common, { label: '已创建并启动真实注册任务', ready: hasTask }]
+  const deviceCondition = { label: '已回传未注册设备序列号', ready: Boolean(form.serialNumber) }
+  if (activeStep.value === 0) return containerConditions
+  if (activeStep.value === 1) return [...containerConditions, { label: '真实注册任务已创建', ready: hasTask }, deviceCondition]
+  if (activeStep.value === 2) return [...containerConditions, { label: '真实注册任务已创建', ready: hasTask }, deviceCondition, { label: '已取得平台注册号码', ready: hasNumber }]
+  if (activeStep.value === 3) return [...containerConditions, { label: '真实注册任务已创建', ready: hasTask }, deviceCondition, { label: '已取得平台注册号码', ready: hasNumber }]
+  if (activeStep.value === 4) return [...containerConditions, { label: '云手机已请求 OTP', ready: hasTask }, deviceCondition, { label: '已取得平台注册号码', ready: hasNumber }]
+  return [...containerConditions, { label: '已创建并启动真实注册任务', ready: hasTask }, deviceCondition]
 })
 const missingConditions = computed(() => currentConditions.value.filter(item => !item.ready).map(item => item.label))
 const canProceed = computed(() => missingConditions.value.length === 0)
