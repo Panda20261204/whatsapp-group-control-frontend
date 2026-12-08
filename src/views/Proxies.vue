@@ -73,8 +73,8 @@
           <span><el-icon><Folder /></el-icon>全部代理 <b>{{ total }}</b></span>
         </div>
         <div v-for="item in groupList" :key="item.name" class="group-item" :class="{ active: filterGroup === item.name }" @click="filterGroup = item.name; fetchProxies()">
-          <span><el-icon><Folder /></el-icon>{{ item.name || '未分组' }} <b>{{ item.count }}</b></span>
-          <em class="group-actions"><el-button link size="small" title="添加代理" aria-label="添加代理" @click.stop="openAddForGroup(item.name)"><el-icon><Plus /></el-icon></el-button><el-button link size="small" title="批量导入" aria-label="批量导入" @click.stop="openBatchForGroup(item.name)"><el-icon><DocumentAdd /></el-icon></el-button></em>
+          <span><el-icon><Folder /></el-icon>{{ item.name || '未分组' }} <b>{{ item.count }}</b><el-tag v-if="item.isDefault" size="small" type="success">默认</el-tag></span>
+          <em class="group-actions"><el-button v-if="item.name && !item.isDefault" link size="small" title="设为默认代理分组" aria-label="设为默认代理分组" @click.stop="setDefaultGroup(item.name)"><el-icon><Star /></el-icon></el-button><el-button v-if="item.isDefault" link size="small" type="success" title="取消默认代理分组" aria-label="取消默认代理分组" @click.stop="setDefaultGroup('')"><el-icon><StarFilled /></el-icon></el-button><el-button link size="small" title="添加代理" aria-label="添加代理" @click.stop="openAddForGroup(item.name)"><el-icon><Plus /></el-icon></el-button><el-button link size="small" title="批量导入" aria-label="批量导入" @click.stop="openBatchForGroup(item.name)"><el-icon><DocumentAdd /></el-icon></el-button></em>
         </div>
       </aside>
       <main class="management-main">
@@ -219,7 +219,7 @@
 <script setup>
 import { ref, reactive, onMounted, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, DocumentAdd, Delete, Refresh, Folder } from '@element-plus/icons-vue'
+import { Plus, DocumentAdd, Delete, Refresh, Folder, Star, StarFilled } from '@element-plus/icons-vue'
 import dayjs from 'dayjs'
 import api from '@/api'
 
@@ -339,6 +339,16 @@ const fetchGroups = async () => {
     }
   } catch (error) {
     // ignore
+  }
+}
+
+const setDefaultGroup = async (group) => {
+  try {
+    await api.put('/proxies/default-group', { group })
+    await fetchGroups()
+    ElMessage.success(group ? `已将「${group}」设为默认代理分组` : '已取消默认代理分组')
+  } catch (error) {
+    ElMessage.error(error.message || '设置默认代理分组失败')
   }
 }
 
