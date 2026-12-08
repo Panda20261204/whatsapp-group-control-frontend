@@ -74,6 +74,8 @@ const stepElapsedSeconds = ref(0)
 let pollTimer
 let stepTimer
 let stepStartedAt = 0
+const stepStartedAtByKey = reactive({})
+let pendingStepStartedAt = 0
 const steps = [
   { key: 'prepare', title: '准备云手机', description: '关机并确认设备', status: '准备中', detail: '本平台先关闭容器内在线设备，然后确认已有未注册云手机可用于本次任务。', subject: 'cloudphone.v1.provider.cmd.container.device.power.set' },
   { key: 'request-number', title: '请求平台号码', description: '本平台请求注册平台', status: '待请求', detail: '状态同步发现未注册云手机后，本平台请求注册平台号码。', subject: 'registration.platform.rent' },
@@ -134,8 +136,8 @@ const currentConditions = computed(() => {
 const missingConditions = computed(() => currentConditions.value.filter(item => !item.ready).map(item => item.label))
 const canProceed = computed(() => missingConditions.value.length === 0)
 const stepElapsedText = computed(() => { const value = stepElapsedSeconds.value; const hours = Math.floor(value / 3600); const minutes = Math.floor((value % 3600) / 60); const seconds = value % 60; return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}` })
-const resetStepTimer = () => { stepStartedAt = Date.now(); stepElapsedSeconds.value = 0 }
-const startStepTimer = (startedAt = 0) => { if (stepTimer) clearInterval(stepTimer); stepStartedAt = Number(startedAt) > 0 ? Number(startedAt) : Date.now(); stepElapsedSeconds.value = Math.max(0, Math.floor((Date.now() - stepStartedAt) / 1000)); stepTimer = setInterval(() => { if (stepStartedAt) stepElapsedSeconds.value = Math.floor((Date.now() - stepStartedAt) / 1000) }, 1000) }
+const resetStepTimer = () => { const key = steps[activeStep.value]?.key; if (!key) return; if (!stepStartedAtByKey[key]) stepStartedAtByKey[key] = pendingStepStartedAt || Date.now(); pendingStepStartedAt = 0; startStepTimer(stepStartedAtByKey[key]) }
+const startStepTimer = (startedAt = 0) => { if (stepTimer) clearInterval(stepTimer); stepStartedAt = Number(startedAt) > 0 ? Number(startedAt) : Date.now(); const key = steps[activeStep.value]?.key; if (key && !stepStartedAtByKey[key]) stepStartedAtByKey[key] = stepStartedAt; stepElapsedSeconds.value = Math.max(0, Math.floor((Date.now() - stepStartedAt) / 1000)); stepTimer = setInterval(() => { if (stepStartedAt) stepElapsedSeconds.value = Math.floor((Date.now() - stepStartedAt) / 1000) }, 1000) }
 const fetchContainers = async (silent = false) => {
   containersLoading.value = true
   try {
@@ -163,15 +165,17 @@ const syncDetail = detail => {
   lastError.value = detail.errorMessage || ''
   if (detail.deviceSerial) form.serialNumber = detail.deviceSerial
   const stepText = detail.currentStep || ''
-  if (detail.status === 'completed' || stepText.includes('完成')) activeStep.value = steps.length - 1
-  else if (detail.status === 'failed' || stepText.includes('失败')) activeStep.value = Math.min(steps.length - 1, 5)
-  else if (stepText.includes('准备') || stepText.includes('设备开机')) activeStep.value = 0
-  else if (stepText.includes('租号')) activeStep.value = 1
-  else if (stepText.includes('等待下发注册')) activeStep.value = 2
-  else if (stepText.includes('等待云手机') || stepText.includes('未注册云手机')) activeStep.value = 3
-  else if (stepText.includes('推送OTP')) activeStep.value = 4
-  else if (stepText.includes('等待注册结果')) activeStep.value = 5
-  else if (stepText.includes('重新登录')) activeStep.value = 2
+  const recordedAt = detail.updatedAt ? Date.parse(detail.updatedAt) : 0
+  const setStepFromRecord = index => { pendingStepStartedAt = Number.isFinite(recordedAt) && recordedAt > 0 ? recordedAt : 0; activeStep.value = index }
+  if (detail.status === 'completed' || stepText.includes('完成')) setStepFromRecord(steps.length - 1)
+  else if (detail.status === 'failed' || stepText.includes('失败')) setStepFromRecord(Math.min(steps.length - 1, 5))
+  else if (stepText.includes('准备') || stepText.includes('设备开机')) setStepFromRecord(0)
+  else if (stepText.includes('租号')) setStepFromRecord(1)
+  else if (stepText.includes('等待下发注册')) setStepFromRecord(2)
+  else if (stepText.includes('等待云手机') || stepText.includes('未注册云手机')) setStepFromRecord(3)
+  else if (stepText.includes('推送OTP')) setStepFromRecord(4)
+  else if (stepText.includes('等待注册结果')) setStepFromRecord(5)
+  else if (stepText.includes('重新登录')) setStepFromRecord(2)
   logs.value = [{ time: new Date().toLocaleTimeString(), text: `${currentStep.value.title}：${stepText || detail.status}`, subject: currentSubject.value }]
 }
 const pollDetails = async () => { if (!sessionId.value) return; polling.value = true; try { const body = await api.get(`/registration/test-sessions/${sessionId.value}/details`); const detail = body.data?.data?.[0]; syncDetail(detail); if (detail && ['completed', 'failed'].includes(detail.status)) { const finishedSession = sessionId.value; try { await api.put(`/registration/test-sessions/${finishedSession}/status`) } catch (_) {} sessionId.value = ''; localStorage.removeItem(flowCacheKey); return } } catch (e) { lastError.value = e.message || '读取真实注册进度失败'; ElMessage.error(lastError.value) } finally { polling.value = false } }
@@ -217,7 +221,7 @@ const stopTest = async () => {
   } catch (e) { ElMessage.error(e.message || '停止注册测试失败') } finally { stopping.value = false }
 }
 const persistFlow = () => {
-  localStorage.setItem(flowCacheKey, JSON.stringify({ form: { ...form }, sessionId: sessionId.value, activeStep: activeStep.value, logs: logs.value, stopped: stopped.value, stepStartedAt }))
+  localStorage.setItem(flowCacheKey, JSON.stringify({ form: { ...form }, sessionId: sessionId.value, activeStep: activeStep.value, logs: logs.value, stopped: stopped.value, stepStartedAt, stepStartedAtByKey: { ...stepStartedAtByKey } }))
 }
 const restoreFlow = () => {
   try {
@@ -228,7 +232,8 @@ const restoreFlow = () => {
     activeStep.value = Number.isInteger(cached.activeStep) ? Math.min(cached.activeStep, steps.length - 1) : 0
     logs.value = Array.isArray(cached.logs) ? cached.logs : []
     stopped.value = Boolean(cached.stopped)
-    if (sessionId.value) startStepTimer(cached.stepStartedAt)
+    Object.assign(stepStartedAtByKey, cached.stepStartedAtByKey || {})
+    if (sessionId.value) startStepTimer(stepStartedAtByKey[steps[activeStep.value]?.key] || cached.stepStartedAt || Date.now())
   } catch (_) {
     localStorage.removeItem(flowCacheKey)
   }
@@ -241,7 +246,7 @@ const resetFlow = async () => {
   if (pollTimer) clearInterval(pollTimer)
   if (stepTimer) clearInterval(stepTimer)
   if (sessionId.value) { try { await api.put(`/registration/test-sessions/${sessionId.value}/status`) } catch (_) {} }
-  sessionId.value = ''; polling.value = false; stopped.value = false; lastError.value = ''; stepStartedAt = 0; stepElapsedSeconds.value = 0; activeStep.value = 0; logs.value = []
+  sessionId.value = ''; polling.value = false; stopped.value = false; lastError.value = ''; stepStartedAt = 0; stepElapsedSeconds.value = 0; Object.keys(stepStartedAtByKey).forEach(key => delete stepStartedAtByKey[key]); activeStep.value = 0; logs.value = []
   form.taskType = 'new_registration'; form.phoneNumber = ''; form.serialNumber = ''; form.otp = ''
   localStorage.removeItem(flowCacheKey)
   ElMessage.success('流程缓存已清除')
