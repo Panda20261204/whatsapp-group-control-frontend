@@ -73,7 +73,7 @@ let pollTimer
 let stepTimer
 let stepStartedAt = 0
 const steps = [
-  { key: 'prepare', title: '准备云手机', description: '关机并创建设备', status: '准备中', detail: '本平台先关闭容器内在线设备，并根据剩余容量创建本次所需云手机。', subject: 'cloudphone.v1.provider.cmd.container.device.create' },
+  { key: 'prepare', title: '准备云手机', description: '关机并确认设备', status: '准备中', detail: '本平台先关闭容器内在线设备，然后确认已有未注册云手机可用于本次任务。', subject: 'cloudphone.v1.provider.cmd.container.device.power.set' },
   { key: 'request-number', title: '请求平台号码', description: '本平台请求注册平台', status: '待请求', detail: '状态同步发现未注册云手机后，本平台请求注册平台号码。', subject: 'registration.platform.rent' },
   { key: 'register', title: '下发注册', description: '云手机开始注册', status: '待下发', detail: '设备开机后，本平台向指定容器下发 device.register.start。', subject: 'cloudphone.v1.provider.cmd.container.device.register.start' },
   { key: 'otp-request', title: '请求验证码', description: '云手机请求验证码', status: '待请求', detail: '云手机注册过程中向本平台请求验证码，平台持续 90 秒获取验证码。', subject: 'cloudphone.v1.provider.req.container.otp.get' },
@@ -247,7 +247,7 @@ const startOrRefresh = async () => {
       await api.post(`/registration/tasks/${taskId.value}/prepare`)
       await fetchUnregisteredDevices()
       if (form.serialNumber) activeStep.value = 1
-      logs.value.push({ time: new Date().toLocaleTimeString(), text: '已手动执行准备云手机：完成关机检查并提交创建设备请求', subject: currentSubject.value })
+      logs.value.push({ time: new Date().toLocaleTimeString(), text: '已手动执行准备云手机：完成关机检查并确认已有未注册设备', subject: currentSubject.value })
     } else if (activeStep.value >= 1) {
       // 第二步由测试人员手动执行：真实请求注册平台号码，不启动后续步骤。
       const rentBody = await api.post(`/registration/tasks/${taskId.value}/rent`, { serialNumber: form.serialNumber })
