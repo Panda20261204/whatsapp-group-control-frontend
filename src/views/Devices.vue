@@ -19,7 +19,7 @@
           <button class="group-item" :class="{ active: !deviceFilters.containerNumber }" @click="selectContainer('')"><span><el-icon><Folder /></el-icon>全部容器</span><b>{{ containerGroups.length }}</b></button>
           <button v-for="item in containerGroups" :key="item.name" class="group-item" :class="{ active: deviceFilters.containerNumber === item.name }" @click="selectContainer(item.name)">
             <span class="group-item-main"><el-icon><Folder /></el-icon><span><strong>{{ item.name }}</strong><small v-if="item.onlineLimit > 0" class="container-capacity">在线 {{ item.onlineCount }}/{{ item.onlineLimit }} · 剩余 {{ item.availableSlots }}</small></span></span>
-            <span class="group-item-side"><b>{{ item.count }}</b><el-button link size="small" title="创建设备" aria-label="创建设备" :disabled="item.availableSlots <= 0" @click.stop="openCreateDevices(item)"><el-icon><Plus /></el-icon></el-button><el-button link size="small" title="编辑容器" aria-label="编辑容器" @click.stop="openEditContainer(item)"><el-icon><Edit /></el-icon></el-button></span>
+            <span class="group-item-side"><b>{{ item.count }}</b><el-button link size="small" title="创建设备" aria-label="创建设备" :disabled="item.availableSlots <= 0" @click.stop="openCreateDevices(item)"><el-icon><Plus /></el-icon></el-button><el-button link size="small" title="编辑容器" aria-label="编辑容器" @click.stop="openEditContainer(item)"><el-icon><Edit /></el-icon></el-button><el-button link size="small" type="danger" title="删除空容器" aria-label="删除空容器" :disabled="item.count > 0" @click.stop="deleteContainer(item)"><el-icon><Delete /></el-icon></el-button></span>
           </button>
         </aside>
         <main class="management-main">
@@ -94,7 +94,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Edit, Folder, Plus, Refresh } from '@element-plus/icons-vue'
+import { Delete, Edit, Folder, Plus, Refresh } from '@element-plus/icons-vue'
 import api from '@/api'
 
 const loading = ref(false); const detailLoading = ref(false)
@@ -117,6 +117,7 @@ const openCreateDevices = item => { createDeviceForm.containerNumber = item.cont
 const createDevices = async () => { const count = Number(createDeviceForm.count); if (!createDeviceForm.containerNumber || count < 1 || count > createDeviceForm.availableSlots) { ElMessage.warning(`创建数量必须在 1-${createDeviceForm.availableSlots} 之间`); return } createDeviceLoading.value = true; try { const res = await api.post(`/containers/${encodeURIComponent(createDeviceForm.containerNumber)}/devices`, { count }); ElMessage.success(`已提交创建设备请求（${res.data?.count || count} 台）`); createDeviceVisible.value = false; await fetchContainers(); await fetchDevices() } catch (e) { ElMessage.error(e.message || '创建设备失败') } finally { createDeviceLoading.value = false } }
 const openEditContainer = async item => { const number = item.containerNumber || item.name; editingContainer.value = { ...item, containerNumber: number }; editForm.proxyGroup = item.proxyGroups?.[0] || containerByNumber(number)?.proxyGroups?.[0] || ''; await fetchProxyGroups(); editVisible.value = true }
 const updateContainer = async () => { if (!editingContainer.value?.containerNumber || !editForm.proxyGroup) { ElMessage.warning('请选择代理分组'); return } editLoading.value = true; try { const number = editingContainer.value.containerNumber; const res = await api.put(`/containers/${encodeURIComponent(number)}`, { proxyGroups: [editForm.proxyGroup] }); ElMessage.success(`容器 ${number} 已更新，已重新分配 ${res.data?.assigned || 0} 个账号代理`); editVisible.value = false; await fetchContainers(); await fetchDevices() } catch (e) { ElMessage.error(e.message || '更新容器失败') } finally { editLoading.value = false } }
+const deleteContainer = async item => { const number = item.containerNumber || item.name; if (item.count > 0) { ElMessage.warning(`容器 ${number} 仍有 ${item.count} 台云手机，不能删除`); return } try { await ElMessageBox.confirm(`确定删除空容器 ${number} 吗？此操作只删除容器配置，不会删除云手机。`, '删除容器', { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }); await api.delete(`/containers/${encodeURIComponent(number)}`); ElMessage.success(`容器 ${number} 已删除`); if (deviceFilters.containerNumber === number) deviceFilters.containerNumber = ''; await fetchContainers(); await fetchDevices() } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '删除容器失败') } }
 const togglePower = async row => { try { await api.put(`/devices/${row.id}/power`, null, { params: { status: row.deviceStatus === 'online' ? 'offline' : 'online' } }); ElMessage.success('设备命令已发布'); fetchDevices() } catch (e) { ElMessage.error(e.message || '发布设备命令失败') } }
 const canSendMessage = row => Boolean(row.wsNumber && row.deviceStatus === 'online')
 const openMessage = row => { messageDevice.value = row; messageForm.receiverNumber = ''; messageForm.content = ''; messageVisible.value = true }
