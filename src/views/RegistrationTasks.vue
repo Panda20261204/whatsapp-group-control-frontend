@@ -1,6 +1,6 @@
 <template>
   <div class="tasks-page">
-    <el-card class="page-card"><div class="page-toolbar"><div><h3>注册任务</h3><p>根据现有容器自动创建并管理号码注册任务</p></div><div class="toolbar-actions"><el-button @click="$router.push('/registration-tasks/test')">流程测试</el-button><el-button type="primary" plain @click="openManualRegister">手动注册</el-button><el-button type="primary" @click="openCreateTask"><el-icon><Plus /></el-icon>新建任务</el-button><el-button @click="fetchTasks"><el-icon><Refresh /></el-icon>刷新</el-button></div></div></el-card>
+    <el-card class="page-card"><div class="page-toolbar"><div><h3>注册任务</h3><p>根据现有容器自动创建并管理号码注册任务</p></div><div class="toolbar-actions"><el-button @click="$router.push('/registration-tasks/test')">流程测试</el-button><el-button type="primary" @click="openCreateTask"><el-icon><Plus /></el-icon>新建任务</el-button><el-button @click="fetchTasks"><el-icon><Refresh /></el-icon>刷新</el-button></div></div></el-card>
     <el-card>
       <el-table :data="tasks" v-loading="loading">
         <el-table-column prop="id" label="任务ID" min-width="230" show-overflow-tooltip />
@@ -33,14 +33,6 @@
       </el-form>
       <template #footer><el-button @click="createVisible = false">取消</el-button><el-button type="primary" :loading="createLoading" :disabled="createLoading || !taskPlatform || !taskCount || (dddSupported && taskDDD.length === 0)" @click="createTask">创建任务</el-button></template>
     </el-dialog>
-    <el-dialog v-model="manualVisible" title="手动注册" width="560px" :close-on-click-modal="false">
-      <el-alert title="请先选择手机平台，再选择该平台下要使用的容器。" type="info" :closable="false" show-icon class="manual-tip" />
-      <el-form label-width="90px" class="manual-form">
-        <el-form-item label="手机平台" required><el-select v-model="manualPlatform" :loading="manualLoading" placeholder="先选择手机平台" style="width:100%" @change="manualContainer = ''"><el-option v-for="item in manualPlatforms" :key="item.code" :label="item.name" :value="item.code" /></el-select></el-form-item>
-        <el-form-item label="容器" required><el-select v-model="manualContainer" :disabled="!manualPlatform || manualLoading" placeholder="选择容器" style="width:100%"><el-option v-for="item in availableContainers" :key="item.containerNumber" :label="containerLabel(item)" :value="item.containerNumber" /></el-select></el-form-item>
-      </el-form>
-      <template #footer><el-button @click="manualVisible = false">取消</el-button><el-button type="primary" :loading="manualSaving" :disabled="!manualPlatform || !manualContainer" @click="createManualTask">开始注册</el-button></template>
-    </el-dialog>
     <el-dialog v-model="detailVisible" title="注册任务详情" width="1220px" top="5vh" @close="closeDetails">
       <el-table :data="details" v-loading="detailLoading" class="detail-table" @row-click="selectDetail">
         <el-table-column prop="id" label="ID" width="220" show-overflow-tooltip />
@@ -69,10 +61,8 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Refresh } from '@element-plus/icons-vue'
 import api from '@/api'
 const tasks = ref([]); const loading = ref(false); const page = ref(1); const pageSize = ref(20); const total = ref(0); const details = ref([]); const detailVisible = ref(false); const detailLoading = ref(false); const selectedDetail = ref(null); const detailStep = ref(0); let detailTimer
-const createVisible = ref(false); const createLoading = ref(false); const platforms = ref([]); const taskPlatform = ref(''); const taskCount = ref(1); const manualVisible = ref(false); const manualLoading = ref(false); const manualSaving = ref(false); const manualPlatforms = ref([]); const manualContainers = ref([]); const manualPlatform = ref(''); const manualContainer = ref(''); const dddOptions = ref([11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 24, 27, 28, 31, 32, 33, 34, 35, 37, 38, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 53, 54, 55, 61, 62, 63, 64, 65, 66, 67, 68, 69, 71, 73, 74, 75, 77, 79, 81, 82, 83, 84, 85, 86, 87, 88, 89, 91, 92, 93, 94, 95, 96, 97, 98, 99]); const taskDDD = ref([...dddOptions.value]); const dddSupported = ref(false); const dddPickerOpen = ref(false); const dddSearch = ref('')
+const createVisible = ref(false); const createLoading = ref(false); const platforms = ref([]); const taskPlatform = ref(''); const taskCount = ref(1); const dddOptions = ref([11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 24, 27, 28, 31, 32, 33, 34, 35, 37, 38, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 53, 54, 55, 61, 62, 63, 64, 65, 66, 67, 68, 69, 71, 73, 74, 75, 77, 79, 81, 82, 83, 84, 85, 86, 87, 88, 89, 91, 92, 93, 94, 95, 96, 97, 98, 99]); const taskDDD = ref([...dddOptions.value]); const dddSupported = ref(false); const dddPickerOpen = ref(false); const dddSearch = ref('')
 const filteredDDDOptions = computed(() => dddOptions.value.filter(item => String(item).includes(dddSearch.value.trim())))
-const availableContainers = computed(() => manualContainers.value.filter(item => Number(item.availableSlots ?? 1) > 0))
-const containerLabel = item => `${item.containerNumber}（剩余 ${item.availableSlots ?? 0} 台）`
 let refreshTimer
 const fetchTasks = async (showLoading = false) => { if (showLoading) loading.value = true; try { const res = await api.get('/registration/tasks', { params: { page: page.value, page_size: pageSize.value } }); tasks.value = res.data.data || []; total.value = res.data.total || 0 } catch (e) { if (showLoading) ElMessage.error(e.message || '获取任务失败') } finally { if (showLoading) loading.value = false } }
 const setTaskStatus = async (row, status) => { try { await api.put(`/registration/tasks/${row.id}/status`, null, { params: { status } }); ElMessage.success(status === 'running' ? '任务已启动' : '任务已暂停'); fetchTasks() } catch (e) { ElMessage.error(e.message || '更新任务状态失败') } }
@@ -96,8 +86,6 @@ const openDetails = async row => { detailVisible.value = true; detailLoading.val
 const closeDetails = () => { if (detailTimer) { clearInterval(detailTimer); detailTimer = null } selectedDetail.value = null; detailStep.value = 0 }
 const refreshDDD = () => { const platform = platforms.value.find(item => item.code === taskPlatform.value); dddSupported.value = taskPlatform.value === 'rentws' || !!platform?.dddSupported; if (!dddSupported.value) { taskDDD.value = []; dddPickerOpen.value = false; return }; taskDDD.value = [...dddOptions.value] }
 const openCreateTask = async () => { createVisible.value = true; createLoading.value = true; platforms.value = []; taskPlatform.value = ''; taskCount.value = 1; taskDDD.value = [...dddOptions.value]; dddSupported.value = false; dddPickerOpen.value = false; dddSearch.value = ''; try { const res = await api.get('/system/registration-platforms'); platforms.value = (res.data || []).filter(item => item.enabled); taskPlatform.value = platforms.value[0]?.code || ''; if (taskPlatform.value) refreshDDD() } catch (e) { ElMessage.error(e.message || '获取平台注册配置失败') } finally { createLoading.value = false } }
-const openManualRegister = async () => { manualVisible.value = true; manualLoading.value = true; manualPlatform.value = ''; manualContainer.value = ''; try { const [platformRes, containerRes] = await Promise.all([api.get('/system/registration-platforms'), api.get('/containers/list')]); manualPlatforms.value = (platformRes.data || []).filter(item => item.enabled); manualContainers.value = containerRes.data || [] } catch (e) { ElMessage.error(e.message || '获取手动注册配置失败') } finally { manualLoading.value = false } }
-const createManualTask = async () => { manualSaving.value = true; try { await api.post('/registration/tasks', { count: 1, platform: manualPlatform.value, containerNumber: manualContainer.value, ddd: [] }); ElMessage.success('手动注册任务已创建'); manualVisible.value = false; await fetchTasks(true) } catch (e) { ElMessage.error(e.message || '创建手动注册任务失败') } finally { manualSaving.value = false } }
 const createTask = async () => { try { await ElMessageBox.confirm(`系统将自动选择 ${taskCount.value} 台现有容器中的未注册云手机，确定创建注册任务吗？`, '新建注册任务'); await api.post('/registration/tasks', { count: taskCount.value, platform: taskPlatform.value, ddd: dddSupported.value ? taskDDD.value : [] }); ElMessage.success('注册任务创建成功'); createVisible.value = false; await fetchTasks(true) } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '创建任务失败') } }
 const taskFinished = row => Number(row.completed || 0) + Number(row.failed || 0)
 const taskProgress = row => { const totalCount = Number(row.total || 0); return totalCount > 0 ? Math.min(100, Math.round(taskFinished(row) / totalCount * 100)) : 0 }

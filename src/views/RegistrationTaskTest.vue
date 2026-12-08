@@ -9,8 +9,9 @@
 
     <el-card class="page-card">
       <el-form :model="form" label-width="100px" inline>
+        <el-form-item label="云手机平台" required><el-select v-model="form.provider" placeholder="先选择云手机平台" style="width:180px" :loading="containersLoading" @change="handleProviderChange"><el-option v-for="item in cloudphoneProviders" :key="item" :label="item" :value="item" /></el-select></el-form-item>
+        <el-form-item label="容器编号" required><el-select v-model="form.containerNumber" placeholder="选择容器" style="width:180px" :loading="containersLoading" :disabled="!form.provider" @change="handleContainerChange"><el-option v-for="item in filteredContainers" :key="item.containerNumber" :label="item.containerNumber" :value="item.containerNumber" /></el-select></el-form-item>
         <el-form-item label="注册平台"><el-select v-model="form.platform" style="width:180px"><el-option label="RentWS" value="rentws" /><el-option label="其他平台" value="other" /></el-select></el-form-item>
-        <el-form-item label="容器编号"><el-select v-model="form.containerNumber" placeholder="选择容器" style="width:180px" :loading="containersLoading" @change="handleContainerChange"><el-option v-for="item in containers" :key="item.containerNumber" :label="item.containerNumber" :value="item.containerNumber" /></el-select></el-form-item>
         <el-form-item label="云手机平台"><el-input :model-value="selectedContainer?.provider || ''" placeholder="选择容器后自动显示" style="width:220px" readonly /></el-form-item>
         <el-form-item label="设备序列号"><el-select v-model="form.serialNumber" placeholder="可选择未注册设备跳过准备步骤" style="width:220px" :loading="devicesLoading" :disabled="!form.containerNumber || devicesLoading || Boolean(taskId)" @change="handleSerialChange" clearable><el-option v-for="item in unregisteredDevices" :key="item.serialNumber" :label="item.serialNumber" :value="item.serialNumber" /></el-select></el-form-item>
         <el-form-item label="平台返回号码"><el-input v-model="form.phoneNumber" placeholder="启动测试后由平台注册平台返回" style="width:220px" readonly /></el-form-item>
@@ -50,7 +51,7 @@ import { ElMessage } from 'element-plus'
 import { CircleCheck, Monitor, Warning } from '@element-plus/icons-vue'
 import api from '@/api'
 
-const form = reactive({ platform: 'rentws', containerNumber: '', serialNumber: '', phoneNumber: '' })
+const form = reactive({ platform: 'rentws', provider: '', containerNumber: '', serialNumber: '', phoneNumber: '' })
 const containers = ref([])
 const unregisteredDevices = ref([])
 const containersLoading = ref(false)
@@ -76,6 +77,8 @@ const steps = [
 ]
 const currentStep = computed(() => steps[activeStep.value])
 const selectedContainer = computed(() => containers.value.find(item => item.containerNumber === form.containerNumber) || null)
+const cloudphoneProviders = computed(() => [...new Set(containers.value.map(item => String(item.provider || '').trim()).filter(Boolean))])
+const filteredContainers = computed(() => containers.value.filter(item => item.provider === form.provider))
 const currentSubject = computed(() => currentStep.value.subject
   .replaceAll('provider', selectedContainer.value?.provider || '<provider>')
   .replaceAll('container', form.containerNumber || '<containerNumber>'))
@@ -107,10 +110,6 @@ const fetchContainers = async () => {
   try {
     const res = await api.get('/containers/list')
     containers.value = res.data || []
-    if (!form.containerNumber && containers.value.length) {
-      form.containerNumber = containers.value[0].containerNumber
-      await fetchUnregisteredDevices()
-    }
   } catch (e) { ElMessage.error(e.message || '获取容器失败') } finally { containersLoading.value = false }
 }
 const fetchUnregisteredDevices = async () => {
@@ -122,6 +121,7 @@ const fetchUnregisteredDevices = async () => {
     if (form.serialNumber && !unregisteredDevices.value.some(item => item.serialNumber === form.serialNumber)) form.serialNumber = ''
   } catch (e) { ElMessage.error(e.message || '获取未注册设备失败') } finally { devicesLoading.value = false }
 }
+const handleProviderChange = () => { form.containerNumber = ''; form.serialNumber = ''; unregisteredDevices.value = []; activeStep.value = 0 }
 const handleContainerChange = async () => { form.serialNumber = ''; activeStep.value = 0; await fetchUnregisteredDevices() }
 const handleSerialChange = value => { if (value && selectedContainer.value?.provider) activeStep.value = 1 }
 const syncDetail = detail => {
