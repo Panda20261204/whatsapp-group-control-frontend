@@ -497,8 +497,9 @@
                                 <div
                                     style="height: 45px; border-top: 1px solid #ebeef5; background: #fff; display: flex; justify-content: center; align-items: center;">
                                     <el-pagination v-model:current-page="sessionListPage"
-                                        :page-size="sessionListPageSize" :total="sessionListTotal"
-                                        layout="prev, pager, next" size="small" background
+                                        v-model:page-size="sessionListPageSize" :page-sizes="[10, 20, 50]"
+                                        :total="sessionListTotal" layout="total, sizes, prev, pager, next"
+                                        size="small" background @size-change="handleSessionPageChange"
                                         @current-change="handleSessionPageChange" />
                                 </div>
                             </div>

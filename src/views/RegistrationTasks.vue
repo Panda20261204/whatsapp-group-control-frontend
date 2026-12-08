@@ -11,7 +11,7 @@
         <el-table-column prop="status" label="状态" width="100"><template #default="{ row }"><el-tag :type="taskType(row.status)">{{ taskLabel(row.status) }}</el-tag></template></el-table-column>
         <el-table-column label="操作" width="260" fixed="right"><template #default="{ row }"><el-button link type="primary" @click="openDetails(row)">注册详情</el-button><el-button v-if="row.status !== 'running' && row.status !== 'completed'" link type="success" @click="setTaskStatus(row, 'running')">启动</el-button><el-button v-if="row.status === 'running'" link type="warning" @click="setTaskStatus(row, 'stopped')">暂停</el-button></template></el-table-column>
       </el-table>
-      <div class="pager"><el-pagination v-model:current-page="page" v-model:page-size="pageSize" :total="total" layout="total, prev, pager, next" @current-change="fetchTasks" /></div>
+      <div class="pager"><el-pagination v-model:current-page="page" v-model:page-size="pageSize" :page-sizes="[10, 20, 50, 100]" :total="total" layout="total, sizes, prev, pager, next, jumper" @size-change="fetchTasks" @current-change="fetchTasks" /></div>
     </el-card>
     <el-dialog v-model="createVisible" title="新建注册任务" width="620px" :close-on-click-modal="false">
       <el-alert v-if="createLoading" title="正在加载平台注册配置和可用区号，请稍候…" type="info" :closable="false" show-icon />

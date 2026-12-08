@@ -49,7 +49,7 @@
             <el-table-column prop="webStatus" label="网页状态" width="100"><template #default="{ row }"><el-tag :type="row.webStatus === 'linked' ? 'success' : 'info'">{{ row.webStatus === 'linked' ? '已关联' : '未关联' }}</el-tag></template></el-table-column>
             <el-table-column label="操作" width="220" fixed="right"><template #default="{ row }"><el-button link type="primary" @click="togglePower(row)">{{ row.deviceStatus === 'online' ? '关机' : '开机' }}</el-button><el-button link type="success" :disabled="!canSendMessage(row)" @click="openMessage(row)">发消息</el-button></template></el-table-column>
           </el-table>
-          <div class="pager"><el-pagination v-model:current-page="devicePage" v-model:page-size="devicePageSize" :total="deviceTotal" layout="total, prev, pager, next" @current-change="fetchDevices" /></div>
+          <div class="pager"><el-pagination v-model:current-page="devicePage" v-model:page-size="devicePageSize" :page-sizes="[10, 20, 50, 100]" :total="deviceTotal" layout="total, sizes, prev, pager, next, jumper" @size-change="fetchDevices" @current-change="fetchDevices" /></div>
         </main>
       </div>
     </el-card>
