@@ -35,7 +35,7 @@
           <div v-if="missingConditions.length" class="missing-hint">缺少：{{ missingConditions.join('、') }}</div>
         </div>
         <div class="step-timer">当前步骤耗时：{{ stepElapsedText }}</div>
-        <el-button type="primary" :loading="starting" :disabled="!canProceed || activeStep >= steps.length - 1 || (taskId && (polling || stopped))" @click="startOrRefresh">{{ taskId ? (stopped ? '测试已停止' : (polling ? '等待真实回传' : '下一步测试')) : '开始真实测试' }}</el-button>
+        <el-button type="primary" :loading="starting" :disabled="!canProceed || Boolean(taskId) || stopped" @click="startOrRefresh">{{ taskId ? (stopped ? '测试已停止' : '真实测试进行中') : '开始真实测试' }}</el-button>
         <el-button v-if="taskId && !stopped && activeStep < steps.length - 1" type="danger" plain :loading="stopping" @click="stopTest">手动停止</el-button>
       </div>
       <el-divider />
@@ -140,7 +140,8 @@ const syncDetail = detail => {
 }
 const pollDetails = async () => { if (!taskId.value) return; polling.value = true; try { const body = await api.get(`/registration/tasks/${taskId.value}/details`, { params: { page: 1, page_size: 1 } }); const detail = body.data?.data?.[0]; syncDetail(detail); if (detail && ['completed', 'failed'].includes(detail.status)) return } catch (e) { ElMessage.error(e.message || '读取真实注册进度失败') } finally { polling.value = false } }
 const startOrRefresh = async () => {
-  if (taskId.value) { if (!stopped.value) await pollDetails(); return }
+  // 真实流程由后台 worker 自动推进，页面只启动一次并持续监听，不再逐步手动点击。
+  if (taskId.value) return
   if (!canProceed.value) { ElMessage.warning(`当前步骤无法继续：缺少${missingConditions.value.join('、')}`); return }
   starting.value = true
   try {
@@ -152,6 +153,8 @@ const startOrRefresh = async () => {
     await api.put(`/registration/tasks/${taskId.value}/status`, null, { params: { status: 'running' } })
     logs.value.push({ time: new Date().toLocaleTimeString(), text: '已创建并启动真实注册任务，正在准备容器并等待新云手机状态', subject: currentSubject.value })
     await pollDetails()
+    if (pollTimer) clearInterval(pollTimer)
+    pollTimer = setInterval(() => { if (taskId.value && !polling.value && !stopped.value) pollDetails() }, 3000)
   } catch (e) { ElMessage.error(e.message || '启动真实注册测试失败') } finally { starting.value = false }
 }
 const stopTest = async () => {
