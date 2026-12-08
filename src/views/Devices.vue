@@ -27,7 +27,7 @@
             <el-input v-model="deviceFilters.serialNumber" placeholder="搜索序列号" clearable />
             <el-input v-model="deviceFilters.wsNumber" placeholder="搜索 WS 号码" clearable />
             <el-select v-model="deviceFilters.wsStatus" placeholder="WS状态" clearable>
-              <el-option label="正常" value="normal" /><el-option label="封禁" value="banned" /><el-option label="禁言" value="muted" />
+              <el-option label="未注册" value="unregistered" /><el-option label="正常" value="normal" /><el-option label="封禁" value="banned" /><el-option label="禁言" value="muted" />
             </el-select>
             <el-select v-model="deviceFilters.deviceStatus" placeholder="设备状态" clearable>
               <el-option label="已开机" value="online" /><el-option label="已关机" value="offline" />
@@ -44,7 +44,7 @@
             <el-table-column prop="containerNumber" label="容器编号" min-width="130" />
             <el-table-column label="代理分组" min-width="140"><template #default="{ row }"><span>{{ containerByNumber(row.containerNumber)?.proxyGroups?.[0] || '-' }}</span></template></el-table-column>
             <el-table-column prop="wsNumber" label="WS号码" min-width="150"><template #default="{row}">{{ row.wsNumber || '-' }}</template></el-table-column>
-            <el-table-column prop="wsStatus" label="WS状态" width="100"><template #default="{ row }"><el-tag :type="row.wsStatus === 'banned' ? 'danger' : row.wsStatus === 'muted' ? 'warning' : 'success'">{{ row.wsStatus === 'banned' ? '封禁' : row.wsStatus === 'muted' ? '禁言' : '正常' }}</el-tag></template></el-table-column>
+            <el-table-column prop="wsStatus" label="WS状态" width="100"><template #default="{ row }"><el-tag :type="row.wsStatus === 'banned' ? 'danger' : row.wsStatus === 'muted' ? 'warning' : row.wsStatus === 'unregistered' ? 'info' : 'success'">{{ row.wsStatus === 'banned' ? '封禁' : row.wsStatus === 'muted' ? '禁言' : row.wsStatus === 'unregistered' ? '未注册' : '正常' }}</el-tag></template></el-table-column>
             <el-table-column prop="deviceStatus" label="设备状态" width="110"><template #default="{ row }"><el-tag :type="row.deviceStatus === 'online' ? 'success' : 'info'">{{ row.deviceStatus === 'online' ? '已开机' : '已关机' }}</el-tag></template></el-table-column>
             <el-table-column prop="webStatus" label="网页状态" width="100"><template #default="{ row }"><el-tag :type="row.webStatus === 'linked' ? 'success' : 'info'">{{ row.webStatus === 'linked' ? '已关联' : '未关联' }}</el-tag></template></el-table-column>
             <el-table-column label="操作" width="220" fixed="right"><template #default="{ row }"><el-button link type="primary" @click="togglePower(row)">{{ row.deviceStatus === 'online' ? '关机' : '开机' }}</el-button><el-button link type="success" :disabled="!canSendMessage(row)" @click="openMessage(row)">发消息</el-button></template></el-table-column>
