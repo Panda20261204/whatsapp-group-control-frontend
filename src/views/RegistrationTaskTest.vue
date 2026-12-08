@@ -30,6 +30,7 @@
         <h3>{{ currentStep.title }}</h3>
         <p>{{ currentStep.detail }}</p>
         <div class="protocol-box"><span>当前状态</span><el-tag :type="activeStep === steps.length - 1 ? 'success' : 'primary'">{{ currentStep.status }}</el-tag><code>{{ currentSubject }}</code></div>
+        <el-alert v-if="lastError" class="flow-error" title="注册流程错误" :description="lastError" type="error" :closable="false" show-icon />
         <div class="step-checks">
           <div class="step-check-title">继续前置条件</div>
           <div v-for="item in currentConditions" :key="item.label" class="step-check" :class="{ ready: item.ready }">
@@ -63,6 +64,7 @@ const containersLoading = ref(false)
 const devicesLoading = ref(false)
 const activeStep = ref(0)
 const logs = ref([])
+const lastError = ref('')
 const taskId = ref('')
 const starting = ref(false)
 const polling = ref(false)
@@ -158,6 +160,7 @@ const syncDetail = detail => {
   if (!detail) return
   form.phoneNumber = detail.number || ''
   form.otp = detail.otp || form.otp
+  lastError.value = detail.errorMessage || ''
   if (detail.deviceSerial) form.serialNumber = detail.deviceSerial
   const stepText = detail.currentStep || ''
   if (detail.status === 'completed' || stepText.includes('完成')) activeStep.value = steps.length - 1
@@ -171,7 +174,7 @@ const syncDetail = detail => {
   else if (stepText.includes('重新登录')) activeStep.value = 2
   logs.value = [{ time: new Date().toLocaleTimeString(), text: `${currentStep.value.title}：${stepText || detail.status}`, subject: currentSubject.value }]
 }
-const pollDetails = async () => { if (!taskId.value) return; polling.value = true; try { const body = await api.get(`/registration/tasks/${taskId.value}/details`, { params: { page: 1, page_size: 1 } }); const detail = body.data?.data?.[0]; syncDetail(detail); if (detail && ['completed', 'failed'].includes(detail.status)) return } catch (e) { ElMessage.error(e.message || '读取真实注册进度失败') } finally { polling.value = false } }
+const pollDetails = async () => { if (!taskId.value) return; polling.value = true; try { const body = await api.get(`/registration/tasks/${taskId.value}/details`, { params: { page: 1, page_size: 1 } }); const detail = body.data?.data?.[0]; syncDetail(detail); if (detail && ['completed', 'failed'].includes(detail.status)) return } catch (e) { lastError.value = e.message || '读取真实注册进度失败'; ElMessage.error(lastError.value) } finally { polling.value = false } }
 const startOrRefresh = async () => {
   // 流程测试页面由用户手动读取并进入下一步，不自动跳转步骤。
   if (!canProceed.value) {
@@ -211,7 +214,7 @@ const startOrRefresh = async () => {
           activeStep.value = 3
           logs.value.push({ time: new Date().toLocaleTimeString(), text: '已手动执行下发注册，等待云手机请求验证码', subject: currentSubject.value })
         }
-      } catch (e) { ElMessage.error(e.message || '下发注册失败') } finally { starting.value = false }
+      } catch (e) { lastError.value = e.message || '下发注册失败'; ElMessage.error(lastError.value) } finally { starting.value = false }
     } else if (activeStep.value === 3) {
       if (form.otp) {
         activeStep.value = 4
@@ -226,7 +229,7 @@ const startOrRefresh = async () => {
         await api.post(`/registration/tasks/${taskId.value}/otp`, { otp: form.otp })
         activeStep.value = 5
         logs.value.push({ time: new Date().toLocaleTimeString(), text: '已手动执行推送验证码，等待云手机回传注册结果', subject: currentSubject.value })
-      } catch (e) { ElMessage.error(e.message || '推送验证码失败') } finally { starting.value = false }
+      } catch (e) { lastError.value = e.message || '推送验证码失败'; ElMessage.error(lastError.value) } finally { starting.value = false }
     } else {
       await pollDetails()
     }
@@ -261,7 +264,7 @@ const startOrRefresh = async () => {
       logs.value.push({ time: new Date().toLocaleTimeString(), text: '已创建并启动真实注册任务，正在准备容器并等待新云手机状态', subject: currentSubject.value })
       await pollDetails()
     }
-  } catch (e) { ElMessage.error(e.message || '启动真实注册测试失败') } finally { starting.value = false }
+  } catch (e) { lastError.value = e.message || '启动真实注册测试失败'; ElMessage.error(lastError.value) } finally { starting.value = false }
 }
 const stopTest = async () => {
   if (!taskId.value || stopping.value || stopped.value) return
@@ -297,7 +300,7 @@ const resetFlow = async () => {
   } catch (_) { return }
   if (pollTimer) clearInterval(pollTimer)
   if (stepTimer) clearInterval(stepTimer)
-  taskId.value = ''; polling.value = false; stopped.value = false; stepStartedAt = 0; stepElapsedSeconds.value = 0; activeStep.value = 0; logs.value = []
+  taskId.value = ''; polling.value = false; stopped.value = false; lastError.value = ''; stepStartedAt = 0; stepElapsedSeconds.value = 0; activeStep.value = 0; logs.value = []
   form.taskType = 'new_registration'; form.phoneNumber = ''; form.serialNumber = ''; form.otp = ''
   localStorage.removeItem(flowCacheKey)
   ElMessage.success('流程缓存已清除')

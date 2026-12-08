@@ -18,6 +18,7 @@
         <el-table-column prop="currentStep" label="当前步骤" min-width="150" />
         <el-table-column prop="deviceStatus" label="设备状态" width="100"><template #default="{ row }">{{ deviceStatusLabel(row.deviceStatus) }}</template></el-table-column>
         <el-table-column prop="wsStatus" label="号码状态" width="110"><template #default="{ row }">{{ wsStatusLabel(row.wsStatus) }}</template></el-table-column>
+        <el-table-column prop="errorMessage" label="错误信息" min-width="220" show-overflow-tooltip />
         <el-table-column prop="status" label="任务状态" width="100"><template #default="{ row }"><el-tag :type="detailType(row.status)">{{ detailLabel(row.status) }}</el-tag></template></el-table-column>
         <el-table-column label="操作" width="120" fixed="right"><template #default="{ row }"><el-button link type="primary" @click="openSteps(row)">查看步骤</el-button></template></el-table-column>
       </el-table>
@@ -29,7 +30,8 @@
         <el-steps :active="activeStep" :process-status="selected.status === 'failed' ? 'error' : 'process'" :finish-status="selected.status === 'completed' ? 'success' : 'process'" align-center>
           <el-step v-for="step in steps" :key="step.key" :title="step.title" :description="step.description" />
         </el-steps>
-        <div class="step-panel"><h4>{{ steps[activeStep]?.title || '准备云手机' }}</h4><p>{{ steps[activeStep]?.detail }}</p><div class="field-grid"><div><label>当前步骤</label><span>{{ selected.currentStep || '未开始' }}</span></div><div><label>注册号码</label><span>{{ selected.number || '未获取' }}</span></div><div><label>验证码</label><span>{{ selected.otp || '未获取' }}</span></div><div><label>设备状态</label><span>{{ deviceStatusLabel(selected.deviceStatus) }}</span></div><div><label>号码状态</label><span>{{ wsStatusLabel(selected.wsStatus) }}</span></div><div v-if="selected.errorMessage" class="error"><label>错误信息</label><span>{{ selected.errorMessage }}</span></div></div></div>
+        <el-alert v-if="selected.errorMessage" class="detail-error" title="注册失败原因" :description="selected.errorMessage" type="error" :closable="false" show-icon />
+        <div class="step-panel"><h4>{{ steps[activeStep]?.title || '准备云手机' }}</h4><p>{{ steps[activeStep]?.detail }}</p><div class="field-grid"><div><label>当前步骤</label><span>{{ selected.currentStep || '未开始' }}</span></div><div><label>注册号码</label><span>{{ selected.number || '未获取' }}</span></div><div><label>验证码</label><span>{{ selected.otp || '未获取' }}</span></div><div><label>设备状态</label><span>{{ deviceStatusLabel(selected.deviceStatus) }}</span></div><div><label>号码状态</label><span>{{ wsStatusLabel(selected.wsStatus) }}</span></div></div></div>
       </template>
     </el-dialog>
   </div>
