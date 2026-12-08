@@ -50,7 +50,7 @@
             <el-table-column prop="wsStatus" label="WS状态" width="100"><template #default="{ row }"><el-tag :type="row.wsStatus === 'banned' ? 'danger' : row.wsStatus === 'muted' ? 'warning' : row.wsStatus === 'logout' ? 'warning' : row.wsStatus === 'unregistered' ? 'info' : 'success'">{{ row.wsStatus === 'banned' ? '封禁' : row.wsStatus === 'muted' ? '禁言' : row.wsStatus === 'logout' ? '登出' : row.wsStatus === 'unregistered' ? '未注册' : '正常' }}</el-tag></template></el-table-column>
             <el-table-column prop="deviceStatus" label="设备状态" width="110"><template #default="{ row }"><el-tag :type="row.deviceStatus === 'online' ? 'success' : 'info'">{{ row.deviceStatus === 'online' ? '已开机' : '已关机' }}</el-tag></template></el-table-column>
             <el-table-column prop="webStatus" label="网页状态" width="100"><template #default="{ row }"><el-tag :type="row.webStatus === 'linked' ? 'success' : 'info'">{{ row.webStatus === 'linked' ? '已关联' : '未关联' }}</el-tag></template></el-table-column>
-            <el-table-column label="操作" width="220" fixed="right"><template #default="{ row }"><el-button link type="primary" @click="togglePower(row)">{{ row.deviceStatus === 'online' ? '关机' : '开机' }}</el-button><el-button link type="success" :disabled="!canSendMessage(row)" @click="openMessage(row)">发消息</el-button></template></el-table-column>
+            <el-table-column label="操作" width="280" fixed="right"><template #default="{ row }"><el-button link type="primary" @click="togglePower(row)">{{ row.deviceStatus === 'online' ? '关机' : '开机' }}</el-button><el-button link type="success" :disabled="!canSendMessage(row)" @click="openMessage(row)">发消息</el-button><el-button v-if="canDeleteDevice(row)" link type="danger" @click="deleteDevice(row)">删除</el-button></template></el-table-column>
           </el-table>
           <div class="pager"><el-pagination v-model:current-page="devicePage" v-model:page-size="devicePageSize" :page-sizes="[10, 20, 50, 100]" :total="deviceTotal" layout="total, sizes, prev, pager, next, jumper" @size-change="fetchDevices" @current-change="fetchDevices" /></div>
         </main>
@@ -125,6 +125,16 @@ const updateContainer = async () => { if (!editingContainer.value?.containerNumb
 const deleteContainer = async item => { const number = item.containerNumber || item.name; if (item.count > 0) { ElMessage.warning(`容器 ${number} 仍有 ${item.count} 台云手机，不能删除`); return } try { await ElMessageBox.confirm(`确定删除空容器 ${number} 吗？此操作只删除容器配置，不会删除云手机。`, '删除容器', { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }); await api.delete(`/containers/${encodeURIComponent(number)}`); ElMessage.success(`容器 ${number} 已删除`); if (deviceFilters.containerNumber === number) deviceFilters.containerNumber = ''; await fetchContainers(); await fetchDevices() } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '删除容器失败') } }
 const togglePower = async row => { try { await api.put(`/devices/${row.id}/power`, null, { params: { status: row.deviceStatus === 'online' ? 'offline' : 'online' } }); ElMessage.success('设备命令已发布'); fetchDevices() } catch (e) { ElMessage.error(e.message || '发布设备命令失败') } }
 const canSendMessage = row => Boolean(row.wsNumber && row.deviceStatus === 'online')
+const canDeleteDevice = row => ['banned', 'unregistered', 'logout'].includes(row.wsStatus)
+const deleteDevice = async row => {
+  if (!canDeleteDevice(row)) { ElMessage.warning('仅封禁、未注册或登出设备可以删除'); return }
+  try {
+    await ElMessageBox.confirm(`确定向云手机下发删除设备 ${row.serialNumber} 的命令吗？删除结果将由云手机异步回传。`, '删除云手机', { type: 'warning', confirmButtonText: '下发删除', cancelButtonText: '取消' })
+    await api.delete(`/devices/${encodeURIComponent(row.id)}`)
+    ElMessage.success('删除命令已发布，等待云手机异步确认')
+    await fetchDevices()
+  } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '删除云手机失败') }
+}
 const openMessage = row => { messageDevice.value = row; messageForm.receiverNumber = ''; messageForm.content = ''; messageVisible.value = true }
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const waitForMessageReceipt = async messageId => { for (let i = 0; i < 120; i += 1) { messageReceiptCountdown.value = Math.max(0, 60 - Math.floor(i / 2)); try { const res = await api.get(`/devices/messages/${encodeURIComponent(messageId)}/status`); const receipt = res.data || {}; if (receipt.status === 'sent' || receipt.status === 'failed') return receipt } catch (e) { if (e?.response?.status !== 404) throw e } await sleep(500) } messageReceiptCountdown.value = 0; return { status: 'timeout' } }
