@@ -14,7 +14,8 @@
         <el-form-item label="注册平台"><el-select v-model="form.platform" style="width:180px"><el-option label="RentWS" value="rentws" /><el-option label="其他平台" value="other" /></el-select></el-form-item>
         <el-form-item label="云手机平台"><el-input :model-value="selectedContainer?.provider || ''" placeholder="选择容器后自动显示" style="width:220px" readonly /></el-form-item>
         <el-form-item label="设备序列号"><el-select v-model="form.serialNumber" placeholder="可选择未注册设备跳过创建" style="width:220px" :loading="devicesLoading" :disabled="!form.containerNumber || devicesLoading" @change="handleSerialChange" clearable><el-option v-for="item in unregisteredDevices" :key="item.serialNumber" :label="item.serialNumber" :value="item.serialNumber" /></el-select></el-form-item>
-        <el-form-item label="平台返回号码"><el-input v-model="form.phoneNumber" placeholder="启动测试后由平台注册平台返回" style="width:220px" readonly /></el-form-item>
+        <el-form-item label="平台返回号码"><el-input v-model="form.phoneNumber" placeholder="可手动填写；留空时点击按钮请求平台号码" style="width:220px" clearable /></el-form-item>
+        <el-form-item label="OTP"><el-input v-model="form.otp" placeholder="可手动填写；留空时读取云手机请求" style="width:180px" clearable /></el-form-item>
       </el-form>
       <el-alert v-if="selectedContainer && !selectedContainer.provider" title="当前容器没有配置 Provider，无法下发云手机协议，请先到设备管理补充。" type="error" :closable="false" show-icon />
       <el-alert v-else title="第一步只需要容器和 Provider。云手机创建完成并回传状态后，系统才会加载未注册设备序列号。" type="info" :closable="false" show-icon />
@@ -51,8 +52,9 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { CircleCheck, Monitor, Warning } from '@element-plus/icons-vue'
 import api from '@/api'
 
-const form = reactive({ platform: 'rentws', provider: '', containerNumber: '', serialNumber: '', phoneNumber: '' })
-const flowCacheKey = 'registration-flow-test-cache'
+const form = reactive({ platform: 'rentws', provider: '', containerNumber: '', serialNumber: '', phoneNumber: '', otp: '' })
+// 升级缓存版本，避免旧版流程状态（尤其是失效 taskId）阻塞真实测试。
+const flowCacheKey = 'registration-flow-test-cache-v2'
 const containers = ref([])
 const unregisteredDevices = ref([])
 const containersLoading = ref(false)
@@ -97,6 +99,7 @@ const currentConditions = computed(() => {
   const hasProvider = Boolean(selectedContainer.value?.provider?.trim())
   const hasTask = Boolean(taskId.value)
   const hasNumber = Boolean(form.phoneNumber)
+  const hasOTP = Boolean(form.otp)
   const containerConditions = [
     { label: '已选择容器', ready: hasContainer },
     { label: '容器已配置 Provider', ready: hasProvider }
@@ -107,7 +110,7 @@ const currentConditions = computed(() => {
   if (activeStep.value === 1) return [...containerConditions, { label: '真实注册任务已创建', ready: hasTask }, deviceCondition]
   if (activeStep.value === 2) return [...containerConditions, { label: '真实注册任务已创建', ready: hasTask }, deviceCondition, { label: '已取得平台注册号码', ready: hasNumber }]
   if (activeStep.value === 3) return [...containerConditions, { label: '真实注册任务已创建', ready: hasTask }, deviceCondition, { label: '已取得平台注册号码', ready: hasNumber }]
-  if (activeStep.value === 4) return [...containerConditions, { label: '云手机已请求 OTP', ready: hasTask }, deviceCondition, { label: '已取得平台注册号码', ready: hasNumber }]
+  if (activeStep.value === 4) return [...containerConditions, { label: '云手机已请求 OTP', ready: hasTask }, deviceCondition, { label: '已取得平台注册号码', ready: hasNumber }, { label: '已取得 OTP', ready: hasOTP }]
   return [...containerConditions, { label: '已创建并启动真实注册任务', ready: hasTask }, deviceCondition]
 })
 const missingConditions = computed(() => currentConditions.value.filter(item => !item.ready).map(item => item.label))
@@ -137,6 +140,7 @@ const handleSerialChange = value => { if (value && selectedContainer.value?.prov
 const syncDetail = detail => {
   if (!detail) return
   form.phoneNumber = detail.number || ''
+  form.otp = detail.otp || form.otp
   if (detail.deviceSerial) form.serialNumber = detail.deviceSerial
   const stepText = detail.currentStep || ''
   if (detail.status === 'completed' || stepText.includes('完成')) activeStep.value = steps.length - 1
@@ -166,7 +170,13 @@ const startOrRefresh = async () => {
         if (!form.phoneNumber) throw new Error('注册平台没有返回号码')
         activeStep.value = 2
         logs.value.push({ time: new Date().toLocaleTimeString(), text: `已手动执行请求平台号码，获得 ${form.phoneNumber}`, subject: currentSubject.value })
-      } catch (e) { ElMessage.error(e.message || '请求平台号码失败') } finally { starting.value = false }
+      } catch (e) {
+        if (Number(e?.code) === 404 || Number(e?.response?.status) === 404) {
+          taskId.value = ''
+          logs.value.push({ time: new Date().toLocaleTimeString(), text: '缓存任务已失效，已清理任务状态，请再次点击执行请求平台号码', subject: currentSubject.value })
+          ElMessage.warning('缓存任务已失效，请再次点击执行请求平台号码')
+        } else ElMessage.error(e.message || '请求平台号码失败')
+      } finally { starting.value = false }
     } else if (activeStep.value === 2) {
       starting.value = true
       try {
@@ -174,6 +184,21 @@ const startOrRefresh = async () => {
         activeStep.value = 3
         logs.value.push({ time: new Date().toLocaleTimeString(), text: '已手动执行下发注册，等待云手机请求 OTP', subject: currentSubject.value })
       } catch (e) { ElMessage.error(e.message || '下发注册失败') } finally { starting.value = false }
+    } else if (activeStep.value === 3) {
+      if (form.otp) {
+        activeStep.value = 4
+        logs.value.push({ time: new Date().toLocaleTimeString(), text: `已使用手动填写的 OTP ${form.otp}，跳过请求 OTP`, subject: currentSubject.value })
+      } else {
+        await pollDetails()
+      }
+    } else if (activeStep.value === 4) {
+      if (!form.otp) { ElMessage.warning('请先填写 OTP 或读取云手机 OTP 请求'); return }
+      starting.value = true
+      try {
+        await api.post(`/registration/tasks/${taskId.value}/otp`, { otp: form.otp })
+        activeStep.value = 5
+        logs.value.push({ time: new Date().toLocaleTimeString(), text: '已手动执行推送 OTP，等待云手机回传注册结果', subject: currentSubject.value })
+      } catch (e) { ElMessage.error(e.message || '推送 OTP 失败') } finally { starting.value = false }
     } else {
       await pollDetails()
     }
@@ -242,7 +267,7 @@ const resetFlow = async () => {
   if (pollTimer) clearInterval(pollTimer)
   if (stepTimer) clearInterval(stepTimer)
   taskId.value = ''; polling.value = false; stopped.value = false; stepStartedAt = 0; stepElapsedSeconds.value = 0; activeStep.value = 0; logs.value = []
-  form.phoneNumber = ''; form.serialNumber = ''
+  form.phoneNumber = ''; form.serialNumber = ''; form.otp = ''
   localStorage.removeItem(flowCacheKey)
   ElMessage.success('流程缓存已清除')
 }
