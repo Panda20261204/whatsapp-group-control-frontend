@@ -10,8 +10,8 @@
     <el-card class="page-card">
       <el-form :model="form" label-width="100px" inline>
         <el-form-item label="注册平台"><el-select v-model="form.platform" style="width:180px"><el-option label="RentWS" value="rentws" /><el-option label="其他平台" value="other" /></el-select></el-form-item>
-        <el-form-item label="容器编号"><el-input v-model="form.containerNumber" placeholder="例如 1001" style="width:180px" /></el-form-item>
-        <el-form-item label="设备序列号"><el-input v-model="form.serialNumber" placeholder="启动时可为空，发现设备后自动填充" style="width:220px" readonly /></el-form-item>
+        <el-form-item label="容器编号"><el-select v-model="form.containerNumber" placeholder="选择容器" style="width:180px" :loading="containersLoading" @change="handleContainerChange"><el-option v-for="item in containers" :key="item.containerNumber" :label="`${item.containerNumber}${item.provider ? `（${item.provider}）` : ''}`" :value="item.containerNumber" /></el-select></el-form-item>
+        <el-form-item label="设备序列号"><el-select v-model="form.serialNumber" placeholder="选择未注册设备" style="width:220px" :loading="devicesLoading" :disabled="!form.containerNumber || devicesLoading" clearable><el-option v-for="item in unregisteredDevices" :key="item.serialNumber" :label="item.serialNumber" :value="item.serialNumber" /></el-select></el-form-item>
         <el-form-item label="平台返回号码"><el-input v-model="form.phoneNumber" placeholder="启动测试后由平台注册平台返回" style="width:220px" readonly /></el-form-item>
       </el-form>
       <el-alert title="启动时无需填写设备序列号。系统会先关机并创建云手机，状态同步发现未注册设备后自动填充序列号；只有拿到序列号后才会下发注册命令。" type="warning" :closable="false" show-icon />
@@ -33,12 +33,16 @@
 </template>
 
 <script setup>
-import { computed, onUnmounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Monitor } from '@element-plus/icons-vue'
 import api from '@/api'
 
-const form = reactive({ platform: 'rentws', containerNumber: '1001', serialNumber: '', phoneNumber: '' })
+const form = reactive({ platform: 'rentws', containerNumber: '', serialNumber: '', phoneNumber: '' })
+const containers = ref([])
+const unregisteredDevices = ref([])
+const containersLoading = ref(false)
+const devicesLoading = ref(false)
 const activeStep = ref(0)
 const logs = ref([])
 const taskId = ref('')
@@ -54,6 +58,27 @@ const steps = [
   { key: 'result', title: '注册结果', description: '云手机回传结果', status: '待回传', detail: '云手机回传 task.completed 或 task.failed，本平台更新注册明细。', subject: 'cloudphone.v1.provider.event.container.task.completed' }
 ]
 const currentStep = computed(() => steps[activeStep.value])
+const fetchContainers = async () => {
+  containersLoading.value = true
+  try {
+    const res = await api.get('/containers/list')
+    containers.value = res.data || []
+    if (!form.containerNumber && containers.value.length) {
+      form.containerNumber = containers.value[0].containerNumber
+      await fetchUnregisteredDevices()
+    }
+  } catch (e) { ElMessage.error(e.message || '获取容器失败') } finally { containersLoading.value = false }
+}
+const fetchUnregisteredDevices = async () => {
+  if (!form.containerNumber) { unregisteredDevices.value = []; form.serialNumber = ''; return }
+  devicesLoading.value = true
+  try {
+    const res = await api.get('/devices/list', { params: { containerNumber: form.containerNumber, wsStatus: 'unregistered', page: 1, page_size: 100 } })
+    unregisteredDevices.value = res.data?.data || []
+    if (form.serialNumber && !unregisteredDevices.value.some(item => item.serialNumber === form.serialNumber)) form.serialNumber = ''
+  } catch (e) { ElMessage.error(e.message || '获取未注册设备失败') } finally { devicesLoading.value = false }
+}
+const handleContainerChange = async () => { form.serialNumber = ''; await fetchUnregisteredDevices() }
 const syncDetail = detail => {
   if (!detail) return
   form.phoneNumber = detail.number || ''
@@ -71,10 +96,11 @@ const syncDetail = detail => {
 const pollDetails = async () => { if (!taskId.value) return; polling.value = true; try { const body = await api.get(`/registration/tasks/${taskId.value}/details`, { params: { page: 1, page_size: 1 } }); const detail = body.data?.data?.[0]; syncDetail(detail); if (detail && ['completed', 'failed'].includes(detail.status)) return } catch (e) { ElMessage.error(e.message || '读取真实注册进度失败') } finally { polling.value = false } }
 const startOrRefresh = async () => {
   if (taskId.value) { await pollDetails(); return }
-  if (!form.containerNumber.trim()) { ElMessage.warning('请输入容器编号'); return }
+  if (!form.containerNumber) { ElMessage.warning('请选择容器'); return }
+  if (!form.serialNumber) { ElMessage.warning('请选择未注册设备序列号'); return }
   starting.value = true
   try {
-    const createBody = await api.post('/registration/tasks', { containerNumber: form.containerNumber.trim(), platform: form.platform, count: 1, ddd: [] }); if (!createBody.data?.id) throw new Error('创建真实注册任务失败')
+    const createBody = await api.post('/registration/tasks', { containerNumber: form.containerNumber, serialNumber: form.serialNumber, platform: form.platform, count: 1, ddd: [] }); if (!createBody.data?.id) throw new Error('创建真实注册任务失败')
     taskId.value = createBody.data.id
     await api.put(`/registration/tasks/${taskId.value}/status`, null, { params: { status: 'running' } })
     logs.value.push({ time: new Date().toLocaleTimeString(), text: '已创建并启动真实注册任务，正在准备容器并等待新云手机状态', subject: steps[0].subject })
@@ -83,6 +109,7 @@ const startOrRefresh = async () => {
 }
 const resetFlow = () => { if (pollTimer) clearInterval(pollTimer); taskId.value = ''; polling.value = false; activeStep.value = 0; logs.value = []; form.phoneNumber = ''; form.serialNumber = '' }
 pollTimer = setInterval(() => { if (taskId.value && !polling.value) pollDetails() }, 3000)
+onMounted(fetchContainers)
 onUnmounted(() => { if (pollTimer) clearInterval(pollTimer) })
 </script>
 
