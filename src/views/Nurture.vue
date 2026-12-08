@@ -27,10 +27,16 @@
 
         <el-table :data="tasks" v-loading="loading" border>
             <el-table-column prop="name" label="任务名称" width="100" />
-            <el-table-column label="分组" width="140">
+            <el-table-column :label="executionMode === 'device' ? '容器' : '分组'" width="160">
                 <template #default="{ row }">
-                    <el-tag size="small" type="success">{{ row.nurtureGroup }}</el-tag>
-                    <el-tag size="small" type="warning" style="margin-left:4px;">{{ row.newGroup }}</el-tag>
+                    <template v-if="executionMode === 'device'">
+                        <el-tag size="small" type="success">养：{{ (row.nurtureContainers || []).join(',') || '-' }}</el-tag>
+                        <el-tag size="small" type="warning" style="margin-left:4px;">新：{{ (row.newContainers || []).join(',') || '-' }}</el-tag>
+                    </template>
+                    <template v-else>
+                        <el-tag size="small" type="success">{{ row.nurtureGroup }}</el-tag>
+                        <el-tag size="small" type="warning" style="margin-left:4px;">{{ row.newGroup }}</el-tag>
+                    </template>
                 </template>
             </el-table-column>
             <el-table-column label="配对" width="320">
@@ -113,7 +119,7 @@
                     <el-form-item label="任务名称" required>
                         <el-input v-model="createForm.name" placeholder="请输入任务名称" size="large" />
                     </el-form-item>
-                    <el-form-item label="养号分组" required>
+                    <el-form-item v-if="executionMode !== 'device'" label="养号分组" required>
                         <el-select v-model="createForm.nurtureGroups" multiple placeholder="选择养号分组" style="width:100%"
                             size="large">
                             <el-option v-for="item in accountGroups" :key="item.name"
@@ -121,7 +127,7 @@
                         </el-select>
                         <div class="form-tip">可选择多个分组</div>
                     </el-form-item>
-                    <el-form-item label="新号分组" required>
+                    <el-form-item v-if="executionMode !== 'device'" label="新号分组" required>
                         <el-select v-model="createForm.newGroups" multiple placeholder="选择新号分组" style="width:100%"
                             size="large">
                             <el-option v-for="item in accountGroups" :key="item.name"
@@ -129,6 +135,24 @@
                         </el-select>
                         <div class="form-tip">可选择多个分组</div>
                     </el-form-item>
+                    <template v-if="executionMode === 'device'">
+                        <el-form-item label="养号容器" required>
+                            <el-select v-model="createForm.nurtureContainers" multiple collapse-tags collapse-tags-tooltip
+                                placeholder="选择养号容器" style="width:100%" size="large">
+                                <el-option v-for="item in containers" :key="`n-${item.containerNumber}`"
+                                    :label="containerLabel(item)" :value="item.containerNumber" />
+                            </el-select>
+                            <div class="form-tip">真机养号使用云手机容器中的账号，不使用网页账号分组。</div>
+                        </el-form-item>
+                        <el-form-item label="新号容器" required>
+                            <el-select v-model="createForm.newContainers" multiple collapse-tags collapse-tags-tooltip
+                                placeholder="选择新号容器" style="width:100%" size="large">
+                                <el-option v-for="item in containers" :key="`new-${item.containerNumber}`"
+                                    :label="containerLabel(item)" :value="item.containerNumber" />
+                            </el-select>
+                            <div class="form-tip">每个容器的真机并发以云手机回传的在线上限为准。</div>
+                        </el-form-item>
+                    </template>
                     <el-form-item label="每号最大匹配数">
                         <el-input-number v-model="createForm.maxNurtureMatches" :min="0" :max="999" size="large" />
                         <span class="range-unit">次</span>
@@ -179,13 +203,7 @@
                             <span class="range-unit">轮</span>
                         </div>
                     </el-form-item>
-                    <el-form-item label="最大并发">
-                        <div class="range-wrapper">
-                            <el-input-number v-model="createForm.maxConcurrent" :min="1" :max="999" size="large"
-                                style="width:130px;" />
-                            <span class="range-unit" style="margin-left:8px;">同时进行的对话数</span>
-                        </div>
-                    </el-form-item>
+                    <div class="form-tip" style="margin: -4px 0 16px 120px;">对话并发由系统自动控制。</div>
                 </div>
                 <div class="form-section">
                     <div class="section-title"><span class="section-line"></span>第一轮破冰配置</div>
@@ -250,11 +268,21 @@
                 <!-- 基本信息 -->
                 <el-descriptions :column="4" border size="small">
                     <el-descriptions-item label="任务名称">{{ detailTask.name }}</el-descriptions-item>
-                    <el-descriptions-item label="养号分组">
+                    <el-descriptions-item :label="executionMode === 'device' ? '养号容器' : '养号分组'">
+                        <template v-if="executionMode === 'device'">
+                            <el-tag size="small" type="success">{{ (detailTask.nurtureContainers || []).join(',') || '-' }}</el-tag>
+                        </template>
+                        <template v-else>
                         <el-tag size="small" type="success">{{ detailTask.nurtureGroup || '-' }}</el-tag>
+                        </template>
                     </el-descriptions-item>
-                    <el-descriptions-item label="新号分组">
+                    <el-descriptions-item :label="executionMode === 'device' ? '新号容器' : '新号分组'">
+                        <template v-if="executionMode === 'device'">
+                            <el-tag size="small" type="warning">{{ (detailTask.newContainers || []).join(',') || '-' }}</el-tag>
+                        </template>
+                        <template v-else>
                         <el-tag size="small" type="warning">{{ detailTask.newGroup || '-' }}</el-tag>
+                        </template>
                     </el-descriptions-item>
                     <el-descriptions-item label="状态">
                         <el-tag :type="getStatusType(detailTask.status)" size="small">{{
@@ -277,11 +305,7 @@
                     <el-descriptions-item label="总配对数">{{ detailTask.totalPairs || 0 }}</el-descriptions-item>
                     <el-descriptions-item label="总消息">{{ detailTask.totalMessages || 0 }}</el-descriptions-item>
                     <el-descriptions-item label="活跃会话">{{ detailTask.activeSessions || 0 }}</el-descriptions-item>
-                    <el-descriptions-item label="最大并发">
-                        <span>{{ detailTask.maxConcurrent || 3 }}</span>
-                        <el-button size="small" type="primary" link style="margin-left:8px;"
-                            @click="openEditMaxConcurrent">修改</el-button>
-                    </el-descriptions-item>
+                    <el-descriptions-item label="对话并发">系统自动控制</el-descriptions-item>
                     <el-descriptions-item label="总配对">
                         <el-tag type="info" size="small">{{ pairStats.total || 0 }}</el-tag>
                     </el-descriptions-item>
@@ -668,6 +692,7 @@ const accountPairCounts = ref({})
 // ============ 状态 ============
 const tasks = ref([])
 const accountGroups = ref([])
+const containers = ref([])
 const loading = ref(false)
 const total = ref(0)
 const page = ref(1)
@@ -681,6 +706,8 @@ const createForm = reactive({
     name: '',
     nurtureGroups: [],
     newGroups: [],
+    nurtureContainers: [],
+    newContainers: [],
     language: 'zh',
     initiateRate: 60,
     replyRate: 80,
@@ -688,7 +715,6 @@ const createForm = reactive({
     maxDelay: 30,
     minRounds: 8,
     maxRounds: 12,
-    maxConcurrent: 3,
     nurtureCooldownMin: 60,
     nurtureCooldownMax: 80,
     newCooldownMin: 10,
@@ -898,6 +924,21 @@ const fetchAccountGroups = async () => {
     } catch (error) { }
 }
 
+const fetchContainers = async () => {
+    try {
+        const res = await api.get('/containers/list')
+        if (res.code === 0) containers.value = res.data || []
+    } catch (error) { }
+}
+
+const containerLabel = (item) => {
+    const number = item.containerNumber || '-'
+    const online = Number(item.onlineCount || 0)
+    const limit = Number(item.onlineLimit || 0)
+    const available = Number(item.availableSlots || 0)
+    return `${number}（在线 ${online}/${limit || '-'}，可用 ${available}）`
+}
+
 const fetchTasks = async () => {
     loading.value = true
     try {
@@ -928,8 +969,13 @@ const handleSessionPageChange = () => {
 
 const handleCreate = async () => {
     if (!createForm.name) { ElMessage.warning('请输入任务名称'); return }
-    if (createForm.nurtureGroups.length === 0) { ElMessage.warning('请选择养号分组'); return }
-    if (createForm.newGroups.length === 0) { ElMessage.warning('请选择新号分组'); return }
+    if (executionMode.value === 'device') {
+        if (createForm.nurtureContainers.length === 0) { ElMessage.warning('请选择养号容器'); return }
+        if (createForm.newContainers.length === 0) { ElMessage.warning('请选择新号容器'); return }
+    } else {
+        if (createForm.nurtureGroups.length === 0) { ElMessage.warning('请选择养号分组'); return }
+        if (createForm.newGroups.length === 0) { ElMessage.warning('请选择新号分组'); return }
+    }
     if (createForm.minDelay > createForm.maxDelay) { ElMessage.warning('最小间隔不能大于最大间隔'); return }
     if (createForm.minRounds > createForm.maxRounds) { ElMessage.warning('最少轮数不能大于最多轮数'); return }
     if (createForm.nurtureCooldownMin > createForm.nurtureCooldownMax) { ElMessage.warning('养号最小冷却不能大于最大冷却'); return }
@@ -937,7 +983,8 @@ const handleCreate = async () => {
 
     creating.value = true
     try {
-        const res = await nurtureApi.createTask({ ...createForm, executionMode: executionMode.value })
+        const { maxConcurrent, ...taskForm } = createForm
+        const res = await nurtureApi.createTask({ ...taskForm, executionMode: executionMode.value })
         if (res.code === 0) {
             ElMessage.success('任务创建成功')
             showCreateDialog.value = false
@@ -1157,11 +1204,13 @@ const refreshDetail = () => {
 
 onMounted(() => {
     fetchAccountGroups()
+    fetchContainers()
     fetchTasks()
 })
 
 watch(executionMode, () => {
     page.value = 1
+    fetchContainers()
     fetchTasks()
 })
 

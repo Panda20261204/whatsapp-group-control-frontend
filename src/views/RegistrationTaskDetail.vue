@@ -2,7 +2,7 @@
   <div class="task-detail-page">
     <el-card class="page-card">
       <div class="page-toolbar">
-        <div><el-button link @click="$router.push('/registration-tasks')">返回注册任务</el-button><h3>注册任务详情</h3><p>查看任务整体进度及每台云手机的注册步骤</p></div>
+        <div><el-button link @click="$router.push('/registration-tasks')">返回真机注册任务</el-button><h3>真机注册任务详情</h3><p>查看任务整体进度及每台云手机的注册步骤</p></div>
         <el-button @click="fetchData(true)"><el-icon><Refresh /></el-icon>刷新</el-button>
       </div>
     </el-card>

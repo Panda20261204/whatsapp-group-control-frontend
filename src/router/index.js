@@ -88,19 +88,19 @@ const routes = [
         path: "registration-tasks",
         name: "RegistrationTasks",
         component: () => import("@/views/RegistrationTasks.vue"),
-        meta: { title: "注册任务", icon: Document, roles: [1], group: "devices" },
+        meta: { title: "真机注册任务", icon: Document, roles: [1], group: "tasks" },
       },
       {
         path: "registration-tasks/test",
         name: "RegistrationTaskTest",
         component: () => import("@/views/RegistrationTaskTest.vue"),
-        meta: { title: "注册流程测试", icon: Document, roles: [1], group: "devices", hidden: true },
+        meta: { title: "注册流程测试", icon: Document, roles: [1], group: "tasks", hidden: true },
       },
       {
         path: "registration-tasks/:id",
         name: "RegistrationTaskDetail",
         component: () => import("@/views/RegistrationTaskDetail.vue"),
-        meta: { title: "注册任务详情", roles: [1], group: "devices", hidden: true },
+        meta: { title: "注册任务详情", roles: [1], group: "tasks", hidden: true },
       },
       {
         path: "targets",
