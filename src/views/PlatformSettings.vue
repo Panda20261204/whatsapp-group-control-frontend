@@ -9,9 +9,21 @@
         <el-form-item label="平台地址"><el-input v-model="item.baseUrl" placeholder="https://..." /></el-form-item>
         <el-form-item label="API Key"><el-input v-model="item.apiKey" type="text" placeholder="请输入 API Key" /><div class="hint">当前密钥明文显示，保存后立即生效。</div></el-form-item>
         <el-form-item><el-button type="primary" :loading="saving" @click="save(item)">保存配置</el-button></el-form-item>
+        <el-form-item v-if="item.code === 'rentws'"><el-button @click="openRentals(item)">查看历史租赁</el-button></el-form-item>
       </el-form>
     </el-card>
   </div>
+  <el-dialog v-model="rentalsVisible" title="RentWS 历史租赁" width="900px">
+    <el-table :data="rentals" v-loading="rentalsLoading" border>
+      <el-table-column prop="rentalId" label="租赁 ID" min-width="220" show-overflow-tooltip />
+      <el-table-column prop="number" label="号码" min-width="160" />
+      <el-table-column prop="expiresAt" label="到期时间" min-width="180"><template #default="{ row }">{{ formatDateTime(row.expiresAt) }}</template></el-table-column>
+      <el-table-column prop="price" label="租赁价格" min-width="120"><template #default="{ row }">{{ row.price ?? '-' }}</template></el-table-column>
+      <el-table-column prop="autoRenew" label="自动续租" width="110"><template #default="{ row }">{{ row.autoRenew ? '已开启' : '未开启' }}</template></el-table-column>
+      <template #empty><el-empty description="暂无历史租赁" /></template>
+    </el-table>
+    <div class="rentals-pager"><el-pagination v-model:current-page="rentalsPage" v-model:page-size="rentalsLimit" :total="rentalsTotal" :page-sizes="[10, 20, 50, 100]" layout="total, sizes, prev, pager, next, jumper" @size-change="loadRentals" @current-change="loadRentals" /></div>
+  </el-dialog>
 </template>
 
 <script setup>
@@ -20,12 +32,15 @@ import { ElMessage } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
 import api from '@/api'
 
-const platforms = ref([]); const loading = ref(false); const saving = ref(false)
+const platforms = ref([]); const loading = ref(false); const saving = ref(false); const rentalsVisible = ref(false); const rentalsLoading = ref(false); const rentals = ref([]); const rentalsTotal = ref(0); const rentalsPage = ref(1); const rentalsLimit = ref(20); const rentalsPlatform = ref(null)
 const load = async () => { loading.value = true; try { const res = await api.get('/system/registration-platforms'); platforms.value = res.data || [] } catch (e) { ElMessage.error(e.message || '获取平台配置失败') } finally { loading.value = false } }
 const save = async item => { saving.value = true; try { const res = await api.put(`/system/registration-platforms/${item.code}`, { name: item.name, enabled: item.enabled, baseUrl: item.baseUrl, apiKey: item.apiKey }); const updated = (res.data || []).find(entry => entry.code === item.code); if (updated) Object.assign(item, updated); ElMessage.success('平台配置已保存') } catch (e) { ElMessage.error(e.message || '保存平台配置失败') } finally { saving.value = false } }
+const formatDateTime = value => value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '-'
+const openRentals = item => { rentalsPlatform.value = item; rentalsPage.value = 1; rentalsVisible.value = true; loadRentals() }
+const loadRentals = async () => { if (!rentalsPlatform.value) return; rentalsLoading.value = true; try { const res = await api.get(`/system/registration-platforms/${rentalsPlatform.value.code}/rentals`, { params: { page: rentalsPage.value, limit: rentalsLimit.value } }); const data = res.data || {}; rentals.value = data.data || []; rentalsTotal.value = Number(data.total || rentals.value.length) } catch (e) { ElMessage.error(e.message || '获取历史租赁失败') } finally { rentalsLoading.value = false } }
 onMounted(load)
 </script>
 
 <style scoped>
-.platform-page { min-height: 100%; }.page-card { margin-bottom: 16px; }.page-heading { display:flex; justify-content:space-between; align-items:center; }.page-heading h3 { margin:0 0 6px; font-size:18px; }.page-heading p { margin:0; color:var(--muted,#9aa2af); font-size:13px; }.platform-card { margin-bottom:16px; max-width:900px; }.card-header { display:flex; justify-content:space-between; align-items:center; }.code { margin-left:10px; color:#9aa2af; font-size:12px; }.platform-form { max-width:700px; }.hint { color:#9aa2af; font-size:12px; line-height:1.6; }.ddd-form { margin-top:18px; }.ddd-form :deep(.el-checkbox) { width:72px; margin-right:8px; }
+.platform-page { min-height: 100%; }.page-card { margin-bottom: 16px; }.page-heading { display:flex; justify-content:space-between; align-items:center; }.page-heading h3 { margin:0 0 6px; font-size:18px; }.page-heading p { margin:0; color:var(--muted,#9aa2af); font-size:13px; }.platform-card { margin-bottom:16px; max-width:900px; }.card-header { display:flex; justify-content:space-between; align-items:center; }.code { margin-left:10px; color:#9aa2af; font-size:12px; }.platform-form { max-width:700px; }.hint { color:#9aa2af; font-size:12px; line-height:1.6; }.rentals-pager { display:flex; justify-content:flex-end; margin-top:18px; }.ddd-form { margin-top:18px; }.ddd-form :deep(.el-checkbox) { width:72px; margin-right:8px; }
 </style>
