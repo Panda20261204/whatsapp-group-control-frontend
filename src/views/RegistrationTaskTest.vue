@@ -77,7 +77,7 @@ let stepStartedAt = 0
 const stepStartedAtByKey = reactive({})
 let pendingStepStartedAt = 0
 const steps = [
-  { key: 'prepare', title: '准备云手机', description: '关机并确认设备', status: '准备中', detail: '本平台先关闭容器内在线设备，然后确认已有未注册云手机可用于本次任务。', subject: 'cloudphone.v1.provider.cmd.container.device.power.set' },
+  { key: 'prepare', title: '准备云手机', description: '关机并确认设备', status: '准备中', detail: '本平台先关闭容器内在线且环境有效的设备，然后确认已有环境有效云手机可用于本次任务。', subject: 'cloudphone.v1.provider.cmd.container.device.power.set' },
   { key: 'request-number', title: '请求平台号码', description: '本平台请求注册平台', status: '待请求', detail: '状态同步发现未注册云手机后，本平台请求注册平台号码。', subject: 'registration.platform.rent' },
   { key: 'register', title: '下发注册', description: '云手机开始注册', status: '待下发', detail: '设备开机后，本平台向指定容器下发 device.register.start。', subject: 'cloudphone.v1.provider.cmd.container.device.register.start' },
   { key: 'otp-request', title: '请求验证码', description: '云手机请求验证码', status: '待请求', detail: '云手机注册过程中向本平台请求验证码，平台持续 90 秒获取验证码。', subject: 'cloudphone.v1.provider.req.container.otp.get' },
@@ -119,19 +119,21 @@ const currentConditions = computed(() => {
   const hasNumber = Boolean(form.phoneNumber)
   const hasOTP = Boolean(form.otp)
   const hasDeviceOnline = selectedDevice.value?.deviceStatus === 'online'
+  const hasValidEnvironment = selectedDevice.value?.environmentStatus === 'valid'
   const containerConditions = [
     { label: '已选择容器', ready: hasContainer },
     { label: '容器已配置 Provider', ready: hasProvider }
   ]
   const deviceCondition = { label: form.taskType === 'account_recovery' ? '已选择登出设备序列号' : '已回传未注册设备序列号', ready: Boolean(form.serialNumber) }
+  const environmentCondition = { label: '环境检测有效', ready: hasValidEnvironment }
   const onlineCondition = { label: '设备已开机', ready: hasDeviceOnline }
   if (form.taskType === 'account_recovery') return [...containerConditions, deviceCondition, onlineCondition]
   if (activeStep.value === 0) return containerConditions
-  if (activeStep.value === 1) return [...containerConditions, deviceCondition, onlineCondition]
-  if (activeStep.value === 2) return [...containerConditions, deviceCondition, onlineCondition, { label: '已取得平台注册号码', ready: hasNumber }]
-  if (activeStep.value === 3) return [...containerConditions, deviceCondition, onlineCondition, { label: '已取得平台注册号码', ready: hasNumber }]
-  if (activeStep.value === 4) return [...containerConditions, { label: '云手机已请求验证码', ready: true }, deviceCondition, onlineCondition, { label: '已取得平台注册号码', ready: hasNumber }, { label: '已取得验证码', ready: hasOTP }]
-  return [...containerConditions, deviceCondition, onlineCondition]
+  if (activeStep.value === 1) return [...containerConditions, deviceCondition, environmentCondition, onlineCondition]
+  if (activeStep.value === 2) return [...containerConditions, deviceCondition, environmentCondition, onlineCondition, { label: '已取得平台注册号码', ready: hasNumber }]
+  if (activeStep.value === 3) return [...containerConditions, deviceCondition, environmentCondition, onlineCondition, { label: '已取得平台注册号码', ready: hasNumber }]
+  if (activeStep.value === 4) return [...containerConditions, { label: '云手机已请求验证码', ready: true }, deviceCondition, environmentCondition, onlineCondition, { label: '已取得平台注册号码', ready: hasNumber }, { label: '已取得验证码', ready: hasOTP }]
+  return [...containerConditions, deviceCondition, environmentCondition, onlineCondition]
 })
 const missingConditions = computed(() => currentConditions.value.filter(item => !item.ready).map(item => item.label))
 const canProceed = computed(() => missingConditions.value.length === 0)
@@ -149,7 +151,7 @@ const fetchUnregisteredDevices = async (silent = false) => {
   if (!form.containerNumber) { unregisteredDevices.value = []; form.serialNumber = ''; return }
   devicesLoading.value = true
   try {
-    const res = await api.get('/devices/list', { params: { containerNumber: form.containerNumber, wsStatus: form.taskType === 'account_recovery' ? 'logout' : 'unregistered', page: 1, page_size: 100 } })
+    const res = await api.get('/devices/list', { params: { containerNumber: form.containerNumber, wsStatus: form.taskType === 'account_recovery' ? 'logout' : 'unregistered', environmentStatus: 'valid', page: 1, page_size: 100 } })
     unregisteredDevices.value = res.data?.data || []
     if (form.serialNumber && !unregisteredDevices.value.some(item => item.serialNumber === form.serialNumber)) form.serialNumber = ''
   } catch (e) { if (!silent) ElMessage.error(e.message || '获取未注册设备失败') } finally { devicesLoading.value = false }

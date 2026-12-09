@@ -473,6 +473,13 @@
                                 <span v-else style="color:#999;font-size:12px;">-</span>
                             </template>
                         </el-table-column>
+                        <el-table-column label="步骤" width="100" fixed="right" align="center">
+                            <template #default="{ row }">
+                                <el-button type="primary" link size="small" @click="openSessionSteps(row)">
+                                    查看步骤
+                                </el-button>
+                            </template>
+                        </el-table-column>
                     </el-table>
 
                     <div style="margin-top:10px;display:flex;justify-content:flex-end;">
@@ -632,6 +639,57 @@
                 <el-button type="primary" @click="refreshDetail">刷新</el-button>
             </template>
         </el-dialog>
+        <!-- 会话步骤详情 -->
+        <el-dialog v-model="showSessionStepsDialog" title="养号会话步骤详情" width="900px"
+            append-to-body :close-on-click-modal="false">
+            <div v-if="selectedSessionStep" v-loading="sessionStepsLoading">
+                <el-descriptions :column="3" border size="small" style="margin-bottom:18px;">
+                    <el-descriptions-item label="养号账号">{{ selectedSessionStep.nurtureAcc || '-' }}</el-descriptions-item>
+                    <el-descriptions-item label="新号账号">{{ selectedSessionStep.newAcc || '-' }}</el-descriptions-item>
+                    <el-descriptions-item label="状态">
+                        <el-tag :type="getSessionStatusType(selectedSessionStep.status)" size="small">
+                            {{ getSessionStatusLabel(selectedSessionStep.status) }}
+                        </el-tag>
+                    </el-descriptions-item>
+                    <el-descriptions-item label="开始时间">{{ formatTime(selectedSessionStep.startedAt) }}</el-descriptions-item>
+                    <el-descriptions-item label="最后活跃">{{ formatTime(selectedSessionStep.lastTime || selectedSessionStep.lastActivityAt) }}</el-descriptions-item>
+                    <el-descriptions-item label="完成时间">{{ formatTime(selectedSessionStep.completedAt) }}</el-descriptions-item>
+                </el-descriptions>
+
+                <el-steps :active="getSessionStepActive(selectedSessionStep)" finish-status="success" align-center>
+                    <el-step title="准备会话" description="完成账号配对与会话创建" />
+                    <el-step title="消息交互" description="按任务配置发送和接收消息" />
+                    <el-step title="双向确认" description="双方均成功发送消息" />
+                    <el-step title="完成" description="会话结束并记录结果" />
+                </el-steps>
+
+                <div style="margin-top:20px; padding:10px 14px; background:#f5f7fa; border-radius:4px; font-size:13px;">
+                    <span>当前步骤：</span>
+                    <el-tag size="small" :type="selectedSessionStep.status === 'failed' ? 'danger' : 'primary'">
+                        {{ getSessionStepLabel(selectedSessionStep) }}
+                    </el-tag>
+                    <span style="margin-left:16px;">消息数：{{ selectedSessionStep.chatCount || selectedSessionStep.messageCount || sessionStepMessages.length }}</span>
+                    <span v-if="selectedSessionStep.endReason" style="margin-left:16px;color:#f56c6c;">原因：{{ selectedSessionStep.endReason }}</span>
+                </div>
+
+                <div style="margin-top:18px; font-weight:bold;">步骤消息记录</div>
+                <el-table :data="sessionStepMessages" border size="small" max-height="300" style="margin-top:8px;">
+                    <el-table-column prop="fromAccount" label="发送方" width="150" />
+                    <el-table-column prop="toAccount" label="接收方" width="150" />
+                    <el-table-column prop="content" label="消息内容" min-width="220" show-overflow-tooltip />
+                    <el-table-column prop="status" label="状态" width="100">
+                        <template #default="{ row }">{{ getMessageStatusLabel(row.status) }}</template>
+                    </el-table-column>
+                    <el-table-column prop="sentAt" label="发送时间" width="165">
+                        <template #default="{ row }">{{ formatTime(row.sentAt) }}</template>
+                    </el-table-column>
+                </el-table>
+                <el-empty v-if="sessionStepMessages.length === 0" description="暂无步骤消息记录" />
+            </div>
+            <template #footer>
+                <el-button @click="showSessionStepsDialog = false">关闭</el-button>
+            </template>
+        </el-dialog>
         <!-- 修改新号冷却弹窗 -->
         <el-dialog v-model="showEditNewCooldownDialog" title="修改新号冷却" width="400px">
             <el-form label-width="120px">
@@ -736,6 +794,9 @@ const detailLoading = ref(false)
 const sessions = ref([])
 const detailMessages = ref([])
 const detailTimer = ref(null)
+const showSessionStepsDialog = ref(false)
+const selectedSessionStep = ref(null)
+const sessionStepsLoading = ref(false)
 
 // 会话分页
 const sessionPage = ref(1)
@@ -883,6 +944,27 @@ const getMessageStatusType = (status) => {
 const getMessageStatusLabel = (status) => {
     const map = { queued: '云手机排队中', sent: '已发送', delivered: '已送达', read: '已读', failed: '失败' }
     return map[status] || status
+}
+
+const sessionStepMessages = computed(() => detailMessages.value || [])
+const getSessionStatusLabel = (status) => ({
+    active: '进行中', running: '进行中', completed: '已完成', failed: '失败', stopped: '已停止'
+}[status] || status || '未知')
+const getSessionStatusType = (status) => ({
+    active: 'warning', running: 'warning', completed: 'success', failed: 'danger', stopped: 'info'
+}[status] || 'info')
+const getSessionStepActive = (session) => {
+    if (session.status === 'completed') return 4
+    if (session.status === 'failed' || session.status === 'stopped') return session.messageCount || session.chatCount ? 3 : 1
+    if ((session.messageCount || session.chatCount || 0) > 0) return 2
+    return 1
+}
+const getSessionStepLabel = (session) => {
+    if (session.status === 'completed') return '已完成'
+    if (session.status === 'failed') return '执行失败'
+    if (session.status === 'stopped') return '已停止'
+    if ((session.messageCount || session.chatCount || 0) > 0) return '消息交互'
+    return '准备会话'
 }
 
 const isCooldownActive = (cooldownAt) => {
@@ -1189,6 +1271,23 @@ const selectSession = (session) => {
     messageTotal.value = 0
     detailMessages.value = []
     fetchTaskDetail()
+}
+
+const openSessionSteps = async (session) => {
+    selectedSessionStep.value = { ...session }
+    showSessionStepsDialog.value = true
+    sessionStepsLoading.value = true
+    currentSessionId.value = session.id
+    currentSessionInfo.value = session
+    messagePage.value = 1
+    messageTotal.value = 0
+    try {
+        await fetchTaskDetail()
+        const refreshed = sessions.value.find(item => String(item.id) === String(session.id))
+        if (refreshed) selectedSessionStep.value = { ...selectedSessionStep.value, ...refreshed }
+    } finally {
+        sessionStepsLoading.value = false
+    }
 }
 
 const closeDetail = () => {
