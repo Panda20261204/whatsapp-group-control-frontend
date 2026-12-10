@@ -244,6 +244,12 @@ const routes = [
         component: () => import("@/views/PlatformSettings.vue"),
         meta: { title: "RentWS", icon: Connection, roles: [1], group: "devices", menuParent: "platform-maintenance" },
       },
+      {
+        path: "platform-settings/smsman",
+        name: "SMSManSettings",
+        component: () => import("@/views/PlatformSettings.vue"),
+        meta: { title: "SMS-Man", icon: Connection, roles: [1], group: "devices", menuParent: "platform-maintenance", platformCode: "smsman" },
+      },
     ],
   },
 ];

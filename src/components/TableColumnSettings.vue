@@ -1,0 +1,245 @@
+<template>
+  <div v-if="tables.length" class="table-column-settings">
+    <el-popover v-model:visible="visible" placement="bottom-end" :width="360" trigger="click">
+      <template #reference>
+        <el-button class="table-column-settings__button" size="small" plain>
+          <el-icon><Setting /></el-icon>
+          列设置
+        </el-button>
+      </template>
+
+      <div class="table-column-settings__panel">
+        <div class="table-column-settings__title">表格列设置</div>
+        <el-select v-if="tables.length > 1" v-model="selectedTableKey" class="table-column-settings__select" size="small">
+          <el-option v-for="table in tables" :key="table.key" :label="table.label" :value="table.key" />
+        </el-select>
+        <div class="table-column-settings__tip">拖动调整顺序，取消勾选可隐藏字段</div>
+
+        <div class="table-column-settings__list">
+          <div
+            v-for="column in selectedTable?.columns || []"
+            :key="column.key"
+            class="table-column-settings__item"
+            draggable="true"
+            @dragstart="startDrag(column.key)"
+            @dragover.prevent
+            @drop="dropColumn(column.key)"
+          >
+            <el-icon class="table-column-settings__drag"><Rank /></el-icon>
+            <el-checkbox
+              :model-value="column.visible"
+              :disabled="column.required"
+              @change="toggleColumn(column.key, $event)"
+            >
+              {{ column.label || '未命名字段' }}
+            </el-checkbox>
+          </div>
+        </div>
+
+        <div class="table-column-settings__footer">
+          <span>设置自动保存在当前浏览器</span>
+          <el-button size="small" @click="restoreDefaults">恢复默认</el-button>
+        </div>
+      </div>
+    </el-popover>
+  </div>
+</template>
+
+<script setup>
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { Rank, Setting } from '@element-plus/icons-vue'
+
+const route = useRoute()
+const tables = ref([])
+const selectedTableKey = ref('')
+const visible = ref(false)
+const draggingKey = ref('')
+const observer = ref(null)
+const defaultColumnsCache = new Map()
+let scanTimer = 0
+let applying = false
+
+const userKey = computed(() => {
+  try {
+    const user = JSON.parse(localStorage.getItem('userInfo') || '{}')
+    return user.id || user.username || 'anonymous'
+  } catch {
+    return 'anonymous'
+  }
+})
+
+const selectedTable = computed(() => tables.value.find(table => table.key === selectedTableKey.value) || tables.value[0])
+
+const storageKey = (table) => `table-columns:${userKey.value}:${table.key}`
+
+const readSaved = (table, defaults) => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey(table)) || 'null')
+    if (!saved || !Array.isArray(saved.order)) return defaults
+    const byKey = new Map(defaults.map(column => [column.key, column]))
+    const order = saved.order.filter(key => byKey.has(key))
+    defaults.forEach(column => {
+      if (!order.includes(column.key)) order.push(column.key)
+    })
+    return order.map(key => ({
+      ...byKey.get(key),
+      visible: saved.hidden?.includes(key) ? false : byKey.get(key).visible !== false
+    }))
+  } catch {
+    return defaults
+  }
+}
+
+const saveTable = (table) => {
+  localStorage.setItem(storageKey(table), JSON.stringify({
+    order: table.columns.map(column => column.key),
+    hidden: table.columns.filter(column => !column.visible).map(column => column.key)
+  }))
+}
+
+const getLabel = (header) => header.querySelector('.cell')?.textContent?.trim() || header.textContent?.trim() || `字段${header.cellIndex + 1}`
+
+const getHeaders = (tableElement) => {
+  const wrapperHeaders = [...tableElement.querySelectorAll('.el-table__header-wrapper thead tr:first-child > th')]
+  if (wrapperHeaders.length) return wrapperHeaders
+  return [...tableElement.querySelectorAll('.el-table__fixed-header-wrapper thead tr:first-child > th')]
+}
+
+const scanTables = () => {
+  if (!document.body) return
+  const next = [...document.querySelectorAll('.el-table')]
+    .filter(table => table.querySelector('.el-table__header-wrapper th, .el-table__fixed-header-wrapper th'))
+    .map((element, index) => {
+      const headers = getHeaders(element)
+      const labels = headers.map(getLabel)
+      const pageKey = route.path || 'page'
+      const key = `${pageKey}:table-${index}`
+      const currentDefaults = headers.map((header, headerIndex) => ({
+        key: [...header.classList].find(name => name.startsWith('el-table_') && name.includes('_column_')) || `${headerIndex}:${labels[headerIndex]}`,
+        label: header.classList.contains('el-table-column--selection') ? '选择' : labels[headerIndex],
+        required: header.classList.contains('el-table-column--selection') || header.classList.contains('el-table-column--expand'),
+        visible: true,
+        className: [...header.classList].find(name => name.startsWith('el-table_') && name.includes('_column_'))
+      }))
+      if (!defaultColumnsCache.has(key)) defaultColumnsCache.set(key, currentDefaults)
+      const initialDefaults = defaultColumnsCache.get(key)
+      const knownClasses = new Set(initialDefaults.map(column => column.className))
+      const defaults = [
+        ...initialDefaults.map(column => {
+          const current = currentDefaults.find(item => item.className === column.className)
+          return current ? { ...column, label: current.label, className: current.className } : column
+        }),
+        ...currentDefaults.filter(column => !knownClasses.has(column.className))
+      ]
+      const table = { key, label: labels.filter(Boolean).slice(0, 3).join(' / ') || `表格${index + 1}`, element, columns: readSaved({ key }, defaults) }
+      applyTable(table)
+      return table
+    })
+
+  tables.value = next
+  if (!selectedTableKey.value || !next.some(table => table.key === selectedTableKey.value)) selectedTableKey.value = next[0]?.key || ''
+}
+
+const applyTable = (table) => {
+  if (!table?.element) return
+  applying = true
+  const columns = table.columns
+  const classToColumn = new Map(columns.filter(column => column.className).map(column => [column.className, column]))
+  const orderedClassNames = columns.map(column => column.className).filter(Boolean)
+  const allTables = table.element.querySelectorAll('table')
+  allTables.forEach(innerTable => {
+    innerTable.querySelectorAll('tr').forEach(row => {
+      const cells = [...row.children]
+      const mapped = cells.map(cell => ({ cell, column: [...cell.classList].map(className => classToColumn.get(className)).find(Boolean) }))
+      mapped.forEach(({ cell, column }) => {
+        if (column) cell.style.display = column.visible ? '' : 'none'
+      })
+      if (mapped.some(item => item.column) && mapped.length > 1) {
+        const ordered = orderedClassNames
+          .map(className => mapped.find(item => item.column?.className === className)?.cell)
+          .filter(Boolean)
+        const rest = mapped.filter(item => !item.column).map(item => item.cell)
+        ordered.concat(rest).forEach(cell => row.appendChild(cell))
+      }
+    })
+  })
+  window.setTimeout(() => { applying = false }, 0)
+}
+
+const updateSelected = (columns) => {
+  const table = selectedTable.value
+  if (!table) return
+  table.columns = columns
+  saveTable(table)
+  applyTable(table)
+}
+
+const toggleColumn = (key, value) => {
+  const table = selectedTable.value
+  if (!table) return
+  updateSelected(table.columns.map(column => column.key === key ? { ...column, visible: value } : column))
+}
+
+const startDrag = (key) => { draggingKey.value = key }
+
+const dropColumn = (targetKey) => {
+  const table = selectedTable.value
+  if (!table || !draggingKey.value || draggingKey.value === targetKey) return
+  const columns = [...table.columns]
+  const from = columns.findIndex(column => column.key === draggingKey.value)
+  const to = columns.findIndex(column => column.key === targetKey)
+  if (from < 0 || to < 0) return
+  const [moved] = columns.splice(from, 1)
+  columns.splice(to, 0, moved)
+  draggingKey.value = ''
+  updateSelected(columns)
+}
+
+const restoreDefaults = () => {
+  const table = selectedTable.value
+  if (!table) return
+  localStorage.removeItem(storageKey(table))
+  scanTables()
+}
+
+const scheduleScan = () => {
+  window.clearTimeout(scanTimer)
+  scanTimer = window.setTimeout(scanTables, 180)
+}
+
+watch(() => route.fullPath, scheduleScan)
+watch(() => selectedTableKey.value, scheduleScan)
+
+onMounted(() => {
+  scheduleScan()
+  observer.value = new MutationObserver(() => {
+    if (!applying) scheduleScan()
+  })
+  observer.value.observe(document.body, { childList: true, subtree: true })
+})
+
+onBeforeUnmount(() => {
+  window.clearTimeout(scanTimer)
+  observer.value?.disconnect()
+})
+</script>
+
+<style scoped>
+.table-column-settings { position:fixed; top:98px; right:38px; z-index:1000; }
+.table-column-settings__button { border-color:#dfe4ee; background:#fff; color:#596273; box-shadow:0 2px 8px rgba(31,42,68,.06); }
+.table-column-settings__button .el-icon { margin-right:5px; }
+.table-column-settings__panel { color:#303641; }
+.table-column-settings__title { font-weight:650; font-size:14px; margin-bottom:10px; }
+.table-column-settings__select { width:100%; margin-bottom:10px; }
+.table-column-settings__tip { color:#929aaa; font-size:12px; margin-bottom:8px; }
+.table-column-settings__list { max-height:330px; overflow:auto; border:1px solid #edf0f5; border-radius:6px; padding:4px 8px; }
+.table-column-settings__item { display:flex; align-items:center; min-height:34px; cursor:grab; border-bottom:1px dashed #f0f2f5; }
+.table-column-settings__item:last-child { border-bottom:0; }
+.table-column-settings__drag { color:#aeb6c4; margin-right:7px; }
+.table-column-settings__item :deep(.el-checkbox) { flex:1; margin-right:0; }
+.table-column-settings__footer { display:flex; align-items:center; justify-content:space-between; margin-top:12px; color:#98a0ad; font-size:11px; }
+:global(.dark) .table-column-settings__button { background:#242830; border-color:#3b4350; color:#d7dce5; }
+:global(.dark) .table-column-settings__panel { color:#e5e8ee; }
+:global(.dark) .table-column-settings__list { border-color:#3b4350; }
+</style>

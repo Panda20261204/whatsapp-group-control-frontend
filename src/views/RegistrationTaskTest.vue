@@ -12,7 +12,8 @@
         <el-form-item label="任务类型" required><el-select v-model="form.taskType" style="width:180px" @change="handleTaskTypeChange"><el-option label="新号注册" value="new_registration" /><el-option label="老号找回" value="account_recovery" /></el-select></el-form-item>
         <el-form-item label="云手机平台" required><el-select v-model="form.provider" placeholder="先选择云手机平台" style="width:180px" :loading="containersLoading" @change="handleProviderChange"><el-option v-for="item in cloudphoneProviders" :key="item" :label="item" :value="item" /></el-select></el-form-item>
         <el-form-item label="容器编号" required><el-select v-model="form.containerNumber" placeholder="选择容器" style="width:180px" :loading="containersLoading" :disabled="!form.provider" @change="handleContainerChange"><el-option v-for="item in filteredContainers" :key="item.containerNumber" :label="item.containerNumber" :value="item.containerNumber" /></el-select></el-form-item>
-        <el-form-item label="注册平台"><el-select v-model="form.platform" style="width:180px"><el-option label="RentWS" value="rentws" /><el-option label="其他平台" value="other" /></el-select></el-form-item>
+        <el-form-item label="注册平台"><el-select v-model="form.platform" style="width:180px" :loading="registrationPlatformsLoading" @change="handleRegistrationPlatformChange"><el-option v-for="item in registrationPlatforms" :key="item.code" :label="item.name" :value="item.code" /></el-select></el-form-item>
+        <el-form-item v-if="form.platform === 'smsman'" label="国家" required><el-select v-model="form.countryId" style="width:220px" :loading="smsmanCountriesLoading" placeholder="选择国家"><el-option v-for="item in smsmanCountries" :key="item.id" :label="`${item.title}（可用 ${item.available} 个${item.price != null ? `，价格 ${formatSMSManPrice(item.price)}` : ''}）`" :value="item.id" /></el-select></el-form-item>
         <el-form-item label="云手机平台"><el-input :model-value="selectedContainer?.provider || ''" placeholder="选择容器后自动显示" style="width:220px" readonly /></el-form-item>
         <el-form-item label="设备序列号"><el-select v-model="form.serialNumber" placeholder="可选择未注册设备跳过创建" style="width:220px" :loading="devicesLoading" :disabled="!form.containerNumber || devicesLoading" @change="handleSerialChange" clearable><el-option v-for="item in unregisteredDevices" :key="item.serialNumber" :label="item.serialNumber" :value="item.serialNumber" /></el-select></el-form-item>
         <el-form-item label="平台返回号码"><el-input v-model="form.phoneNumber" placeholder="可手动填写；留空时点击按钮请求平台号码" style="width:220px" clearable /></el-form-item>
@@ -55,13 +56,17 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { CircleCheck, Monitor, Warning } from '@element-plus/icons-vue'
 import api from '@/api'
 
-const form = reactive({ taskType: 'new_registration', platform: 'rentws', provider: '', containerNumber: '', serialNumber: '', phoneNumber: '', otp: '' })
+const form = reactive({ taskType: 'new_registration', platform: 'rentws', countryId: null, provider: '', containerNumber: '', serialNumber: '', phoneNumber: '', otp: '' })
 // 升级缓存版本，避免旧版流程状态（尤其是失效 taskId）阻塞真实测试。
 const flowCacheKey = 'registration-flow-test-cache-v2'
 const containers = ref([])
 const unregisteredDevices = ref([])
 const containersLoading = ref(false)
 const devicesLoading = ref(false)
+const registrationPlatforms = ref([])
+const registrationPlatformsLoading = ref(false)
+const smsmanCountries = ref([])
+const smsmanCountriesLoading = ref(false)
 const activeStep = ref(0)
 const logs = ref([])
 const lastError = ref('')
@@ -118,6 +123,7 @@ const currentConditions = computed(() => {
   const hasProvider = Boolean(selectedContainer.value?.provider?.trim())
   const hasNumber = Boolean(form.phoneNumber)
   const hasOTP = Boolean(form.otp)
+  const hasSMSManCountry = form.platform !== 'smsman' || Boolean(form.countryId)
   const hasDeviceOnline = selectedDevice.value?.deviceStatus === 'online'
   const hasValidEnvironment = selectedDevice.value?.environmentStatus === 'valid'
   const containerConditions = [
@@ -129,7 +135,7 @@ const currentConditions = computed(() => {
   const onlineCondition = { label: '设备已开机', ready: hasDeviceOnline }
   if (form.taskType === 'account_recovery') return [...containerConditions, deviceCondition, onlineCondition]
   if (activeStep.value === 0) return containerConditions
-  if (activeStep.value === 1) return [...containerConditions, deviceCondition, environmentCondition, onlineCondition]
+  if (activeStep.value === 1) return [...containerConditions, { label: '已选择 SMS-Man 国家', ready: hasSMSManCountry }, deviceCondition, environmentCondition, onlineCondition]
   if (activeStep.value === 2) return [...containerConditions, deviceCondition, environmentCondition, onlineCondition, { label: '已取得平台注册号码', ready: hasNumber }]
   if (activeStep.value === 3) return [...containerConditions, deviceCondition, environmentCondition, onlineCondition, { label: '已取得平台注册号码', ready: hasNumber }]
   if (activeStep.value === 4) return [...containerConditions, { label: '云手机已请求验证码', ready: true }, deviceCondition, environmentCondition, onlineCondition, { label: '已取得平台注册号码', ready: hasNumber }, { label: '已取得验证码', ready: hasOTP }]
@@ -157,6 +163,9 @@ const fetchUnregisteredDevices = async (silent = false) => {
   } catch (e) { if (!silent) ElMessage.error(e.message || '获取未注册设备失败') } finally { devicesLoading.value = false }
 }
 const handleProviderChange = () => { form.containerNumber = ''; form.serialNumber = ''; unregisteredDevices.value = []; activeStep.value = 0 }
+const formatSMSManPrice = value => value && typeof value === 'object' ? (value.cost ?? value.price ?? '-') : (value ?? '-')
+const loadSMSManCountries = async () => { smsmanCountriesLoading.value = true; try { const res = await api.get('/system/registration-platforms/smsman/options'); smsmanCountries.value = res.data || []; if (!smsmanCountries.value.some(item => item.id === form.countryId)) form.countryId = null } catch (e) { ElMessage.error(e.message || '获取 SMS-Man 国家库存失败') } finally { smsmanCountriesLoading.value = false } }
+const handleRegistrationPlatformChange = async () => { form.countryId = null; smsmanCountries.value = []; if (form.platform === 'smsman') await loadSMSManCountries(); if (!form.phoneNumber) activeStep.value = Math.min(activeStep.value, 1) }
 const handleContainerChange = async () => { form.serialNumber = ''; activeStep.value = 0; await fetchUnregisteredDevices() }
 const handleTaskTypeChange = async () => { form.serialNumber = ''; form.phoneNumber = ''; form.otp = ''; activeStep.value = form.taskType === 'account_recovery' ? 2 : 0; await fetchUnregisteredDevices() }
 const handleSerialChange = value => { if (value && selectedContainer.value?.provider) activeStep.value = form.taskType === 'account_recovery' ? 2 : 1 }
@@ -186,7 +195,7 @@ const startOrRefresh = async () => {
   starting.value = true
   try {
     if (!sessionId.value) {
-      const created = await api.post('/registration/test-sessions', { taskType: form.taskType, containerNumber: form.containerNumber, serialNumber: form.serialNumber, provider: form.provider, platform: form.platform })
+      const created = await api.post('/registration/test-sessions', { taskType: form.taskType, containerNumber: form.containerNumber, serialNumber: form.serialNumber, provider: form.provider, platform: form.platform, ddd: form.platform === 'smsman' && form.countryId ? [form.countryId] : [] })
       sessionId.value = created.data?.sessionId
       if (!sessionId.value) throw new Error('创建临时流程会话失败')
       stopped.value = false; startStepTimer()
@@ -250,12 +259,14 @@ const resetFlow = async () => {
   if (stepTimer) clearInterval(stepTimer)
   if (sessionId.value) { try { await api.put(`/registration/test-sessions/${sessionId.value}/status`) } catch (_) {} }
   sessionId.value = ''; polling.value = false; stopped.value = false; lastError.value = ''; stepStartedAt = 0; stepElapsedSeconds.value = 0; Object.keys(stepStartedAtByKey).forEach(key => delete stepStartedAtByKey[key]); activeStep.value = 0; logs.value = []
-  form.taskType = 'new_registration'; form.phoneNumber = ''; form.serialNumber = ''; form.otp = ''
+  form.taskType = 'new_registration'; form.platform = 'rentws'; form.countryId = null; form.phoneNumber = ''; form.serialNumber = ''; form.otp = ''; smsmanCountries.value = []
   localStorage.removeItem(flowCacheKey)
   ElMessage.success('流程缓存已清除')
 }
 onMounted(async () => {
   restoreFlow()
+  registrationPlatformsLoading.value = true
+  try { const res = await api.get('/system/registration-platforms'); registrationPlatforms.value = (res.data || []).filter(item => item.enabled); if (!registrationPlatforms.value.some(item => item.code === form.platform)) form.platform = registrationPlatforms.value[0]?.code || 'rentws'; if (form.platform === 'smsman') await loadSMSManCountries() } catch (e) { ElMessage.error(e.message || '获取平台注册配置失败') } finally { registrationPlatformsLoading.value = false }
   await fetchContainers()
   if (form.containerNumber) await fetchUnregisteredDevices()
   // 静默刷新只同步容器和设备状态，不自动推进当前手动流程步骤。
@@ -267,7 +278,7 @@ onMounted(async () => {
 })
 watch([form, sessionId, activeStep, logs, stopped], persistFlow, { deep: true })
 watch(activeStep, () => { if (sessionId.value && !stopped.value) { resetStepTimer(); persistFlow() } })
-watch(() => [form.provider, form.containerNumber, form.serialNumber, form.phoneNumber, form.otp], () => {
+watch(() => [form.provider, form.containerNumber, form.serialNumber, form.phoneNumber, form.otp, form.countryId], () => {
   if (starting.value || polling.value || stopped.value) return
   // 清空前置参数时自动回退到对应步骤；注册结果页保留最终结果，不因输入框仍有值回退。
   if (!form.containerNumber || !form.provider) {
