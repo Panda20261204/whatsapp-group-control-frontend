@@ -192,9 +192,10 @@ const startOrRefresh = async () => {
       stopped.value = false; startStepTimer()
     }
     if (activeStep.value === 0) {
-      await api.post(`/registration/test-sessions/${sessionId.value}/prepare`)
+      const prepared = await api.post(`/registration/test-sessions/${sessionId.value}/prepare`)
       await fetchUnregisteredDevices(); if (form.serialNumber) activeStep.value = 1
-      logs.value.push({ time: new Date().toLocaleTimeString(), text: '已执行准备云手机：完成在线设备关机检查', subject: currentSubject.value })
+      const shutdownRequired = prepared.data?.shutdownRequired
+      logs.value.push({ time: new Date().toLocaleTimeString(), text: shutdownRequired === false ? '已执行准备云手机：目标设备已开机或在线名额未满，跳过关机' : '已执行准备云手机：完成在线设备关机检查', subject: currentSubject.value })
     } else if (activeStep.value === 1) {
       if (form.phoneNumber) { activeStep.value = 2 } else { const body = await api.post(`/registration/test-sessions/${sessionId.value}/rent`); form.phoneNumber = body.data?.detail?.number || ''; if (!form.phoneNumber) throw new Error('注册平台没有返回号码'); activeStep.value = 2 }
       logs.value.push({ time: new Date().toLocaleTimeString(), text: `已执行请求平台号码，获得 ${form.phoneNumber}`, subject: currentSubject.value })
