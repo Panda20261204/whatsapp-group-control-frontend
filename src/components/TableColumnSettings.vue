@@ -58,6 +58,7 @@ const draggingKey = ref('')
 const observer = ref(null)
 const buttonStyle = ref({ top: '98px', right: '38px' })
 const defaultColumnsCache = new Map()
+const appliedSignatures = new Map()
 let scanTimer = 0
 let applying = false
 
@@ -125,25 +126,39 @@ const scanTables = () => {
       const labels = headers.map(getLabel)
       const pageKey = route.path || 'page'
       const key = `${pageKey}:table-${index}`
-      const currentDefaults = headers.map((header, headerIndex) => ({
-        key: [...header.classList].find(name => name.startsWith('el-table_') && name.includes('_column_')) || `${headerIndex}:${labels[headerIndex]}`,
-        label: header.classList.contains('el-table-column--selection') ? '选择' : labels[headerIndex],
+      const labelIndexes = new Map()
+      const currentDefaults = headers.map((header, headerIndex) => {
+        const label = labels[headerIndex] || '字段'
+        const occurrence = labelIndexes.get(label) || 0
+        labelIndexes.set(label, occurrence + 1)
+        return {
+        // Element Plus 的 el-table_*_column_* 会随着组件重新挂载变化，不能作为持久化键。
+        // 页面路径 + 标题稳定，className 仅用于当前 DOM 的隐藏和排序。
+        key: `${label}:${occurrence}`,
+        label: header.classList.contains('el-table-column--selection') ? '选择' : label,
         required: header.classList.contains('el-table-column--selection') || header.classList.contains('el-table-column--expand'),
         visible: true,
         className: [...header.classList].find(name => name.startsWith('el-table_') && name.includes('_column_'))
-      }))
+        }
+      })
       if (!defaultColumnsCache.has(key)) defaultColumnsCache.set(key, currentDefaults)
       const initialDefaults = defaultColumnsCache.get(key)
-      const knownClasses = new Set(initialDefaults.map(column => column.className))
+      const knownKeys = new Set(initialDefaults.map(column => column.key))
       const defaults = [
         ...initialDefaults.map(column => {
-          const current = currentDefaults.find(item => item.className === column.className)
+          const current = currentDefaults.find(item => item.key === column.key)
           return current ? { ...column, label: current.label, className: current.className } : column
         }),
-        ...currentDefaults.filter(column => !knownClasses.has(column.className))
+        ...currentDefaults.filter(column => !knownKeys.has(column.key))
       ]
       const table = { key, label: labels.filter(Boolean).slice(0, 3).join(' / ') || `表格${index + 1}`, element, columns: readSaved({ key }, defaults) }
-      applyTable(table)
+      // 数据刷新只会改变单元格内容，不需要再次改写表格 DOM。
+      // 只有列顺序或显示状态变化时才应用，避免 Element Plus 重新计算行高和列宽。
+      const signature = table.columns.map(column => `${column.key}:${column.visible ? 1 : 0}`).join('|')
+      if (appliedSignatures.get(key) !== signature) {
+        applyTable(table)
+        appliedSignatures.set(key, signature)
+      }
       return table
     })
 
