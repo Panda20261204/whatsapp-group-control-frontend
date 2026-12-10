@@ -5,8 +5,9 @@
       <el-button type="primary" @click="showCreateDialog = true">
         <el-icon>
           <Plus />
-        </el-icon> 创建互聊任务
+        </el-icon> 创建{{ chatMode === 'device' ? '真机' : '网页' }}互聊任务
       </el-button>
+      <el-button v-if="chatMode === 'device'" @click="$router.push('/chat/device/test')">流程测试</el-button>
       <el-button @click="fetchTasks">
         <el-icon>
           <Refresh />
@@ -26,14 +27,14 @@
     <!-- 任务列表 -->
     <el-table :data="tasks" v-loading="loading" border>
       <el-table-column prop="name" label="任务名称" width="140" />
-      <el-table-column prop="accountGroup" label="账号分组" width="120">
+      <el-table-column :prop="chatMode === 'device' ? 'containers' : 'accountGroup'" :label="chatMode === 'device' ? '容器' : '账号分组'" width="160">
         <template #default="{ row }">
           <el-tag size="small" type="primary">
-            {{ row.accountGroup || '-' }}
+            {{ chatMode === 'device' ? ((row.containers || []).join(',') || '-') : (row.accountGroup || '-') }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="参与账号" min-width="200">
+      <el-table-column :label="chatMode === 'device' ? '参与WS号码' : '参与账号'" min-width="200">
         <template #default="{ row }">
           <el-tag v-for="(acc, index) in row.accounts.slice(0, 5)" :key="acc" size="small" style="margin:2px">
             {{ acc }}
@@ -105,7 +106,7 @@
     <!-- ========================================== -->
     <!-- 创建任务对话框 -->
     <!-- ========================================== -->
-    <el-dialog v-model="showCreateDialog" title="创建互聊任务" width="680px" :close-on-click-modal="false"
+    <el-dialog v-model="showCreateDialog" :title="`创建${chatMode === 'device' ? '真机' : '网页'}互聊任务`" width="680px" :close-on-click-modal="false"
       class="create-chat-dialog">
       <el-form :model="createForm" label-width="120px" label-position="right">
         <!-- 基本信息 -->
@@ -117,12 +118,18 @@
           <el-form-item label="任务名称" required>
             <el-input v-model="createForm.name" placeholder="请输入任务名称" size="large" />
           </el-form-item>
-          <el-form-item label="账号分组" required>
+          <el-form-item v-if="chatMode !== 'device'" label="账号分组" required>
             <el-select v-model="createForm.accountGroups" multiple placeholder="选择账号分组" style="width:100%" size="large">
               <el-option v-for="item in accountGroups" :key="item.name" :label="item.name + ' (' + item.count + '个)'"
                 :value="item.name" />
             </el-select>
             <div class="form-tip">可选择多个分组，所有账号合并参与互聊</div>
+          </el-form-item>
+          <el-form-item v-else label="云手机容器" required>
+            <el-select v-model="createForm.containers" multiple collapse-tags placeholder="选择容器" style="width:100%" size="large">
+              <el-option v-for="item in containers" :key="item.containerNumber" :label="`${item.containerNumber}（可用 ${item.availableSlots ?? 0} 台）`" :value="item.containerNumber" />
+            </el-select>
+            <div class="form-tip">真机互聊直接使用容器内环境有效、WS 状态正常的云手机，不读取网页账号表。</div>
           </el-form-item>
           <el-form-item label="消息语言">
             <el-radio-group v-model="createForm.language" size="large">
@@ -292,8 +299,8 @@
         <!-- 基本信息 - 4列 -->
         <el-descriptions :column="4" border size="small">
           <el-descriptions-item label="任务名称">{{ detailTask.name }}</el-descriptions-item>
-          <el-descriptions-item label="账号分组">
-            <el-tag size="small" type="primary">{{ detailTask.accountGroup || '-' }}</el-tag>
+          <el-descriptions-item :label="chatMode === 'device' ? '容器' : '账号分组'">
+            <el-tag size="small" type="primary">{{ chatMode === 'device' ? ((detailTask.containers || []).join(',') || '-') : (detailTask.accountGroup || '-') }}</el-tag>
           </el-descriptions-item>
           <el-descriptions-item label="状态">
             <el-tag :type="getStatusType(detailTask.status)" size="small">
@@ -314,7 +321,7 @@
         <!-- ✅ 账号状态统计 -->
         <div
           style="margin-top:12px; display:flex; gap:16px; align-items:center; flex-wrap:wrap; padding: 8px 12px; background: #f8f9fa; border-radius: 4px; border: 1px solid #ebeef5; font-size: 13px;">
-          <span style="font-weight:bold; color:#606266;">账号统计:</span>
+          <span style="font-weight:bold; color:#606266;">{{ chatMode === 'device' ? 'WS号码统计:' : '账号统计:' }}</span>
           <span style="color:#606266;">总数: <strong>{{ detailTask.accounts?.length || 0 }}</strong></span>
           <span style="color:#67c23a;">🟢 在线: <strong>{{ onlineCount }}</strong></span>
           <span style="color:#f56c6c;">🚫 封禁: <strong>{{ bannedCount }}</strong></span>
@@ -730,6 +737,9 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Refresh, Search, Timer } from '@element-plus/icons-vue'
 import api from '@/api'
 import dayjs from 'dayjs'
+import { useRoute } from 'vue-router'
+const route = useRoute()
+const chatMode = computed(() => route.meta?.chatMode || 'web')
 const accountTaskTotalPairs = ref({})
 const searchChatAccount = ref('')
 const refreshAccountTimer = ref(null)
@@ -808,6 +818,7 @@ const accountUniquePairs = ref({})
 const tasks = ref([])
 const allAccounts = ref([])
 const accountGroups = ref([])
+const containers = ref([])
 const loading = ref(false)
 const total = ref(0)
 const page = ref(1)
@@ -944,6 +955,7 @@ const sortedManageAccounts = computed(() => {
 const createForm = reactive({
   name: '',
   accountGroups: [],
+  containers: [],
   language: 'pt',
   initiateRate: 60,
   minDelay: 3,
@@ -1299,8 +1311,30 @@ const fetchAccountGroups = async () => {
   } catch (error) { }
 }
 
+const fetchContainers = async () => {
+  try {
+    const res = await api.get('/containers/list')
+    if (res.code === 0) containers.value = res.data || []
+  } catch (error) { }
+}
+
 const fetchAccounts = async () => {
   try {
+    if (chatMode.value === 'device') {
+      const res = await api.get('/devices/list', { params: { page: 1, page_size: 1000 } })
+      if (res.code === 0) {
+        const data = Array.isArray(res.data) ? res.data : (res.data?.data || [])
+        allAccounts.value = data.map(device => ({
+          account: device.wsNumber,
+          status: device.deviceStatus === 'online' ? 'online' : 'offline',
+          isLogin: device.deviceStatus === 'online',
+          containerNumber: device.containerNumber,
+          wsStatus: device.wsStatus,
+          environmentStatus: device.environmentStatus
+        })).filter(item => item.account)
+      }
+      return
+    }
     const res = await api.get('/whatsapp/accounts/list')
     if (res.code === 0) {
       let data = res.data
@@ -1333,8 +1367,12 @@ const handleCreate = async () => {
     ElMessage.warning('请输入任务名称')
     return
   }
-  if (!createForm.accountGroups || createForm.accountGroups.length === 0) {
+  if (chatMode.value !== 'device' && (!createForm.accountGroups || createForm.accountGroups.length === 0)) {
     ElMessage.warning('请选择账号分组')
+    return
+  }
+  if (chatMode.value === 'device' && createForm.containers.length === 0) {
+    ElMessage.warning('请选择云手机容器')
     return
   }
   if (createForm.minDelay > createForm.maxDelay) {
@@ -1354,13 +1392,16 @@ const handleCreate = async () => {
   try {
     const res = await api.post('/chat/tasks', {
       ...createForm,
-      accountGroup: createForm.accountGroups.join(',')
+      executionMode: chatMode.value,
+      accountGroup: createForm.accountGroups.join(','),
+      containers: createForm.containers
     })
     if (res.code === 0) {
       ElMessage.success('任务创建成功')
       showCreateDialog.value = false
       createForm.name = ''
       createForm.accountGroups = []
+      createForm.containers = []
       fetchTasks()
     }
   } catch (error) {
@@ -1587,7 +1628,8 @@ const closeDetail = () => {
 
 // ============ 生命周期 ============
 onMounted(() => {
-  fetchAccountGroups()
+  if (chatMode.value === 'device') fetchContainers()
+  else fetchAccountGroups()
   fetchAccounts()
   fetchTasks()
 })

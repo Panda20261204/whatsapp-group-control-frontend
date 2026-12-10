@@ -6,6 +6,12 @@
     <el-card v-for="item in platforms" :key="item.code" class="platform-card" v-loading="loading">
       <template #header><div class="card-header"><div><b>{{ item.name }}</b><span class="code">{{ item.code }}</span></div><el-switch v-model="item.enabled" active-text="启用" /></div></template>
       <el-form label-width="100px" class="platform-form">
+        <el-form-item v-if="item.code === 'rentws'" label="账户余额">
+          <span class="balance-value" v-if="!item.balanceLoading && item.balance !== null">{{ item.balance }}{{ item.balanceCurrency ? ` ${item.balanceCurrency}` : '' }}</span>
+          <span class="hint" v-else-if="item.balanceLoading">正在获取余额...</span>
+          <span class="hint" v-else>暂未获取</span>
+          <el-button link type="primary" :loading="item.balanceLoading" @click="loadBalance(item)">刷新余额</el-button>
+        </el-form-item>
         <el-form-item label="平台地址"><el-input v-model="item.baseUrl" placeholder="https://..." /></el-form-item>
         <el-form-item label="API Key"><el-input v-model="item.apiKey" type="text" placeholder="请输入 API Key" /><div class="hint">当前密钥明文显示，保存后立即生效。</div></el-form-item>
         <el-form-item><el-button type="primary" :loading="saving" @click="save(item)">保存配置</el-button></el-form-item>
@@ -33,7 +39,9 @@ import { Refresh } from '@element-plus/icons-vue'
 import api from '@/api'
 
 const platforms = ref([]); const loading = ref(false); const saving = ref(false); const rentalsVisible = ref(false); const rentalsLoading = ref(false); const rentals = ref([]); const rentalsTotal = ref(0); const rentalsPage = ref(1); const rentalsLimit = ref(20); const rentalsPlatform = ref(null)
-const load = async () => { loading.value = true; try { const res = await api.get('/system/registration-platforms'); platforms.value = res.data || [] } catch (e) { ElMessage.error(e.message || '获取平台配置失败') } finally { loading.value = false } }
+const normalizeBalance = data => { const root = data?.data && typeof data.data === 'object' ? data.data : data || {}; const value = root.balance ?? root.amount ?? root.credits ?? root.data?.balance; return { value: value === undefined || value === null ? null : value, currency: root.currency || root.unit || root.data?.currency || '' } }
+const loadBalance = async item => { item.balanceLoading = true; try { const res = await api.get(`/system/registration-platforms/${item.code}/balance`); const balance = normalizeBalance(res.data); item.balance = balance.value; item.balanceCurrency = balance.currency } catch (e) { item.balance = null; item.balanceCurrency = ''; ElMessage.error(e.message || '获取平台余额失败') } finally { item.balanceLoading = false } }
+const load = async () => { loading.value = true; try { const res = await api.get('/system/registration-platforms'); platforms.value = (res.data || []).map(item => ({ ...item, balance: null, balanceCurrency: '', balanceLoading: false })); platforms.value.filter(item => item.code === 'rentws').forEach(loadBalance) } catch (e) { ElMessage.error(e.message || '获取平台配置失败') } finally { loading.value = false } }
 const save = async item => { saving.value = true; try { const res = await api.put(`/system/registration-platforms/${item.code}`, { name: item.name, enabled: item.enabled, baseUrl: item.baseUrl, apiKey: item.apiKey }); const updated = (res.data || []).find(entry => entry.code === item.code); if (updated) Object.assign(item, updated); ElMessage.success('平台配置已保存') } catch (e) { ElMessage.error(e.message || '保存平台配置失败') } finally { saving.value = false } }
 const formatDateTime = value => value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '-'
 const openRentals = item => { rentalsPlatform.value = item; rentalsPage.value = 1; rentalsVisible.value = true; loadRentals() }
@@ -42,5 +50,5 @@ onMounted(load)
 </script>
 
 <style scoped>
-.platform-page { min-height: 100%; }.page-card { margin-bottom: 16px; }.page-heading { display:flex; justify-content:space-between; align-items:center; }.page-heading h3 { margin:0 0 6px; font-size:18px; }.page-heading p { margin:0; color:var(--muted,#9aa2af); font-size:13px; }.platform-card { margin-bottom:16px; max-width:900px; }.card-header { display:flex; justify-content:space-between; align-items:center; }.code { margin-left:10px; color:#9aa2af; font-size:12px; }.platform-form { max-width:700px; }.hint { color:#9aa2af; font-size:12px; line-height:1.6; }.rentals-pager { display:flex; justify-content:flex-end; margin-top:18px; }.ddd-form { margin-top:18px; }.ddd-form :deep(.el-checkbox) { width:72px; margin-right:8px; }
+.platform-page { min-height: 100%; }.page-card { margin-bottom: 16px; }.page-heading { display:flex; justify-content:space-between; align-items:center; }.page-heading h3 { margin:0 0 6px; font-size:18px; }.page-heading p { margin:0; color:var(--muted,#9aa2af); font-size:13px; }.platform-card { margin-bottom:16px; max-width:900px; }.card-header { display:flex; justify-content:space-between; align-items:center; }.code { margin-left:10px; color:#9aa2af; font-size:12px; }.platform-form { max-width:700px; }.hint { color:#9aa2af; font-size:12px; line-height:1.6; }.balance-value { margin-right:14px; color:#303133; font-size:18px; font-weight:600; }.rentals-pager { display:flex; justify-content:flex-end; margin-top:18px; }.ddd-form { margin-top:18px; }.ddd-form :deep(.el-checkbox) { width:72px; margin-right:8px; }
 </style>

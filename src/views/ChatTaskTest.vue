@@ -1,0 +1,73 @@
+<template>
+  <div class="flow-page">
+    <el-card class="page-card">
+      <div class="heading">
+        <div><h3>真机互聊流程测试</h3><p>不创建互聊任务，直接使用云手机真实发送双方消息。</p></div>
+        <div class="actions"><el-button @click="$router.push('/chat/device')">返回真机互聊任务</el-button><el-button @click="reset">重置流程</el-button></div>
+      </div>
+    </el-card>
+    <el-card class="page-card">
+      <el-form :model="form" inline label-width="90px">
+        <el-form-item label="云手机平台"><el-select v-model="form.provider" placeholder="选择平台" @change="loadDevices"><el-option v-for="item in providers" :key="item" :label="item" :value="item" /></el-select></el-form-item>
+        <el-form-item label="容器编号"><el-select v-model="form.container" placeholder="选择容器" :disabled="!form.provider" @change="loadDevices"><el-option v-for="item in filteredContainers" :key="item.containerNumber" :label="item.containerNumber" :value="item.containerNumber" /></el-select></el-form-item>
+        <el-form-item label="发送方"><el-select v-model="form.senderId" placeholder="选择设备" @change="syncDevices"><el-option v-for="item in readyDevices" :key="item.id" :label="`${item.wsNumber}（${item.serialNumber}）`" :value="item.id" /></el-select></el-form-item>
+        <el-form-item label="接收方"><el-select v-model="form.receiverId" placeholder="选择设备"><el-option v-for="item in readyDevices.filter(x => x.id !== form.senderId)" :key="item.id" :label="`${item.wsNumber}（${item.serialNumber}）`" :value="item.id" /></el-select></el-form-item>
+      </el-form>
+      <el-alert v-if="!readyDevices.length" title="没有可测试设备：需要环境有效、设备在线且 WS 状态正常。" type="warning" :closable="false" show-icon />
+    </el-card>
+    <el-card class="page-card flow-card">
+      <el-steps :active="activeStep" finish-status="success" align-center>
+        <el-step title="选择设备" description="选择平台、容器和双方设备" />
+        <el-step title="发送方消息" description="发送方真实发送" />
+        <el-step title="接收方消息" description="接收方真实发送" />
+        <el-step title="完成" description="查看异步回执" />
+      </el-steps>
+      <div class="content">
+        <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon />
+        <el-input v-model="form.content" type="textarea" :rows="3" placeholder="测试消息内容" />
+        <div class="buttons">
+          <el-button type="primary" :disabled="!canSend || activeStep !== 0" :loading="sending" @click="sendMessage('sender')">执行发送方消息</el-button>
+          <el-button type="primary" :disabled="!canSend || activeStep !== 1" :loading="sending" @click="sendMessage('receiver')">执行接收方消息</el-button>
+          <el-button v-if="lastMessageId" @click="queryReceipt">查询异步回执</el-button>
+        </div>
+        <el-timeline v-if="logs.length"><el-timeline-item v-for="item in logs" :key="item.time" :timestamp="item.time">{{ item.text }}</el-timeline-item></el-timeline>
+        <el-empty v-else description="选择双方设备后，按步骤手动执行" />
+      </div>
+    </el-card>
+  </div>
+</template>
+
+<script setup>
+import { computed, onMounted, reactive, ref } from 'vue'
+import { ElMessage } from 'element-plus'
+import api from '@/api'
+
+const containers = ref([])
+const devices = ref([])
+const activeStep = ref(0)
+const sending = ref(false)
+const error = ref('')
+const lastMessageId = ref('')
+const logs = ref([])
+const form = reactive({ provider: '', container: '', senderId: '', receiverId: '', content: '你好，这是一次真机互聊测试。' })
+const providers = computed(() => [...new Set(containers.value.map(x => String(x.provider || '').trim()).filter(Boolean))])
+const filteredContainers = computed(() => containers.value.filter(x => x.provider === form.provider))
+const readyDevices = computed(() => devices.value.filter(x => x.environmentStatus === 'valid' && x.deviceStatus === 'online' && ['normal', 'registered'].includes(x.wsStatus) && x.wsNumber))
+const canSend = computed(() => Boolean(form.senderId && form.receiverId && form.content.trim()))
+const loadContainers = async () => { const res = await api.get('/containers/list'); containers.value = res.data || [] }
+const loadDevices = async () => { form.senderId = ''; form.receiverId = ''; devices.value = []; if (!form.container) return; const res = await api.get('/devices/list', { params: { containerNumber: form.container, provider: form.provider, page: 1, page_size: 100 }}); devices.value = res.data?.data || [] }
+const syncDevices = () => { if (form.receiverId === form.senderId) form.receiverId = '' }
+const sendMessage = async role => {
+  const id = role === 'sender' ? form.senderId : form.receiverId
+  const receiver = role === 'sender' ? devices.value.find(x => x.id === form.receiverId)?.wsNumber : devices.value.find(x => x.id === form.senderId)?.wsNumber
+  sending.value = true; error.value = ''
+  try { const res = await api.post(`/devices/${id}/message`, { receiverNumber: receiver, content: form.content }); lastMessageId.value = res.data?.messageId || ''; activeStep.value = role === 'sender' ? 1 : 2; logs.value.push({ time: new Date().toLocaleTimeString(), text: `${role === 'sender' ? '发送方' : '接收方'}已发布消息，等待云手机异步回执` }); ElMessage.success('消息已发布') } catch (e) { error.value = e.message || '消息发送失败' } finally { sending.value = false }
+}
+const queryReceipt = async () => { if (!lastMessageId.value) return; const res = await api.get(`/devices/messages/${lastMessageId.value}/status`); const receipt = res.data || {}; logs.value.push({ time: new Date().toLocaleTimeString(), text: `异步回执：${receipt.status || '未收到'}` }); if (receipt.status === 'sent') activeStep.value = Math.max(activeStep.value, 3) }
+const reset = () => { Object.assign(form, { provider: '', container: '', senderId: '', receiverId: '', content: '你好，这是一次真机互聊测试。' }); devices.value = []; activeStep.value = 0; lastMessageId.value = ''; logs.value = []; error.value = '' }
+onMounted(() => loadContainers().catch(e => { error.value = e.message || '加载容器失败' }))
+</script>
+
+<style scoped>
+.page-card{margin-bottom:16px}.heading{display:flex;justify-content:space-between;align-items:center}.heading h3{margin:0 0 6px}.heading p{margin:0;color:#8b95a5;font-size:13px}.actions{display:flex;gap:8px}.flow-card{min-height:480px}.content{max-width:820px;margin:48px auto 0}.buttons{display:flex;justify-content:center;gap:12px;margin:24px 0}.el-alert{margin:12px 0}
+</style>
