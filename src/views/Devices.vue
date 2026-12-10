@@ -42,8 +42,8 @@
               <el-option label="未开始" value="not_started" /><el-option label="检测中" value="checking" /><el-option label="有效" value="valid" /><el-option label="无效" value="invalid" />
             </el-select>
             <el-button type="primary" @click="fetchDevices">查询</el-button>
-            <el-dropdown split-button type="danger" @click="handleBatchDelete('banned')" @command="handleBatchDelete">
-              批量删除
+            <el-dropdown type="danger" @command="handleBatchDelete">
+              <el-button type="danger">批量删除<el-icon class="el-icon--right"><ArrowDown /></el-icon></el-button>
               <template #dropdown>
                 <el-dropdown-menu>
                   <el-dropdown-item command="banned">删除全部封禁设备</el-dropdown-item>
