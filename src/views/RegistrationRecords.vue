@@ -1,0 +1,51 @@
+<template>
+  <div class="records-page">
+    <el-card class="page-card">
+      <div class="page-toolbar">
+        <div><h3>注册记录</h3><p>独立查看所有真机注册任务的注册明细，不修改任务状态。</p></div>
+        <el-button @click="fetchRecords"><el-icon><Refresh /></el-icon>刷新</el-button>
+      </div>
+    </el-card>
+    <el-card>
+      <el-form :inline="true" class="filters" @submit.prevent="fetchRecords">
+        <el-form-item label="设备序列号"><el-input v-model="filters.deviceSerial" clearable placeholder="搜索设备序列号" /></el-form-item>
+        <el-form-item label="状态"><el-select v-model="filters.status" clearable placeholder="全部状态"><el-option label="排队中" value="queued" /><el-option label="进行中" value="in_progress" /><el-option label="已完成" value="completed" /><el-option label="失败" value="failed" /></el-select></el-form-item>
+        <el-form-item><el-button type="primary" @click="search">查询</el-button><el-button @click="reset">重置</el-button></el-form-item>
+      </el-form>
+      <el-table :data="records" v-loading="loading" stripe>
+        <el-table-column prop="taskId" label="任务ID" min-width="220" show-overflow-tooltip />
+        <el-table-column prop="taskType" label="注册类型" width="110"><template #default="{ row }">{{ taskTypeLabel(row.taskType) }}</template></el-table-column>
+        <el-table-column prop="platform" label="注册平台" width="110" />
+        <el-table-column prop="deviceSerial" label="设备序列号" min-width="180" />
+        <el-table-column prop="number" label="注册号码" min-width="145" />
+        <el-table-column prop="otp" label="验证码" width="100" />
+        <el-table-column prop="currentStep" label="当前步骤" min-width="150" />
+        <el-table-column prop="status" label="状态" width="100"><template #default="{ row }"><el-tag :type="statusType(row.status)">{{ statusLabel(row.status) }}</el-tag></template></el-table-column>
+        <el-table-column prop="errorMessage" label="错误描述" min-width="220" show-overflow-tooltip />
+        <el-table-column label="创建时间" min-width="170"><template #default="{ row }">{{ formatTime(row.createdAt) }}</template></el-table-column>
+        <el-table-column label="更新时间" min-width="170"><template #default="{ row }">{{ formatTime(row.updatedAt) }}</template></el-table-column>
+      </el-table>
+      <div class="pager"><el-pagination v-model:current-page="page" v-model:page-size="pageSize" :page-sizes="[10,20,50,100]" :total="total" layout="total, sizes, prev, pager, next, jumper" @size-change="fetchRecords" @current-change="fetchRecords" /></div>
+    </el-card>
+  </div>
+</template>
+
+<script setup>
+import { onMounted, reactive, ref } from 'vue'
+import { ElMessage } from 'element-plus'
+import { Refresh } from '@element-plus/icons-vue'
+import api from '@/api'
+
+const records = ref([]); const total = ref(0); const page = ref(1); const pageSize = ref(20); const loading = ref(false)
+const filters = reactive({ deviceSerial: '', status: '' })
+const fetchRecords = async () => { loading.value = true; try { const res = await api.get('/registration/records', { params: { ...filters, page: page.value, page_size: pageSize.value } }); records.value = res.data?.data || []; total.value = res.data?.total || 0 } catch (e) { ElMessage.error(e.message || '获取注册记录失败') } finally { loading.value = false } }
+const search = () => { page.value = 1; fetchRecords() }
+const reset = () => { filters.deviceSerial = ''; filters.status = ''; search() }
+const taskTypeLabel = value => ({ new_registration: '新号注册', account_recovery: '老号找回' }[value] || value || '-')
+const statusLabel = value => ({ queued: '排队中', in_progress: '进行中', completed: '已完成', failed: '失败' }[value] || value || '未知')
+const statusType = value => ({ completed: 'success', failed: 'danger', in_progress: 'primary', queued: 'info' }[value] || 'info')
+const formatTime = value => value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '-'
+onMounted(fetchRecords)
+</script>
+
+<style scoped>.records-page{min-height:100%}.page-card{margin-bottom:16px}.page-toolbar{display:flex;align-items:center;justify-content:space-between}.page-toolbar h3{margin:0 0 6px;font-size:18px}.page-toolbar p{margin:0;color:var(--muted,#9aa2af);font-size:13px}.filters{margin-bottom:4px}.pager{display:flex;justify-content:flex-end;margin-top:18px}</style>

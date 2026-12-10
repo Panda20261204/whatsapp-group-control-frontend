@@ -1,5 +1,5 @@
 <template>
-  <div v-if="tables.length" class="table-column-settings">
+  <div v-if="tables.length" class="table-column-settings" :style="buttonStyle">
     <el-popover v-model:visible="visible" placement="bottom-end" :width="360" trigger="click">
       <template #reference>
         <el-button class="table-column-settings__button" size="small" plain>
@@ -46,7 +46,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { Rank, Setting } from '@element-plus/icons-vue'
 
@@ -56,6 +56,7 @@ const selectedTableKey = ref('')
 const visible = ref(false)
 const draggingKey = ref('')
 const observer = ref(null)
+const buttonStyle = ref({ top: '98px', right: '38px' })
 const defaultColumnsCache = new Map()
 let scanTimer = 0
 let applying = false
@@ -70,6 +71,15 @@ const userKey = computed(() => {
 })
 
 const selectedTable = computed(() => tables.value.find(table => table.key === selectedTableKey.value) || tables.value[0])
+
+const updateButtonPosition = () => {
+  const rect = selectedTable.value?.element?.getBoundingClientRect?.()
+  if (!rect || rect.width === 0) return
+  buttonStyle.value = {
+    top: `${Math.max(76, rect.top + 8)}px`,
+    right: `${Math.max(12, window.innerWidth - rect.right + 12)}px`
+  }
+}
 
 const storageKey = (table) => `table-columns:${userKey.value}:${table.key}`
 
@@ -139,6 +149,7 @@ const scanTables = () => {
 
   tables.value = next
   if (!selectedTableKey.value || !next.some(table => table.key === selectedTableKey.value)) selectedTableKey.value = next[0]?.key || ''
+  nextTick(updateButtonPosition)
 }
 
 const applyTable = (table) => {
@@ -147,6 +158,16 @@ const applyTable = (table) => {
   const columns = table.columns
   const classToColumn = new Map(columns.filter(column => column.className).map(column => [column.className, column]))
   const orderedClassNames = columns.map(column => column.className).filter(Boolean)
+
+  // Element Plus 会同时渲染主表、固定列和表体节点，直接按列 class
+  // 统一处理，避免只隐藏表头或只隐藏当前可见区域。
+  columns.forEach(column => {
+    if (!column.className) return
+    table.element.querySelectorAll(`.${column.className}`).forEach(cell => {
+      cell.style.display = column.visible ? '' : 'none'
+    })
+  })
+
   const allTables = table.element.querySelectorAll('table')
   allTables.forEach(innerTable => {
     innerTable.querySelectorAll('tr').forEach(row => {
@@ -209,7 +230,10 @@ const scheduleScan = () => {
 }
 
 watch(() => route.fullPath, scheduleScan)
-watch(() => selectedTableKey.value, scheduleScan)
+watch(() => selectedTableKey.value, () => {
+  scheduleScan()
+  nextTick(updateButtonPosition)
+})
 
 onMounted(() => {
   scheduleScan()
@@ -217,16 +241,20 @@ onMounted(() => {
     if (!applying) scheduleScan()
   })
   observer.value.observe(document.body, { childList: true, subtree: true })
+  window.addEventListener('scroll', updateButtonPosition, true)
+  window.addEventListener('resize', updateButtonPosition)
 })
 
 onBeforeUnmount(() => {
   window.clearTimeout(scanTimer)
   observer.value?.disconnect()
+  window.removeEventListener('scroll', updateButtonPosition, true)
+  window.removeEventListener('resize', updateButtonPosition)
 })
 </script>
 
 <style scoped>
-.table-column-settings { position:fixed; top:98px; right:38px; z-index:1000; }
+.table-column-settings { position:fixed; z-index:1000; transition:top .12s ease, right .12s ease; }
 .table-column-settings__button { border-color:#dfe4ee; background:#fff; color:#596273; box-shadow:0 2px 8px rgba(31,42,68,.06); }
 .table-column-settings__button .el-icon { margin-right:5px; }
 .table-column-settings__panel { color:#303641; }
