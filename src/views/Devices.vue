@@ -42,8 +42,15 @@
               <el-option label="未开始" value="not_started" /><el-option label="检测中" value="checking" /><el-option label="有效" value="valid" /><el-option label="无效" value="invalid" />
             </el-select>
             <el-button type="primary" @click="fetchDevices">查询</el-button>
-            <el-button type="danger" @click="deleteBannedDevices">批量删除封禁</el-button>
-            <el-button type="danger" plain @click="deleteInvalidEnvironmentDevices">批量删除无效环境</el-button>
+            <el-dropdown split-button type="danger" @click="handleBatchDelete('banned')" @command="handleBatchDelete">
+              批量删除
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item command="banned">删除全部封禁设备</el-dropdown-item>
+                  <el-dropdown-item command="invalid-environment">删除全部无效环境设备</el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
           </div>
           <el-table :data="devices" v-loading="loading" @selection-change="selectedDevices = $event">
             <el-table-column type="selection" width="48" />
@@ -51,6 +58,7 @@
             <el-table-column prop="containerNumber" label="容器编号" min-width="130" />
             <el-table-column label="代理分组" min-width="140"><template #default="{ row }"><span>{{ containerByNumber(row.containerNumber)?.proxyGroups?.[0] || '-' }}</span></template></el-table-column>
             <el-table-column prop="wsNumber" label="WS号码" min-width="150"><template #default="{row}">{{ row.wsNumber || '-' }}</template></el-table-column>
+            <el-table-column prop="twoFactorPassword" label="两步认证密码" width="140"><template #default="{ row }">{{ row.twoFactorPassword || '-' }}</template></el-table-column>
             <el-table-column prop="wsStatus" label="WS状态" width="100"><template #default="{ row }"><el-tag :type="row.wsStatus === 'banned' ? 'danger' : row.wsStatus === 'appealing' ? 'warning' : row.wsStatus === 'muted' ? 'warning' : row.wsStatus === 'logout' ? 'warning' : row.wsStatus === 'unregistered' ? 'info' : 'success'">{{ row.wsStatus === 'banned' ? '封禁' : row.wsStatus === 'appealing' ? '申诉中' : row.wsStatus === 'muted' ? '禁言' : row.wsStatus === 'logout' ? '登出' : row.wsStatus === 'unregistered' ? '未注册' : '正常' }}</el-tag></template></el-table-column>
             <el-table-column prop="wsRegisteredAt" label="WS注册时间" min-width="170"><template #default="{ row }">{{ formatDateTime(row.wsRegisteredAt) }}</template></el-table-column>
             <el-table-column prop="mutedAt" label="禁言时间" min-width="170"><template #default="{ row }">{{ formatDateTime(row.mutedAt) }}</template></el-table-column>
@@ -59,7 +67,7 @@
             <el-table-column prop="environmentStatus" label="环境检测" width="110"><template #default="{ row }"><el-tag :type="environmentStatusType(row.environmentStatus)">{{ environmentStatusLabel(row.environmentStatus) }}</el-tag></template></el-table-column>
             <el-table-column prop="deviceStatus" label="设备状态" width="110"><template #default="{ row }"><el-tag :type="row.deviceStatus === 'online' ? 'success' : 'info'">{{ row.deviceStatus === 'online' ? '已开机' : '已关机' }}</el-tag></template></el-table-column>
             <el-table-column prop="webStatus" label="网页状态" width="100"><template #default="{ row }"><el-tag :type="row.webStatus === 'linked' ? 'success' : 'info'">{{ row.webStatus === 'linked' ? '已关联' : '未关联' }}</el-tag></template></el-table-column>
-            <el-table-column label="操作" width="420" fixed="right"><template #default="{ row }"><el-button link type="info" @click="openMatchRecords(row)">匹配记录</el-button><el-button v-if="row.wsStatus === 'banned'" link type="warning" @click="appealDevice(row)">申诉</el-button><el-button link type="primary" :disabled="row.environmentStatus !== 'valid'" :title="row.environmentStatus !== 'valid' ? '环境检测有效后才能开关机' : ''" @click="togglePower(row)">{{ row.deviceStatus === 'online' ? '关机' : '开机' }}</el-button><el-button link type="success" :disabled="!canSendMessage(row)" @click="openMessage(row)">发消息</el-button><el-button v-if="canDeleteDevice(row)" link type="danger" @click="deleteDevice(row)">删除</el-button></template></el-table-column>
+            <el-table-column label="操作" width="500" fixed="right"><template #default="{ row }"><el-button link type="info" @click="openMatchRecords(row)">匹配记录</el-button><el-button v-if="row.wsStatus === 'banned'" link type="warning" @click="appealDevice(row)">申诉</el-button><el-button v-if="!row.twoFactorPassword" link type="warning" @click="setTwoFactor(row)">两步认证</el-button><el-button link type="primary" :disabled="row.environmentStatus !== 'valid'" :title="row.environmentStatus !== 'valid' ? '环境检测有效后才能开关机' : ''" @click="togglePower(row)">{{ row.deviceStatus === 'online' ? '关机' : '开机' }}</el-button><el-button link type="success" :disabled="!canSendMessage(row)" @click="openMessage(row)">发消息</el-button><el-button v-if="canDeleteDevice(row)" link type="danger" @click="deleteDevice(row)">删除</el-button></template></el-table-column>
           </el-table>
           <div class="pager"><el-pagination v-model:current-page="devicePage" v-model:page-size="devicePageSize" :page-sizes="[10, 20, 50, 100]" :total="deviceTotal" layout="total, sizes, prev, pager, next, jumper" @size-change="fetchDevices" @current-change="fetchDevices" /></div>
         </main>
@@ -125,7 +133,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Connection, Delete, Edit, Folder, Plus, Refresh } from '@element-plus/icons-vue'
+import { ArrowDown, Connection, Delete, Edit, Folder, Plus, Refresh } from '@element-plus/icons-vue'
 import api from '@/api'
 
 const loading = ref(false); const detailLoading = ref(false); const silentRefreshing = ref(false); let silentRefreshTimer
@@ -158,6 +166,14 @@ const deleteContainer = async item => { const number = item.containerNumber || i
 const togglePower = async row => { if (row.environmentStatus !== 'valid') { ElMessage.warning('环境检测未通过，只有环境有效的设备才能开关机'); return } try { await api.put(`/devices/${row.id}/power`, null, { params: { status: row.deviceStatus === 'online' ? 'offline' : 'online' } }); ElMessage.success('设备命令已发布'); fetchDevices() } catch (e) { ElMessage.error(e.message || '发布设备命令失败') } }
 const canSendMessage = row => Boolean(row.wsNumber && row.deviceStatus === 'online')
 const canDeleteDevice = row => ['banned', 'unregistered', 'logout'].includes(row.wsStatus)
+const setTwoFactor = async row => {
+  try {
+    await ElMessageBox.confirm(`确定为设备 ${row.serialNumber} 设置两步认证吗？密码由系统随机生成，并在云手机确认成功后记录。`, '设置两步认证', { type: 'warning', confirmButtonText: '下发设置', cancelButtonText: '取消' })
+    await api.post(`/devices/${encodeURIComponent(row.id)}/two-factor`)
+    ElMessage.success('两步认证命令已发布，等待云手机异步确认')
+    await fetchDevices()
+  } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '设置两步认证失败') }
+}
 const appealDevice = async row => {
   try {
     await ElMessageBox.confirm(`确定向云手机下发设备 ${row.serialNumber} 的申诉命令吗？申诉结果将由云手机异步回传。`, '申诉云手机', { type: 'warning', confirmButtonText: '下发申诉', cancelButtonText: '取消' })
@@ -184,6 +200,7 @@ const waitForMessageReceipt = async messageId => { for (let i = 0; i < 120; i +=
 const sendMessage = async () => { if (!messageDevice.value || !messageForm.receiverNumber.trim() || !messageForm.content.trim()) { ElMessage.warning('请输入接收号码和消息内容'); return } messageLoading.value = true; messageReceiptCountdown.value = 60; try { const res = await api.post(`/devices/${messageDevice.value.id}/message`, { receiverNumber: messageForm.receiverNumber.trim(), content: messageForm.content.trim() }); const messageId = res.data?.messageId; if (!messageId) throw new Error('未获取到消息 ID'); const receipt = await waitForMessageReceipt(messageId); messageVisible.value = false; if (receipt.status === 'sent') await ElMessageBox.alert('云手机已确认消息发送成功。', '消息发送结果', { type: 'success', confirmButtonText: '确定' }); else if (receipt.status === 'failed') await ElMessageBox.alert(receipt.errorMessage || receipt.errorCode || '云手机发送失败', '消息发送结果', { type: 'error', confirmButtonText: '确定' }); else await ElMessageBox.alert('消息已下发，但 60 秒内未收到云手机回执，请稍后查看设备状态。', '消息发送结果', { type: 'warning', confirmButtonText: '确定' }) } catch (e) { ElMessage.error(e.message || '消息下发失败') } finally { messageLoading.value = false; messageReceiptCountdown.value = 0 } }
 const deleteBannedDevices = async () => { try { await ElMessageBox.confirm('确定向所有容器下发删除 WS 状态为封禁的云手机命令吗？删除结果将由云手机异步回传。', '批量删除封禁设备', { type: 'warning', confirmButtonText: '下发删除', cancelButtonText: '取消' }); const res = await api.post('/devices/batch-delete-banned'); ElMessage.success(`已下发 ${res.data?.deviceCount || 0} 台封禁设备的删除命令`); selectedDevices.value = []; await fetchDevices() } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '批量删除封禁设备失败') } }
 const deleteInvalidEnvironmentDevices = async () => { try { await ElMessageBox.confirm('确定向所有容器下发删除环境检测为无效的云手机命令吗？删除结果将由云手机异步回传。', '批量删除无效环境设备', { type: 'warning', confirmButtonText: '下发删除', cancelButtonText: '取消' }); const res = await api.post('/devices/batch-delete-invalid-environment'); ElMessage.success(`已下发 ${res.data?.deviceCount || 0} 台无效环境设备的删除命令`); selectedDevices.value = []; await fetchDevices() } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '批量删除无效环境设备失败') } }
+const handleBatchDelete = command => { if (command === 'invalid-environment') return deleteInvalidEnvironmentDevices(); return deleteBannedDevices() }
 const detailLabel = status => ({ queued: '队列中', in_progress: '进行中', completed: '已完成', failed: '失败' }[status] || status)
 const fetchMatchRecords = async () => { if (!matchDevice.value) return; matchLoading.value = true; try { const res = await api.get(`/devices/${encodeURIComponent(matchDevice.value.id)}/match-records`, { params: { page: matchPage.value, page_size: matchPageSize.value } }); matchRecords.value = res.data?.data || []; matchTotal.value = res.data?.total || 0; matchTotalMatches.value = res.data?.totalMatches || 0; matchUniquePartners.value = res.data?.uniquePartners || 0 } catch (e) { ElMessage.error(e.message || '获取匹配记录失败') } finally { matchLoading.value = false } }
 const openMatchRecords = async row => { matchDevice.value = row; matchPage.value = 1; matchTotalMatches.value = 0; matchUniquePartners.value = 0; matchVisible.value = true; await fetchMatchRecords() }
