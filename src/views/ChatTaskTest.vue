@@ -7,7 +7,7 @@
       </div>
     </el-card>
     <el-card class="page-card">
-      <el-form :model="form" inline label-width="90px">
+      <el-form :model="form" inline label-width="90px" class="flow-form">
         <el-form-item label="云手机平台"><el-select v-model="form.provider" placeholder="选择平台" @change="loadDevices"><el-option v-for="item in providers" :key="item" :label="item" :value="item" /></el-select></el-form-item>
         <el-form-item label="容器编号"><el-select v-model="form.container" placeholder="选择容器" :disabled="!form.provider" @change="loadDevices"><el-option v-for="item in filteredContainers" :key="item.containerNumber" :label="item.containerNumber" :value="item.containerNumber" /></el-select></el-form-item>
         <el-form-item label="发送方"><el-select v-model="form.senderId" placeholder="选择设备" @change="syncDevices"><el-option v-for="item in readyDevices" :key="item.id" :label="`${item.wsNumber}（${item.serialNumber}）`" :value="item.id" /></el-select></el-form-item>
@@ -54,7 +54,27 @@ const providers = computed(() => [...new Set(containers.value.map(x => String(x.
 const filteredContainers = computed(() => containers.value.filter(x => x.provider === form.provider))
 const readyDevices = computed(() => devices.value.filter(x => x.environmentStatus === 'valid' && x.deviceStatus === 'online' && ['normal', 'registered'].includes(x.wsStatus) && x.wsNumber))
 const canSend = computed(() => Boolean(form.senderId && form.receiverId && form.content.trim()))
-const loadContainers = async () => { const res = await api.get('/containers/list'); containers.value = res.data || [] }
+const loadContainers = async () => {
+  try {
+    const res = await api.get('/containers/list')
+    const list = Array.isArray(res.data) ? res.data : []
+    containers.value = list
+    // 容器配额事件尚未同步时，用设备状态中的 Provider/容器编号兜底，避免测试页没有任何选择项。
+    if (!list.length || !list.some(item => String(item.provider || '').trim())) {
+      const deviceRes = await api.get('/devices/list', { params: { page: 1, page_size: 100 } })
+      const fallback = deviceRes.data?.data || []
+      const unique = new Map()
+      fallback.forEach(device => {
+        const provider = String(device.provider || '').trim()
+        const containerNumber = String(device.containerNumber || '').trim()
+        if (provider && containerNumber) unique.set(`${provider}:${containerNumber}`, { provider, containerNumber, onlineCount: 0, onlineLimit: 0, availableSlots: 0 })
+      })
+      containers.value = [...unique.values()]
+    }
+  } catch (e) {
+    error.value = e.message || '加载云手机容器失败'
+  }
+}
 const loadDevices = async () => { form.senderId = ''; form.receiverId = ''; devices.value = []; if (!form.container) return; const res = await api.get('/devices/list', { params: { containerNumber: form.container, provider: form.provider, page: 1, page_size: 100 }}); devices.value = res.data?.data || [] }
 const syncDevices = () => { if (form.receiverId === form.senderId) form.receiverId = '' }
 const sendMessage = async role => {
@@ -69,5 +89,5 @@ onMounted(() => loadContainers().catch(e => { error.value = e.message || '加载
 </script>
 
 <style scoped>
-.page-card{margin-bottom:16px}.heading{display:flex;justify-content:space-between;align-items:center}.heading h3{margin:0 0 6px}.heading p{margin:0;color:#8b95a5;font-size:13px}.actions{display:flex;gap:8px}.flow-card{min-height:480px}.content{max-width:820px;margin:48px auto 0}.buttons{display:flex;justify-content:center;gap:12px;margin:24px 0}.el-alert{margin:12px 0}
+.page-card{margin-bottom:16px}.heading{display:flex;justify-content:space-between;align-items:center}.heading h3{margin:0 0 6px}.heading p{margin:0;color:#8b95a5;font-size:13px}.actions{display:flex;gap:8px}.flow-card{min-height:480px}.flow-form .el-select{width:220px}.flow-form .el-form-item:nth-child(3) .el-select,.flow-form .el-form-item:nth-child(4) .el-select{width:280px}.content{max-width:820px;margin:48px auto 0}.buttons{display:flex;justify-content:center;gap:12px;margin:24px 0}.el-alert{margin:12px 0}@media(max-width:900px){.flow-form .el-form-item,.flow-form .el-select,.flow-form .el-form-item:nth-child(3) .el-select,.flow-form .el-form-item:nth-child(4) .el-select{width:100%}}
 </style>
