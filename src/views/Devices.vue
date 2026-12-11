@@ -16,13 +16,15 @@
       <div class="management-split">
         <aside class="group-panel">
           <div class="group-panel-title"><span>容器编号</span><small>由云手机系统同步</small></div>
-          <button class="group-item" :class="{ active: !deviceFilters.containerNumber }" @click="selectContainer('')"><span class="group-item-main"><el-icon><Folder /></el-icon><span><strong>全部容器</strong><small v-if="allContainerSummary.onlineLimit > 0" class="container-capacity">在线 {{ allContainerSummary.onlineCount }}/{{ allContainerSummary.onlineLimit }} · <b>容量 {{ allContainerSummary.count }}/{{ allContainerSummary.count + allContainerSummary.availableSlots }}</b></small><small v-else class="container-capacity"><b>容量 {{ allContainerSummary.count }}/{{ allContainerSummary.count + allContainerSummary.availableSlots }}</b></small><small class="container-capacity">有效号码 {{ allContainerSummary.validNumberCount }}/{{ allContainerSummary.numberCount }}</small><small class="container-capacity">最后同步 {{ allContainerSummary.updatedAt ? formatDateTime(allContainerSummary.updatedAt) : '-' }}</small></span></span><b>{{ containerGroups.length }}</b></button>
-          <div v-for="provider in providerGroups" :key="provider.name" class="provider-group">
-            <div class="provider-title"><span><el-icon><Connection /></el-icon>{{ provider.name }}</span><b>{{ provider.containers.length }}</b></div>
-            <button v-for="item in provider.containers" :key="item.name" class="group-item" :class="{ active: deviceFilters.containerNumber === item.name }" @click="selectContainer(item.name)">
+          <button class="group-item all-containers-item" :class="{ active: !deviceFilters.containerNumber }" @click="selectContainer('')"><span class="group-item-main"><el-icon><Folder /></el-icon><span><strong>全部容器</strong><small v-if="allContainerSummary.onlineLimit > 0" class="container-capacity">在线 {{ allContainerSummary.onlineCount }}/{{ allContainerSummary.onlineLimit }} · <b>容量 {{ allContainerSummary.count }}/{{ allContainerSummary.count + allContainerSummary.availableSlots }}</b></small><small v-else class="container-capacity"><b>容量 {{ allContainerSummary.count }}/{{ allContainerSummary.count + allContainerSummary.availableSlots }}</b></small><small class="container-capacity">有效号码 {{ allContainerSummary.validNumberCount }}/{{ allContainerSummary.numberCount }}</small><small class="container-capacity">最后同步 {{ allContainerSummary.updatedAt ? formatDateTime(allContainerSummary.updatedAt) : '-' }}</small></span></span><b>{{ containerGroups.length }}</b></button>
+          <div v-for="provider in providerGroups" :key="provider.name" class="provider-group" :class="{ collapsed: !isProviderExpanded(provider.name) }">
+            <button type="button" class="provider-title" :aria-expanded="isProviderExpanded(provider.name)" @click="toggleProvider(provider.name)"><span><el-icon><Connection /></el-icon>{{ provider.name }}</span><span class="provider-title-right"><b>{{ provider.containers.length }}</b><el-icon class="provider-toggle"><ArrowDown /></el-icon></span></button>
+            <div v-show="isProviderExpanded(provider.name)" class="provider-containers">
+              <button v-for="item in provider.containers" :key="item.name" class="group-item container-item" :class="{ active: deviceFilters.containerNumber === item.name }" @click="selectContainer(item.name)">
             <span class="group-item-main"><el-icon><Folder /></el-icon><span><strong>{{ item.name }}</strong><small v-if="item.onlineLimit > 0" class="container-capacity">在线 {{ item.onlineCount }}/{{ item.onlineLimit }} · <b>容量 {{ item.count }}/{{ item.count + item.availableSlots }}</b></small><small v-else class="container-capacity"><b>容量 {{ item.count }}/{{ item.count + item.availableSlots }}</b></small><small class="container-capacity">有效号码 {{ item.validNumberCount }}/{{ item.numberCount }}</small><small class="container-capacity">最后同步 {{ item.updatedAt ? formatDateTime(item.updatedAt) : '-' }}</small></span></span>
             <span class="group-item-side"><el-button link size="small" title="创建设备" aria-label="创建设备" :disabled="createCapacity(item) <= 0" @click.stop="openCreateDevices(item)"><el-icon><Plus /></el-icon></el-button><el-button link size="small" title="编辑容器" aria-label="编辑容器" @click.stop="openEditContainer(item)"><el-icon><Edit /></el-icon></el-button><el-button link size="small" type="danger" title="删除空容器" aria-label="删除空容器" :disabled="item.count > 0" @click.stop="deleteContainer(item)"><el-icon><Delete /></el-icon></el-button></span>
-            </button>
+              </button>
+            </div>
           </div>
         </aside>
         <main class="management-main">
@@ -70,7 +72,7 @@
             <el-table-column prop="mutedAt" label="禁言时间" min-width="170"><template #default="{ row }">{{ formatDateTime(row.mutedAt) }}</template></el-table-column>
             <el-table-column prop="bannedAt" label="封禁时间" min-width="170"><template #default="{ row }">{{ formatDateTime(row.bannedAt) }}</template></el-table-column>
             <el-table-column prop="appealAt" label="申诉时间" min-width="170"><template #default="{ row }">{{ formatDateTime(row.appealAt) }}</template></el-table-column>
-        <el-table-column class-name="device-operation-column" label-class-name="device-operation-column" label="操作" :width="operationColumnWidth" :min-width="operationColumnWidth" fixed="right"><template #default="{ row }"><el-button link type="info" @click="openMatchRecords(row)">匹配记录</el-button><el-button v-if="row.webStatus !== 'linked'" link type="primary" :disabled="!canWebLink(row)" :title="webLinkDisabledReason(row)" @click="webLink(row)">网页关联</el-button><el-button v-if="row.wsStatus === 'banned'" link type="warning" @click="appealDevice(row)">申诉</el-button><el-button v-if="!row.twoFactorPassword" link type="warning" @click="setTwoFactor(row)">两步认证</el-button><el-button link :type="row.deviceStatus === 'online' ? 'danger' : 'success'" :disabled="row.environmentStatus !== 'valid'" :title="row.environmentStatus !== 'valid' ? '环境检测有效后才能开关机' : ''" @click="togglePower(row)">{{ row.deviceStatus === 'online' ? '关机' : '开机' }}</el-button><el-button link type="success" :disabled="!canSendMessage(row)" @click="openMessage(row)">发消息</el-button><el-button v-if="canDeleteDevice(row)" link type="danger" @click="deleteDevice(row)">删除</el-button></template></el-table-column>
+        <el-table-column class-name="device-operation-column" label-class-name="device-operation-column" label="操作" :width="operationColumnWidth" :min-width="operationColumnWidth" fixed="right"><template #default="{ row }"><el-button link type="info" @click="openMatchRecords(row)">互聊配对</el-button><el-button v-if="row.webStatus !== 'linked'" link type="primary" :disabled="!canWebLink(row)" :title="webLinkDisabledReason(row)" @click="webLink(row)">网页关联</el-button><el-button v-if="row.wsStatus === 'banned'" link type="warning" @click="appealDevice(row)">申诉</el-button><el-button v-if="!row.twoFactorPassword" link type="warning" @click="setTwoFactor(row)">两步认证</el-button><el-button link :type="row.deviceStatus === 'online' ? 'danger' : 'success'" :disabled="row.environmentStatus !== 'valid'" :title="row.environmentStatus !== 'valid' ? '环境检测有效后才能开关机' : ''" @click="togglePower(row)">{{ row.deviceStatus === 'online' ? '关机' : '开机' }}</el-button><el-button link type="success" :disabled="!canSendMessage(row)" @click="openMessage(row)">发消息</el-button><el-button v-if="canDeleteDevice(row)" link type="danger" @click="deleteDevice(row)">删除</el-button></template></el-table-column>
           </el-table>
           <div class="pager"><el-pagination v-model:current-page="devicePage" v-model:page-size="devicePageSize" :page-sizes="[10, 20, 50, 100]" :total="deviceTotal" layout="total, sizes, prev, pager, next, jumper" @size-change="fetchDevices" @current-change="fetchDevices" /></div>
         </main>
@@ -111,9 +113,9 @@
     </el-dialog>
 
     <el-dialog v-model="detailVisible" title="注册详情" width="1100px"><el-table :data="details" v-loading="detailLoading"><el-table-column prop="id" label="ID" width="220" show-overflow-tooltip /><el-table-column prop="deviceSerial" label="设备序列号" width="180" /><el-table-column prop="number" label="号码" width="150" /><el-table-column prop="otp" label="OTP" width="100" /><el-table-column prop="otpTime" label="OTP时间" width="170" /><el-table-column prop="currentStep" label="当前步骤" width="110" /><el-table-column prop="errorMessage" label="错误描述" min-width="180" /><el-table-column prop="status" label="状态" width="100"><template #default="{ row }"><el-tag>{{ detailLabel(row.status) }}</el-tag></template></el-table-column></el-table></el-dialog>
-    <el-dialog v-model="matchVisible" title="匹配记录" width="1400px">
-      <div class="match-header">设备：{{ matchDevice?.serialNumber || '-' }}　WS号码：{{ matchDevice?.wsNumber || '-' }}<span class="match-stats">发起匹配总次数：<b>{{ matchTotalMatches }}</b>　|　匹配过不同号码数：<b>{{ matchUniquePartners }}</b></span></div>
-      <el-table :data="matchRecords" v-loading="matchLoading" empty-text="暂无匹配记录">
+    <el-dialog v-model="matchVisible" title="互聊配对" width="1400px">
+      <div class="match-header">设备：{{ matchDevice?.serialNumber || '-' }}　WS号码：{{ matchDevice?.wsNumber || '-' }}<span class="match-stats">发起互聊配对总次数：<b>{{ matchTotalMatches }}</b>　|　已配对不同号码数：<b>{{ matchUniquePartners }}</b></span></div>
+      <el-table :data="matchRecords" v-loading="matchLoading" empty-text="暂无互聊配对记录">
         <el-table-column prop="partnerProvider" label="Provider" min-width="120" />
         <el-table-column prop="partnerContainerNumber" label="容器编号" min-width="110" />
         <el-table-column prop="partnerProxyGroup" label="代理分组" min-width="130" />
@@ -129,7 +131,7 @@
         <el-table-column prop="partnerEnvironmentStatus" label="环境检测" width="95"><template #default="{ row }">{{ environmentStatusLabel(row.partnerEnvironmentStatus) }}</template></el-table-column>
         <el-table-column prop="partnerDeviceStatus" label="设备状态" width="95"><template #default="{ row }">{{ row.partnerDeviceStatus === 'online' ? '已开机' : '已关机' }}</template></el-table-column>
         <el-table-column prop="partnerWebStatus" label="网页状态" width="95"><template #default="{ row }">{{ row.partnerWebStatus === 'linked' ? '已关联' : '未关联' }}</template></el-table-column>
-        <el-table-column label="匹配信息" min-width="150"><template #default="{ row }">{{ row.source === 'nurture' ? '真机养号' : '真机互聊' }} · {{ row.status }}<br>{{ formatDateTime(row.createdAt) }}</template></el-table-column>
+        <el-table-column label="互聊配对信息" min-width="150"><template #default="{ row }">{{ row.source === 'nurture' ? '真机养号' : '真机互聊' }} · {{ row.status }}<br>{{ formatDateTime(row.createdAt) }}</template></el-table-column>
         <el-table-column label="操作" width="180" fixed="right"><template #default="{ row }"><el-button link type="primary" :disabled="!canSendMatchMessage(row, false)" @click="openMatchMessage(row, false)">主动发</el-button><el-button link type="success" :disabled="!canSendMatchMessage(row, true)" @click="openMatchMessage(row, true)">对方回复</el-button></template></el-table-column>
       </el-table>
       <div class="pager"><el-pagination v-model:current-page="matchPage" v-model:page-size="matchPageSize" :total="matchTotal" layout="total, prev, pager, next" @current-change="fetchMatchRecords" /></div>
@@ -149,6 +151,7 @@ const devicesTableRef = ref(null); const operationColumnWidth = ref(180)
 const devices = ref([]); const selectedDevices = ref([]); const deviceTotal = ref(0); const devicePage = ref(1); const devicePageSize = ref(20); const containers = ref([]); const proxyGroups = ref([])
 const details = ref([]); const detailVisible = ref(false); const createDeviceVisible = ref(false); const createDeviceLoading = ref(false); const editVisible = ref(false); const editLoading = ref(false); const editingContainer = ref(null)
 const matchVisible = ref(false); const matchLoading = ref(false); const matchDevice = ref(null); const matchRecords = ref([]); const matchPage = ref(1); const matchPageSize = ref(20); const matchTotal = ref(0); const matchTotalMatches = ref(0); const matchUniquePartners = ref(0)
+const collapsedProviders = ref(new Set())
 const messageVisible = ref(false); const messageLoading = ref(false); const messageReceiptCountdown = ref(0); const messageDevice = ref(null); const messageForm = reactive({ receiverNumber: '', content: '' })
 const deviceFilters = reactive({ serialNumber: '', containerNumber: '', country: '', wsNumber: '', wsStatus: '', deviceStatus: '', webStatus: '', environmentStatus: '' })
 const createDeviceForm = reactive({ containerNumber: '', availableSlots: 0, createLimit: 0, count: 1 })
@@ -191,6 +194,8 @@ const allContainerSummary = computed(() => containerGroups.value.reduce((summary
   availableSlots: summary.availableSlots + Number(item.availableSlots || 0)
 }), { count: 0, numberCount: 0, validNumberCount: 0, updatedAt: '', onlineCount: 0, onlineLimit: 0, availableSlots: 0 }))
 const providerGroups = computed(() => { const groups = new Map(); containerGroups.value.forEach(item => { const name = item.provider || '未配置 Provider'; if (!groups.has(name)) groups.set(name, []); groups.get(name).push(item) }); return [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([name, providerContainers]) => ({ name, containers: providerContainers.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })) })) })
+const isProviderExpanded = name => !collapsedProviders.value.has(name)
+const toggleProvider = name => { const next = new Set(collapsedProviders.value); if (next.has(name)) next.delete(name); else next.add(name); collapsedProviders.value = next }
 const containerByNumber = number => containers.value.find(item => item.containerNumber === number) || containerGroups.value.find(item => item.name === number)
 const createCapacity = item => Math.max(0, Number(item.availableSlots || 0))
 const formatDateTime = value => value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '-'
@@ -269,7 +274,7 @@ const deleteBannedDevices = async () => { try { await ElMessageBox.confirm('确�
 const deleteInvalidEnvironmentDevices = async () => { try { await ElMessageBox.confirm('确定向所有容器下发删除环境检测为无效的云手机命令吗？删除结果将由云手机异步回传。', '批量删除无效环境设备', { type: 'warning', confirmButtonText: '下发删除', cancelButtonText: '取消' }); const res = await api.post('/devices/batch-delete-invalid-environment'); ElMessage.success(`已下发 ${res.data?.deviceCount || 0} 台无效环境设备的删除命令`); selectedDevices.value = []; await fetchDevices() } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '批量删除无效环境设备失败') } }
 const handleBatchDelete = command => { if (command === 'invalid-environment') return deleteInvalidEnvironmentDevices(); return deleteBannedDevices() }
 const detailLabel = status => ({ queued: '队列中', in_progress: '进行中', completed: '已完成', failed: '失败' }[status] || status)
-const fetchMatchRecords = async () => { if (!matchDevice.value) return; matchLoading.value = true; try { const res = await api.get(`/devices/${encodeURIComponent(matchDevice.value.id)}/match-records`, { params: { page: matchPage.value, page_size: matchPageSize.value } }); matchRecords.value = res.data?.data || []; matchTotal.value = res.data?.total || 0; matchTotalMatches.value = res.data?.totalMatches || 0; matchUniquePartners.value = res.data?.uniquePartners || 0 } catch (e) { ElMessage.error(e.message || '获取匹配记录失败') } finally { matchLoading.value = false } }
+const fetchMatchRecords = async () => { if (!matchDevice.value) return; matchLoading.value = true; try { const res = await api.get(`/devices/${encodeURIComponent(matchDevice.value.id)}/match-records`, { params: { page: matchPage.value, page_size: matchPageSize.value } }); matchRecords.value = res.data?.data || []; matchTotal.value = res.data?.total || 0; matchTotalMatches.value = res.data?.totalMatches || 0; matchUniquePartners.value = res.data?.uniquePartners || 0 } catch (e) { ElMessage.error(e.message || '获取互聊配对记录失败') } finally { matchLoading.value = false } }
 const openMatchRecords = async row => { matchDevice.value = row; matchPage.value = 1; matchTotalMatches.value = 0; matchUniquePartners.value = 0; matchVisible.value = true; await fetchMatchRecords() }
 onMounted(async () => {
   await Promise.all([refreshCurrent(), fetchContainers(), fetchProxyGroups()])
@@ -297,4 +302,36 @@ onBeforeUnmount(() => { if (silentRefreshTimer) window.clearInterval(silentRefre
  .group-item-side { position:absolute; top:9px; right:7px; display:flex; align-items:center; gap:2px; margin-left:0; }
  .group-item-main { align-items:flex-start; }
  .container-capacity b { margin-left:0; }
+ .group-panel { width:274px; flex:0 0 274px; padding:14px 12px 14px 0; border-right:1px solid #e5e9f2; background:#f7f9fc; }
+ .group-panel-title { margin:0 0 12px; padding:12px 14px; border:1px solid #e0e7f3; border-radius:12px; background:#fff; box-shadow:0 2px 8px rgba(35,58,102,.06); }
+ .group-panel-title span { font-size:14px; }
+ .all-containers-item { min-height:108px; margin-bottom:14px; padding:15px 14px; border:1px solid #c8d8ff; background:linear-gradient(135deg,#f0f5ff,#e7efff); box-shadow:0 4px 12px rgba(63,103,220,.12); }
+ .all-containers-item .group-item-main > .el-icon { color:#3f7cff; font-size:18px; }
+ .all-containers-item.active { border-color:#4f7fff; background:linear-gradient(135deg,#e7efff,#dce9ff); color:#245dcc; }
+ .provider-group { margin-bottom:12px; padding:8px; border:1px solid #e7ebf3; border-radius:12px; background:#fff; box-shadow:0 1px 5px rgba(35,58,102,.04); }
+ .provider-title { width:100%; margin:-1px -1px 8px; padding:8px 10px; border:0; border-radius:8px; background:#f1f4fa; color:#4d5b74; cursor:pointer; text-align:left; }
+ .provider-title:hover { background:#e8eefb; }
+ .provider-title span { display:flex; align-items:center; gap:6px; }
+ .provider-title-right { gap:8px !important; }
+ .provider-title b { min-width:22px; padding:2px 7px; border-radius:10px; background:#e5ebf8; color:#5b6b89; text-align:center; }
+ .provider-toggle { transition:transform .2s ease; color:#7b879d !important; }
+ .provider-group.collapsed .provider-toggle { transform:rotate(-90deg); }
+ .provider-group.collapsed .provider-title { margin-bottom:-1px; }
+ .provider-containers { display:flex; flex-direction:column; gap:8px; }
+ .container-item { margin-bottom:0; padding:12px 76px 12px 12px; border:1px solid #edf0f5; background:#fff; box-shadow:0 1px 4px rgba(35,58,102,.04); }
+ .container-item:hover { border-color:#9bb9ff; background:#f7faff; box-shadow:0 3px 8px rgba(63,103,220,.1); }
+ .container-item.active { border-color:#4f7fff; background:#edf3ff; box-shadow:0 3px 10px rgba(63,103,220,.14); }
+ .container-item .group-item-main > .el-icon { color:#8794aa; }
+ .container-item.active .group-item-main > .el-icon { color:#3f7cff; }
+ .container-capacity { margin-top:4px; line-height:18px; }
+ .container-capacity b { color:#455676; }
+ .group-item-side { top:10px; right:8px; padding:3px; border:1px solid #e7ebf3; border-radius:8px; background:#fafbfd; }
+ .group-item-side .el-button { width:22px; height:22px; margin:0; border-radius:6px; }
+ .group-item-side .el-button:hover { background:#eaf1ff; }
+ :global(.dark) .group-panel { background:#1a1d23; border-color:#353a45; }
+ :global(.dark) .group-panel-title, :global(.dark) .provider-group, :global(.dark) .container-item { background:#202329; border-color:#353a45; }
+ :global(.dark) .all-containers-item { background:linear-gradient(135deg,#273453,#202a43); border-color:#4d68a7; }
+ :global(.dark) .provider-title { background:#292e37; }
+ :global(.dark) .container-item.active { background:#303b63; border-color:#6f8fe8; }
+ @media(max-width:900px){ .group-panel { width:auto; flex:none; padding:0 0 14px; background:transparent; } }
 </style>
