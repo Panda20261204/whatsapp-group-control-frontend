@@ -258,17 +258,21 @@ const applyTable = (table) => {
       }
     })
   })
-  window.setTimeout(() => { applying = false }, 0)
 }
 
 // Element Plus 会在渲染后再次执行列宽布局，连续两帧补应用，避免配置被覆盖。
 const applyTableSettled = (table) => {
+  applying = true
   applyTable(table)
   window.requestAnimationFrame(() => {
-    if (!document.body.contains(table.element)) return
+    if (!document.body.contains(table.element)) {
+      applying = false
+      return
+    }
     applyTable(table)
     window.requestAnimationFrame(() => {
       if (document.body.contains(table.element)) applyTable(table)
+      applying = false
     })
   })
 }
