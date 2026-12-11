@@ -272,6 +272,9 @@ const handleCommand = async (command) => {
 .menu-wrapper { overflow-y:auto; }
 .menu { background:transparent !important; }
 .menu :deep(.el-sub-menu__title) { color:#687083 !important; margin:3px 0; }
+.menu :deep(.el-sub-menu__title), .menu :deep(.el-menu-item) { transition:background-color .22s ease, color .22s ease, transform .22s ease, box-shadow .22s ease; }
+.menu :deep(.el-sub-menu__title:hover), .menu :deep(.el-menu-item:hover) { transform:translateX(3px); }
+.menu :deep(.el-menu-item.is-active) .el-icon, .menu :deep(.el-sub-menu.is-opened > .el-sub-menu__title .el-icon) { color:var(--primary); transform:scale(1.08); }
 .menu :deep(.el-sub-menu__title:hover), .menu :deep(.el-sub-menu.is-opened > .el-sub-menu__title) { background:#f7f8fb; color:#4f6ff2 !important; }
 .menu :deep(.el-sub-menu .el-menu-item) { padding-left:32px !important; color:#687083; }
 .menu :deep(.nested-menu-item > .el-sub-menu__title) { padding-left:32px !important; margin:3px 0 !important; }
