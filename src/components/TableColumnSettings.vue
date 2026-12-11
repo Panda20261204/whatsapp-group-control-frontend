@@ -187,7 +187,7 @@ const scanTables = () => {
       const signature = table.columns.map(column => `${column.key}:${column.visible ? 1 : 0}`).join('|')
       // 路由切换后 Element Plus 会重新创建表格 DOM；即使配置签名没变，也必须重新应用到新节点。
       if (appliedSignatures.get(key) !== signature || appliedElements.get(key) !== element) {
-        applyTable(table)
+        applyTableSettled(table)
         appliedSignatures.set(key, signature)
         appliedElements.set(key, element)
       }
@@ -199,7 +199,9 @@ const scanTables = () => {
   if (next.length || document.querySelector('.el-table')) {
     nextTick(() => {
       updateButtonPosition()
-      releasePending()
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(releasePending)
+      })
     })
   } else {
     // 数据接口较慢时，保留遮罩状态，避免表格稍后出现后先显示默认列。
@@ -259,12 +261,24 @@ const applyTable = (table) => {
   window.setTimeout(() => { applying = false }, 0)
 }
 
+// Element Plus 会在渲染后再次执行列宽布局，连续两帧补应用，避免配置被覆盖。
+const applyTableSettled = (table) => {
+  applyTable(table)
+  window.requestAnimationFrame(() => {
+    if (!document.body.contains(table.element)) return
+    applyTable(table)
+    window.requestAnimationFrame(() => {
+      if (document.body.contains(table.element)) applyTable(table)
+    })
+  })
+}
+
 const updateSelected = (columns) => {
   const table = selectedTable.value
   if (!table) return
   table.columns = columns
   saveTable(table)
-  applyTable(table)
+  applyTableSettled(table)
 }
 
 const toggleColumn = (key, value) => {
