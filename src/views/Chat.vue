@@ -114,7 +114,7 @@
       </el-steps>
       <el-form :model="createForm" label-width="120px" label-position="right">
         <!-- 基本信息 -->
-        <div class="form-section">
+        <div v-if="chatMode !== 'device' || createStep === 0" class="form-section">
           <div class="section-title">
             <span class="section-line"></span>
             基本信息
@@ -140,7 +140,7 @@
             <span style="margin-left:8px;color:#86909c;">天</span>
             <div class="form-tip">仅选择 WS 注册时间已满指定天数的云手机；填写 0 表示不限制。</div>
           </el-form-item>
-          <template v-if="chatMode !== 'device' || createStep === 1">
+          <template v-if="chatMode !== 'device'">
           <el-form-item label="消息语言">
             <el-radio-group v-model="createForm.language" size="large">
               <el-radio-button value="zh">中文</el-radio-button>
@@ -171,6 +171,29 @@
             <span class="section-line"></span>
             对话参数
           </div>
+          <template v-if="chatMode === 'device'">
+            <el-form-item label="消息语言">
+              <el-radio-group v-model="createForm.language" size="large">
+                <el-radio-button value="zh">中文</el-radio-button>
+                <el-radio-button value="en">English</el-radio-button>
+                <el-radio-button value="pt">Português</el-radio-button>
+              </el-radio-group>
+            </el-form-item>
+            <el-form-item label="每账号最多会话数">
+              <el-input-number v-model="createForm.maxPairsPerAccount" :min="0" :max="100" size="large" />
+              <span style="margin-left:8px;color:#86909c;">0 表示不限制</span>
+              <div class="form-tip">每个账号最多和 N 个不同账号会话，已配对过的账号可重复会话</div>
+            </el-form-item>
+            <el-form-item label="单对重复上限">
+              <el-input-number v-model="createForm.maxRepeatPairs" :min="0" :max="100" size="large" />
+              <span style="margin-left:8px;color:#86909c;">0 表示不限制</span>
+              <div class="form-tip">同一对账号最多重复聊天多少次（防止反复刷同一个号）</div>
+            </el-form-item>
+            <el-form-item label="国家限制">
+              <el-tag type="success">仅允许同国家配对</el-tag>
+              <div class="form-tip">不同国家的号码不会互聊；同国家号码仍按任务的联系人和执行模式规则配对。</div>
+            </el-form-item>
+          </template>
           <el-form-item label="发起概率">
             <div class="slider-wrapper">
               <el-slider v-model="createForm.initiateRate" :min="10" :max="100" :step="5" />
