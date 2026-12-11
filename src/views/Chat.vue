@@ -109,7 +109,7 @@
     <el-dialog v-model="showCreateDialog" :title="`创建${chatMode === 'device' ? '真机' : '网页'}互聊任务`" width="680px" :close-on-click-modal="false"
       class="create-chat-dialog">
       <el-steps v-if="chatMode === 'device'" :active="createStep" finish-status="success" align-center style="margin-bottom:26px;">
-        <el-step title="基础配置" description="选择容器和注册条件" />
+        <el-step title="基础配置" description="设置任务和全局语言" />
         <el-step title="对话参数" description="设置消息和会话规则" />
       </el-steps>
       <el-form :model="createForm" label-width="120px" label-position="right">
@@ -129,17 +129,19 @@
             </el-select>
             <div class="form-tip">可选择多个分组，所有账号合并参与互聊</div>
           </el-form-item>
-          <el-form-item v-else label="云手机容器" required>
-            <el-select v-model="createForm.containers" multiple collapse-tags placeholder="选择容器" style="width:100%" size="large">
-              <el-option v-for="item in containers" :key="item.containerNumber" :disabled="containerNormalCount(item) === 0" :label="`${item.containerNumber}（可用 ${containerNormalCount(item)} 台）`" :value="item.containerNumber" />
-            </el-select>
-            <div class="form-tip">数量为容器内 WS 状态正常且环境有效的云手机数量。</div>
-          </el-form-item>
-          <el-form-item v-if="chatMode === 'device'" label="最少注册天数">
-            <el-input-number v-model="createForm.minRegistrationDays" :min="0" :max="3650" size="large" />
-            <span style="margin-left:8px;color:#86909c;">天</span>
-            <div class="form-tip">仅选择 WS 注册时间已满指定天数的云手机；填写 0 表示不限制。</div>
-          </el-form-item>
+          <template v-if="chatMode === 'device'">
+            <el-form-item label="任务范围">
+              <el-tag type="primary">全局真机设备</el-tag>
+              <div class="form-tip">自动使用所有容器中 WS 状态正常、环境有效且注册满 1–30 天的云手机。</div>
+            </el-form-item>
+            <el-form-item label="消息语言" required>
+              <el-radio-group v-model="createForm.language" size="large">
+                <el-radio-button value="zh">中文</el-radio-button>
+                <el-radio-button value="en">English</el-radio-button>
+                <el-radio-button value="pt">Português</el-radio-button>
+              </el-radio-group>
+            </el-form-item>
+          </template>
           <template v-if="chatMode !== 'device'">
           <el-form-item label="消息语言">
             <el-radio-group v-model="createForm.language" size="large">
@@ -172,28 +174,27 @@
             对话参数
           </div>
           <template v-if="chatMode === 'device'">
-            <el-form-item label="消息语言">
-              <el-radio-group v-model="createForm.language" size="large">
-                <el-radio-button value="zh">中文</el-radio-button>
-                <el-radio-button value="en">English</el-radio-button>
-                <el-radio-button value="pt">Português</el-radio-button>
-              </el-radio-group>
-            </el-form-item>
-            <el-form-item label="每账号最多会话数">
-              <el-input-number v-model="createForm.maxPairsPerAccount" :min="0" :max="100" size="large" />
-              <span style="margin-left:8px;color:#86909c;">0 表示不限制</span>
-              <div class="form-tip">每个账号最多和 N 个不同账号会话，已配对过的账号可重复会话</div>
-            </el-form-item>
-            <el-form-item label="单对重复上限">
-              <el-input-number v-model="createForm.maxRepeatPairs" :min="0" :max="100" size="large" />
-              <span style="margin-left:8px;color:#86909c;">0 表示不限制</span>
-              <div class="form-tip">同一对账号最多重复聊天多少次（防止反复刷同一个号）</div>
-            </el-form-item>
-            <el-form-item label="国家限制">
-              <el-tag type="success">仅允许同国家配对</el-tag>
-              <div class="form-tip">不同国家的号码不会互聊；同国家号码仍按任务的联系人和执行模式规则配对。</div>
-            </el-form-item>
+            <div class="form-tip" style="margin-bottom:12px;">按 WS 注册天数配置每日规则，任务运行时自动使用对应天数的参数。</div>
+            <el-table :data="createForm.dailyConfigs" border height="390" size="small">
+              <el-table-column prop="day" label="注册第几天" width="92" fixed />
+              <el-table-column label="每账号最多会话" width="145">
+                <template #default="scope"><el-input-number v-model="scope.row.maxPairsPerAccount" :min="0" :max="100" controls-position="right" size="small" /></template>
+              </el-table-column>
+              <el-table-column label="单对重复上限" width="125">
+                <template #default="scope"><el-input-number v-model="scope.row.maxRepeatPairs" :min="0" :max="100" controls-position="right" size="small" /></template>
+              </el-table-column>
+              <el-table-column label="消息间隔（秒）" width="180">
+                <template #default="scope"><div class="daily-range"><el-input-number v-model="scope.row.minDelay" :min="1" :max="999" controls-position="right" size="small" /><span>~</span><el-input-number v-model="scope.row.maxDelay" :min="1" :max="999" controls-position="right" size="small" /></div></template>
+              </el-table-column>
+              <el-table-column label="对话轮数" width="160">
+                <template #default="scope"><div class="daily-range"><el-input-number v-model="scope.row.minRounds" :min="1" :max="999" controls-position="right" size="small" /><span>~</span><el-input-number v-model="scope.row.maxRounds" :min="1" :max="999" controls-position="right" size="small" /></div></template>
+              </el-table-column>
+              <el-table-column label="最大并发" width="110">
+                <template #default="scope"><el-input-number v-model="scope.row.maxConcurrent" :min="1" :max="999" controls-position="right" size="small" /></template>
+              </el-table-column>
+            </el-table>
           </template>
+          <template v-if="chatMode !== 'device'">
           <el-form-item label="发起概率">
             <div class="slider-wrapper">
               <el-slider v-model="createForm.initiateRate" :min="10" :max="100" :step="5" />
@@ -231,6 +232,7 @@
               <span class="range-unit" style="margin-left:8px;">同时进行的对话数</span>
             </div>
           </el-form-item>
+          </template>
         </div>
 
         <!-- 配对间隔 -->
@@ -1017,8 +1019,20 @@ const createForm = reactive({
   maxPairsPerAccount: 0,
   maxRepeatPairs: 2,
   allowSameCountry: false,
-  groupCooldowns: {} // ✅ 新增
+  groupCooldowns: {}, // ✅ 新增
+  dailyConfigs: []
 })
+
+const makeDefaultDailyConfigs = () => Array.from({ length: 30 }, (_, index) => ({
+  day: index + 1,
+  maxPairsPerAccount: 0,
+  maxRepeatPairs: 2,
+  minDelay: 3,
+  maxDelay: 60,
+  minRounds: 4,
+  maxRounds: 6,
+  maxConcurrent: 2
+}))
 
 // 监听分组选择的变化
 watch(() => createForm.accountGroups, (newGroups) => {
@@ -1370,7 +1384,7 @@ const openCreateDialog = async () => {
   createStep.value = 0
   showCreateDialog.value = true
   if (chatMode.value === 'device') {
-    await Promise.all([fetchContainers(), fetchAccounts()])
+    createForm.dailyConfigs = makeDefaultDailyConfigs()
   } else {
     await fetchAccountGroups()
   }
@@ -1425,15 +1439,6 @@ const goCreateNextStep = () => {
     ElMessage.warning('请输入任务名称')
     return
   }
-  if (createForm.containers.length === 0) {
-    ElMessage.warning('请选择云手机容器')
-    return
-  }
-  const unavailable = createForm.containers.find(number => !normalDeviceCountByContainer.value[number])
-  if (unavailable) {
-    ElMessage.warning(`容器 ${unavailable} 没有 WS 状态正常且环境有效的云手机`)
-    return
-  }
   createStep.value = 1
 }
 
@@ -1446,9 +1451,16 @@ const handleCreate = async () => {
     ElMessage.warning('请选择账号分组')
     return
   }
-  if (chatMode.value === 'device' && createForm.containers.length === 0) {
-    ElMessage.warning('请选择云手机容器')
+  if (chatMode.value === 'device' && createForm.dailyConfigs.length !== 30) {
+    ElMessage.warning('请先生成 1-30 天的每日配置')
     return
+  }
+  if (chatMode.value === 'device') {
+    const invalidDaily = createForm.dailyConfigs.find(item => item.minDelay > item.maxDelay || item.minRounds > item.maxRounds)
+    if (invalidDaily) {
+      ElMessage.warning(`第 ${invalidDaily.day} 天的范围配置无效`)
+      return
+    }
   }
   if (createForm.minDelay > createForm.maxDelay) {
     ElMessage.warning('最小消息间隔不能大于最大间隔')
@@ -1469,7 +1481,8 @@ const handleCreate = async () => {
       ...createForm,
       executionMode: chatMode.value,
       accountGroup: createForm.accountGroups.join(','),
-      containers: createForm.containers
+      containers: chatMode.value === 'device' ? [] : createForm.containers,
+      dailyConfigs: chatMode.value === 'device' ? createForm.dailyConfigs : undefined
     })
     if (res.code === 0) {
       ElMessage.success('任务创建成功')
@@ -1478,6 +1491,7 @@ const handleCreate = async () => {
       createForm.accountGroups = []
       createForm.containers = []
       createForm.minRegistrationDays = 0
+      createForm.dailyConfigs = []
       fetchTasks()
     }
   } catch (error) {
