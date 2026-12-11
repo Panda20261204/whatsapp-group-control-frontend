@@ -2,12 +2,13 @@
   <div class="chat">
     <!-- 工具栏 -->
     <div class="toolbar">
-      <el-button type="primary" @click="openCreateDialog">
+      <el-button v-if="chatMode !== 'device'" type="primary" @click="openCreateDialog">
         <el-icon>
           <Plus />
         </el-icon> 创建{{ chatMode === 'device' ? '真机' : '网页' }}互聊任务
       </el-button>
       <el-button v-if="chatMode === 'device'" @click="$router.push('/chat/device/test')">流程测试</el-button>
+      <el-button v-if="chatMode === 'device' && tasks[0]" type="primary" plain @click="openEditDialog(tasks[0])">编辑每日配置</el-button>
       <el-button @click="fetchTasks">
         <el-icon>
           <Refresh />
@@ -92,7 +93,7 @@
             @click="handleResume(row)">恢复</el-button>
           <el-button v-if="row.status === 'running' || row.status === 'paused'" size="small" type="danger"
             @click="handleStop(row)">停止</el-button>
-          <el-button size="small" type="danger" plain @click="handleDelete(row)">删除</el-button>
+          <el-button v-if="chatMode !== 'device'" size="small" type="danger" plain @click="handleDelete(row)">删除</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -106,7 +107,7 @@
     <!-- ========================================== -->
     <!-- 创建任务对话框 -->
     <!-- ========================================== -->
-    <el-dialog v-model="showCreateDialog" :title="`创建${chatMode === 'device' ? '真机' : '网页'}互聊任务`" width="680px" :close-on-click-modal="false"
+    <el-dialog v-model="showCreateDialog" :title="editingTaskId ? '编辑真机互聊每日配置' : `创建${chatMode === 'device' ? '真机' : '网页'}互聊任务`" width="680px" :close-on-click-modal="false"
       class="create-chat-dialog">
       <el-steps v-if="chatMode === 'device'" :active="createStep" finish-status="success" align-center style="margin-bottom:26px;">
         <el-step title="基础配置" description="设置任务和全局语言" />
@@ -174,9 +175,19 @@
             对话参数
           </div>
           <template v-if="chatMode === 'device'">
+            <el-form-item v-if="editingTaskId" label="消息语言">
+              <el-radio-group v-model="createForm.language" size="large">
+                <el-radio-button value="zh">中文</el-radio-button>
+                <el-radio-button value="en">English</el-radio-button>
+                <el-radio-button value="pt">Português</el-radio-button>
+              </el-radio-group>
+            </el-form-item>
             <div class="form-tip" style="margin-bottom:12px;">按 WS 注册天数配置每日规则，任务运行时自动使用对应天数的参数。</div>
             <el-table :data="createForm.dailyConfigs" border height="390" size="small">
               <el-table-column prop="day" label="注册第几天" width="92" fixed />
+              <el-table-column label="状态" width="90">
+                <template #default="scope"><el-switch v-model="scope.row.enabled" active-text="启动" inactive-text="停止" /></template>
+              </el-table-column>
               <el-table-column label="每账号最多会话" width="145">
                 <template #default="scope"><el-input-number v-model="scope.row.maxPairsPerAccount" :min="0" :max="100" controls-position="right" size="small" /></template>
               </el-table-column>
@@ -186,13 +197,23 @@
               <el-table-column label="消息间隔（秒）" width="180">
                 <template #default="scope"><div class="daily-range"><el-input-number v-model="scope.row.minDelay" :min="1" :max="999" controls-position="right" size="small" /><span>~</span><el-input-number v-model="scope.row.maxDelay" :min="1" :max="999" controls-position="right" size="small" /></div></template>
               </el-table-column>
-              <el-table-column label="对话轮数" width="160">
-                <template #default="scope"><div class="daily-range"><el-input-number v-model="scope.row.minRounds" :min="1" :max="999" controls-position="right" size="small" /><span>~</span><el-input-number v-model="scope.row.maxRounds" :min="1" :max="999" controls-position="right" size="small" /></div></template>
-              </el-table-column>
-              <el-table-column label="最大并发" width="110">
-                <template #default="scope"><el-input-number v-model="scope.row.maxConcurrent" :min="1" :max="999" controls-position="right" size="small" /></template>
-              </el-table-column>
             </el-table>
+            <div class="global-chat-config">
+              <el-form-item label="全局对话轮数">
+                <div class="range-wrapper">
+                  <el-input-number v-model="createForm.minRounds" :min="1" :max="999" size="large" />
+                  <span class="range-sep">~</span>
+                  <el-input-number v-model="createForm.maxRounds" :min="1" :max="999" size="large" />
+                  <span class="range-unit">轮</span>
+                </div>
+              </el-form-item>
+              <el-form-item label="全局最大并发">
+                <div class="range-wrapper">
+                  <el-input-number v-model="createForm.maxConcurrent" :min="1" :max="999" size="large" />
+                  <span class="range-unit">同时进行的对话数</span>
+                </div>
+              </el-form-item>
+            </div>
           </template>
           <template v-if="chatMode !== 'device'">
           <el-form-item label="发起概率">
@@ -270,7 +291,8 @@
           <el-button @click="showCreateDialog = false" size="large">取消</el-button>
           <el-button v-if="chatMode === 'device' && createStep === 1" @click="createStep = 0" size="large">上一步</el-button>
           <el-button v-if="chatMode === 'device' && createStep === 0" type="primary" @click="goCreateNextStep" size="large">下一步</el-button>
-          <el-button v-else type="primary" @click="handleCreate" :loading="creating" size="large">
+          <el-button v-if="chatMode === 'device' && editingTaskId" type="primary" @click="handleSaveDailyConfigs" :loading="creating" size="large">保存配置</el-button>
+          <el-button v-else-if="!editingTaskId" type="primary" @click="handleCreate" :loading="creating" size="large">
             {{ creating ? '创建中...' : '创建任务' }}
           </el-button>
         </div>
@@ -859,6 +881,7 @@ const allAccounts = ref([])
 const accountGroups = ref([])
 const containers = ref([])
 const createStep = ref(0)
+const editingTaskId = ref('')
 const loading = ref(false)
 const total = ref(0)
 const page = ref(1)
@@ -1025,6 +1048,7 @@ const createForm = reactive({
 
 const makeDefaultDailyConfigs = () => Array.from({ length: 30 }, (_, index) => ({
   day: index + 1,
+  enabled: false,
   maxPairsPerAccount: 0,
   maxRepeatPairs: 2,
   minDelay: 3,
@@ -1381,6 +1405,7 @@ const fetchContainers = async () => {
 }
 
 const openCreateDialog = async () => {
+  editingTaskId.value = ''
   createStep.value = 0
   showCreateDialog.value = true
   if (chatMode.value === 'device') {
@@ -1388,6 +1413,20 @@ const openCreateDialog = async () => {
   } else {
     await fetchAccountGroups()
   }
+}
+
+const openEditDialog = (task) => {
+  editingTaskId.value = task.id
+  createStep.value = 1
+  createForm.name = task.name || '真机互聊全局任务'
+  createForm.language = task.language || 'pt'
+  createForm.minRounds = task.minRounds || 4
+  createForm.maxRounds = task.maxRounds || 6
+  createForm.maxConcurrent = task.maxConcurrent || 2
+  createForm.dailyConfigs = (task.dailyConfigs && task.dailyConfigs.length === 30)
+    ? task.dailyConfigs.map(item => ({ ...item }))
+    : makeDefaultDailyConfigs()
+  showCreateDialog.value = true
 }
 
 const fetchAccounts = async () => {
@@ -1419,7 +1458,7 @@ const fetchAccounts = async () => {
 const fetchTasks = async () => {
   loading.value = true
   try {
-    const params = { page: page.value, page_size: pageSize.value }
+    const params = { page: page.value, page_size: pageSize.value, execution_mode: chatMode.value }
     if (filterStatus.value) params.status = filterStatus.value
     const res = await api.get('/chat/tasks', { params })
     if (res.code === 0) {
@@ -1430,6 +1469,31 @@ const fetchTasks = async () => {
     ElMessage.error('获取任务列表失败')
   } finally {
     loading.value = false
+  }
+}
+
+const handleSaveDailyConfigs = async () => {
+  if (!editingTaskId.value) return
+  const invalidDaily = createForm.dailyConfigs.find(item => item.minDelay > item.maxDelay)
+  if (invalidDaily) {
+    ElMessage.warning(`第 ${invalidDaily.day} 天的范围配置无效`)
+    return
+  }
+  creating.value = true
+  try {
+    const res = await api.put(`/chat/tasks/${editingTaskId.value}/daily-configs`, { dailyConfigs: createForm.dailyConfigs, language: createForm.language, minRounds: createForm.minRounds, maxRounds: createForm.maxRounds, maxConcurrent: createForm.maxConcurrent })
+    if (res.code === 0) {
+      ElMessage.success('每日配置已保存')
+      showCreateDialog.value = false
+      editingTaskId.value = ''
+      fetchTasks()
+    } else {
+      ElMessage.error(res.message || '保存失败')
+    }
+  } catch (error) {
+    ElMessage.error('保存失败: ' + (error.message || ''))
+  } finally {
+    creating.value = false
   }
 }
 
@@ -1456,7 +1520,7 @@ const handleCreate = async () => {
     return
   }
   if (chatMode.value === 'device') {
-    const invalidDaily = createForm.dailyConfigs.find(item => item.minDelay > item.maxDelay || item.minRounds > item.maxRounds)
+    const invalidDaily = createForm.dailyConfigs.find(item => item.minDelay > item.maxDelay)
     if (invalidDaily) {
       ElMessage.warning(`第 ${invalidDaily.day} 天的范围配置无效`)
       return

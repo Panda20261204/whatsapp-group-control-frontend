@@ -35,12 +35,11 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
 import api from '@/api'
 
-const route = useRoute(); const platformCode = computed(() => route.meta.platformCode || 'rentws'); const pageTitle = computed(() => platformCode.value === 'smsman' ? 'SMS-Man' : 'RentWS'); const platforms = ref([]); const loading = ref(false); const saving = ref(false); const rentalsVisible = ref(false); const rentalsLoading = ref(false); const rentals = ref([]); const rentalsTotal = ref(0); const rentalsPage = ref(1); const rentalsLimit = ref(20); const rentalsPlatform = ref(null)
+const props = defineProps({ platformCode: { type: String, default: 'rentws' } }); const platformCode = computed(() => props.platformCode); const pageTitle = computed(() => platformCode.value === 'smsman' ? 'SMS-Man' : 'RentWS'); const platforms = ref([]); const loading = ref(false); const saving = ref(false); const rentalsVisible = ref(false); const rentalsLoading = ref(false); const rentals = ref([]); const rentalsTotal = ref(0); const rentalsPage = ref(1); const rentalsLimit = ref(20); const rentalsPlatform = ref(null)
 const formatBalanceCents = value => value === undefined || value === null ? null : (Number(value) / 100).toFixed(2)
 const normalizeBalance = data => { const root = data?.data && typeof data.data === 'object' ? data.data : data || {}; const cents = root.balanceCents ?? root.data?.balanceCents; if (cents !== undefined && cents !== null) return { value: formatBalanceCents(cents), currency: '元' }; const value = root.balance ?? root.amount ?? root.credits ?? root.data?.balance; return { value: value === undefined || value === null ? null : value, currency: root.currency || root.unit || root.data?.currency || '' } }
 const loadBalance = async item => { item.balanceLoading = true; try { const res = await api.get(`/system/registration-platforms/${item.code}/balance`); const balance = normalizeBalance(res.data); if (balance.value !== null) { item.balance = balance.value; item.balanceCurrency = balance.currency } } catch (e) { ElMessage.error(e.message || '获取平台余额失败') } finally { item.balanceLoading = false } }
