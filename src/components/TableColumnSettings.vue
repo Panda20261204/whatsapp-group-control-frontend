@@ -24,6 +24,7 @@
             @dragstart="startDrag(column.key)"
             @dragover.prevent
             @drop="dropColumn(column.key)"
+            @dragend="draggingKey = ''"
           >
             <el-icon class="table-column-settings__drag"><Rank /></el-icon>
             <el-checkbox
@@ -232,6 +233,13 @@ const applyTable = (table) => {
 
   const allTables = table.element.querySelectorAll('table')
   allTables.forEach(innerTable => {
+    innerTable.querySelectorAll('colgroup').forEach(group => {
+      const cols = [...group.children]
+      const ordered = orderedClassNames
+        .map(className => cols.find(col => col.classList.contains(className)))
+        .filter(Boolean)
+      if (ordered.length > 1) ordered.forEach(col => group.appendChild(col))
+    })
     innerTable.querySelectorAll('tr').forEach(row => {
       const cells = [...row.children]
       const mapped = cells.map(cell => ({ cell, column: [...cell.classList].map(className => classToColumn.get(className)).find(Boolean) }))
