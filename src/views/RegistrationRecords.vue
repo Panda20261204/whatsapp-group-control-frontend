@@ -2,9 +2,18 @@
   <div class="records-page">
     <el-card class="page-card">
       <div class="page-toolbar">
-        <div><h3>注册记录</h3><p>独立查看所有真机注册任务的注册明细，不修改任务状态。</p></div>
+        <div><h3>注册记录-真机</h3><p>独立查看所有真机注册任务的注册明细，不修改任务状态。</p></div>
         <el-button @click="fetchRecords"><el-icon><Refresh /></el-icon>刷新</el-button>
       </div>
+    </el-card>
+    <el-card class="stats-card">
+      <div class="stats-title"><span>注册成功统计</span><el-tag type="success">成功 {{ successTotal }}</el-tag></div>
+      <el-table :data="successStats" size="small" stripe>
+        <el-table-column prop="country" label="国家" min-width="140" />
+        <el-table-column prop="ddd" label="号段" min-width="120" />
+        <el-table-column prop="count" label="注册成功数量" min-width="160" />
+      </el-table>
+      <el-empty v-if="!successStats.length" description="暂无注册成功统计" :image-size="60" />
     </el-card>
     <el-card>
       <el-form :inline="true" class="filters" @submit.prevent="fetchRecords">
@@ -42,9 +51,9 @@ import { ElMessage } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
 import api from '@/api'
 
-const records = ref([]); const total = ref(0); const page = ref(1); const pageSize = ref(20); const loading = ref(false)
+const records = ref([]); const total = ref(0); const successStats = ref([]); const successTotal = ref(0); const page = ref(1); const pageSize = ref(20); const loading = ref(false)
 const filters = reactive({ deviceSerial: '', number: '', country: '', ddd: '', otp: '', status: '' })
-const fetchRecords = async () => { loading.value = true; try { const res = await api.get('/registration/records', { params: { ...filters, page: page.value, page_size: pageSize.value } }); records.value = res.data?.data || []; total.value = res.data?.total || 0 } catch (e) { ElMessage.error(e.message || '获取注册记录失败') } finally { loading.value = false } }
+const fetchRecords = async () => { loading.value = true; try { const res = await api.get('/registration/records', { params: { ...filters, page: page.value, page_size: pageSize.value } }); records.value = res.data?.data || []; total.value = res.data?.total || 0; successStats.value = res.data?.successStats || []; successTotal.value = res.data?.successTotal || 0 } catch (e) { ElMessage.error(e.message || '获取注册记录失败') } finally { loading.value = false } }
 const search = () => { page.value = 1; fetchRecords() }
 const reset = () => { Object.assign(filters, { deviceSerial: '', number: '', country: '', ddd: '', otp: '', status: '' }); search() }
 const taskTypeLabel = value => ({ new_registration: '新号注册', account_recovery: '老号找回' }[value] || value || '-')
@@ -54,4 +63,4 @@ const formatTime = value => value ? new Date(value).toLocaleString('zh-CN', { ho
 onMounted(fetchRecords)
 </script>
 
-<style scoped>.records-page{min-height:100%}.page-card{margin-bottom:16px}.page-toolbar{display:flex;align-items:center;justify-content:space-between}.page-toolbar h3{margin:0 0 6px;font-size:18px}.page-toolbar p{margin:0;color:var(--muted,#9aa2af);font-size:13px}.filters{margin-bottom:4px}.filters .filter-device{width:190px}.filters .filter-number{width:170px}.filters .filter-country{width:125px}.filters .filter-ddd{width:110px}.filters .filter-otp{width:135px}.filters :deep(.el-select){width:135px}.pager{display:flex;justify-content:flex-end;margin-top:18px}</style>
+<style scoped>.records-page{min-height:100%}.page-card{margin-bottom:16px}.stats-card{margin-bottom:16px}.stats-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;font-size:16px;font-weight:600}.page-toolbar{display:flex;align-items:center;justify-content:space-between}.page-toolbar h3{margin:0 0 6px;font-size:18px}.page-toolbar p{margin:0;color:var(--muted,#9aa2af);font-size:13px}.filters{margin-bottom:4px}.filters .filter-device{width:190px}.filters .filter-number{width:170px}.filters .filter-country{width:125px}.filters .filter-ddd{width:110px}.filters .filter-otp{width:135px}.filters :deep(.el-select){width:135px}.pager{display:flex;justify-content:flex-end;margin-top:18px}</style>
