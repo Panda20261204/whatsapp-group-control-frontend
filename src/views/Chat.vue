@@ -17,11 +17,17 @@
       <el-select v-model="filterStatus" placeholder="全部状态" clearable @change="fetchTasks"
         style="width:130px;margin-left:10px">
         <el-option label="全部" value="" />
-        <el-option label="待执行" value="pending" />
-        <el-option label="执行中" value="running" />
-        <el-option label="已暂停" value="paused" />
-        <el-option label="已完成" value="completed" />
-        <el-option label="已停止" value="stopped" />
+        <template v-if="chatMode === 'device'">
+          <el-option label="开启" value="enabled" />
+          <el-option label="关闭" value="disabled" />
+        </template>
+        <template v-else>
+          <el-option label="待执行" value="pending" />
+          <el-option label="执行中" value="running" />
+          <el-option label="已暂停" value="paused" />
+          <el-option label="已完成" value="completed" />
+          <el-option label="已停止" value="stopped" />
+        </template>
       </el-select>
     </div>
 
@@ -940,14 +946,19 @@ const dailyEditVisible = ref(false)
 const dailySaving = ref(false)
 const dailyEditForm = reactive({ taskId: '', day: 0, maxPairsPerAccount: 0, maxRepeatPairs: 0, minDelay: 3, maxDelay: 60 })
 
-const dailyTaskRows = computed(() => tasks.value.flatMap(task =>
-  (Array.isArray(task.dailyConfigs) ? task.dailyConfigs : []).map(daily => ({
+const dailyTaskRows = computed(() => {
+  const rows = tasks.value.flatMap(task =>
+    (Array.isArray(task.dailyConfigs) ? task.dailyConfigs : []).map(daily => ({
     ...task,
     day: daily.day,
     daily,
     accounts: Array.isArray(task.accounts) ? task.accounts : []
-  }))
-))
+    }))
+  )
+  if (filterStatus.value === 'enabled') return rows.filter(row => row.daily.enabled)
+  if (filterStatus.value === 'disabled') return rows.filter(row => !row.daily.enabled)
+  return rows
+})
 
 const normalDeviceCountByContainer = computed(() => allAccounts.value.reduce((result, item) => {
   if (item.wsStatus === 'normal' && item.environmentStatus === 'valid' && item.containerNumber) {
@@ -1586,7 +1597,7 @@ const fetchTasks = async () => {
   loading.value = true
   try {
     const params = { page: page.value, page_size: pageSize.value, execution_mode: chatMode.value }
-    if (filterStatus.value) params.status = filterStatus.value
+    if (chatMode.value !== 'device' && filterStatus.value) params.status = filterStatus.value
     const res = await api.get('/chat/tasks', { params })
     if (res.code === 0) {
       tasks.value = res.data.data || []
@@ -1598,6 +1609,11 @@ const fetchTasks = async () => {
     loading.value = false
   }
 }
+
+watch(chatMode, () => {
+  filterStatus.value = ''
+  fetchTasks()
+})
 
 const handleSaveDailyConfigs = async () => {
   if (!editingTaskId.value) return
