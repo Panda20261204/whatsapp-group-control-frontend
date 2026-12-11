@@ -77,7 +77,8 @@ const updateButtonPosition = () => {
   const rect = selectedTable.value?.element?.getBoundingClientRect?.()
   if (!rect || rect.width === 0) return
   buttonStyle.value = {
-    top: `${Math.max(76, rect.top + 8)}px`,
+    // 放在表头上方，不能覆盖 Element Plus 的 fixed="right" 操作列。
+    top: `${Math.max(48, rect.top - 42)}px`,
     right: `${Math.max(12, window.innerWidth - rect.right + 12)}px`
   }
 }
