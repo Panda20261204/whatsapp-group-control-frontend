@@ -106,210 +106,53 @@
       </aside>
       <main class="management-main">
 
-    <!-- 账号列表 -->
+        <!-- 账号列表 -->
+    <div class="table-toolbar">
+      <span class="table-toolbar-title">账号列表</span>
+      <el-dropdown trigger="click" placement="bottom-end">
+        <el-button plain size="small"><el-icon><Setting /></el-icon>列设置</el-button>
+        <template #dropdown>
+          <el-dropdown-menu class="column-menu">
+            <el-dropdown-item disabled>拖动调整列顺序，勾选控制显示</el-dropdown-item>
+            <el-dropdown-item v-for="column in accountColumns" :key="column.key" @click.stop>
+              <div class="column-menu-item" draggable="true" @dragstart="startColumnDrag(column.key)" @dragover.prevent
+                @drop="dropColumn(column.key)">
+                <el-checkbox v-model="column.visible" @click.stop @change="persistTableState" />
+                <span>{{ column.label }}</span>
+                <el-icon class="drag-handle"><Rank /></el-icon>
+              </div>
+            </el-dropdown-item>
+            <el-dropdown-item divided @click="resetTableState">恢复默认列</el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
+    </div>
     <el-table :data="accounts" v-loading="loading" border @selection-change="handleSelectionChange" row-key="account"
       @sort-change="handleSortChange">
-      <el-table-column type="selection" width="55" />
-      <el-table-column prop="account" label="账号" width="140" />
-      <el-table-column prop="containerNumber" label="容器编号" width="130">
-        <template #default="{ row }">{{ row.containerNumber || '-' }}</template>
-      </el-table-column>
-      <el-table-column prop="remark" label="备注" width="200">
+      <el-table-column v-for="column in visibleAccountColumns" :key="column.key" :prop="column.prop" :label="column.label"
+        :width="column.width" :min-width="column.minWidth" :align="column.align" :sortable="column.sortable ? 'custom' : false"
+        :show-overflow-tooltip="column.overflow" :fixed="column.fixed" :type="column.key === 'selection' ? 'selection' : undefined">
         <template #default="{ row }">
-          <div style="display:flex; align-items:center; justify-content:space-between;">
-            <div
-              style="width: 160px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:12px; color:#666; margin-right: 8px;"
-              :title="row.remark || '-'">
-              {{ row.remark || '-' }}
-            </div>
-            <el-button link type="primary" size="small" @click="openRemarkDialog(row)" style="flex-shrink: 0;">
-              <el-icon>
-                <Edit />
-              </el-icon>
-            </el-button>
-          </div>
-        </template>
-      </el-table-column>
-
-      <!-- ✅ 标记 -->
-      <el-table-column prop="phoneTag" label="标记" width="120" sortable="custom">
-        <template #default="{ row }">
-          <div style="display:flex; align-items:center; justify-content:space-between;">
-            <div style="font-size:13px; color:#409eff; margin-right: 8px;">
-              <span v-if="row.phoneTag || row.positionTag">
-                {{ row.phoneTag || '-' }} - {{ row.positionTag || '-' }}
-              </span>
-              <span v-else style="color:#999;">-</span>
-            </div>
-            <el-button link type="primary" size="small" @click="openTagDialog(row)" style="flex-shrink: 0;">
-              <el-icon>
-                <Edit />
-              </el-icon>
-            </el-button>
-          </div>
-        </template>
-      </el-table-column>
-
-      <!-- ✅ 封禁次数 + 查看历史 -->
-      <el-table-column prop="banCount" label="封禁次数" width="130" align="center" sortable="custom">
-        <template #default="{ row }">
-          <div style="display:flex; align-items:center; justify-content:center; gap:6px;">
-            <!-- 封禁次数显示 -->
-            <el-tag v-if="row.banCount > 0" type="danger" size="small">{{ row.banCount }}</el-tag>
-            <span v-else style="color:#999;">0</span>
-
-            <!-- ✅ 查看按钮（有历史记录时才显示） -->
-            <el-popover v-if="row.logoutHistory && row.logoutHistory.length > 0" placement="right" :width="320"
-              trigger="click">
-              <template #reference>
-                <el-button link type="primary" size="small" style="padding: 0;">
-                  查看
-                </el-button>
-              </template>
-
-              <!-- 弹窗内容 -->
-              <div style="max-height: 250px; overflow-y: auto; padding-right: 5px;">
-                <div style="font-weight: bold; margin-bottom: 8px; font-size: 13px; color: #333;">
-                  状态变更历史 (最近{{ row.logoutHistory.length }}条)
-                </div>
-                <div v-for="(rec, idx) in [...row.logoutHistory].reverse()" :key="idx"
-                  style="margin-bottom: 8px; font-size: 13px; border-bottom: 1px dashed #eee; padding-bottom: 6px;">
-                  <!-- 判断是不是封禁原因，如果是，文字标红 -->
-                  <div :style="{
-                    color: rec.reason.includes('封禁') ? '#f56c6c' : '#409eff',
-                    fontWeight: rec.reason.includes('封禁') ? 'bold' : 'normal'
-                  }">
-                    {{ rec.reason }}
-                  </div>
-                  <div style="color:#999; font-size:12px; margin-top:2px;">
-                    {{ formatTime(rec.time) }}
-                  </div>
-                </div>
-              </div>
-            </el-popover>
-          </div>
-        </template>
-      </el-table-column>
-
-      <!-- ✅ 类型 -->
-      <el-table-column prop="isBusiness" label="类型" width="80" align="center" sortable="custom">
-        <template #default="{ row }">
-          <el-tag :type="row.isBusiness ? 'warning' : 'info'" size="small">
-            {{ row.isBusiness ? '商业' : '个人' }}
-          </el-tag>
-        </template>
-      </el-table-column>
-
-
-      <!-- ✅ 联系人 -->
-      <el-table-column prop="contactCount" label="联系人" width="90" align="center" sortable="custom">
-        <template #default="{ row }">
-          <el-tag size="small" type="info">
-            {{ row.contactCount || 0 }}
-          </el-tag>
-        </template>
-      </el-table-column>
-
-      <el-table-column prop="status" label="状态" width="130">
-        <template #default="{ row }">
-          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
-            <el-tag :type="getStatusType(row.status)" size="small">{{ getStatusText(row.status) }}</el-tag>
-            <el-tag v-if="row.status === 'banned' && row.errCode" :type="getErrCodeType(row.errCode)" size="small"
-              style="font-size:10px;">
-              {{ row.errCode }}
-            </el-tag>
-          </div>
-        </template>
-      </el-table-column>
-      <el-table-column prop="isLogin" label="登录" width="80">
-        <template #default="{ row }">
-          <el-tag :type="row.isLogin ? 'success' : 'danger'" size="small">
-            {{ row.isLogin ? '已登录' : '未登录' }}
-          </el-tag>
-        </template>
-      </el-table-column>
-
-      <!-- ✅ 配对 -->
-      <el-table-column prop="chatPairs" label="配对" width="140" align="center" sortable="custom">
-        <template #default="{ row }">
-          <div style="display:flex; align-items:center; justify-content:space-between;">
-            <el-tag size="small" type="info">
-              {{ row.chatPairs || 0 }}
-              <span style="color:#409eff;">({{ (row.chatPairedWith || []).length }})</span>
-            </el-tag>
-            <el-button link type="primary" size="small" @click="openPairsDialog(row)" style="flex-shrink: 0;">
-              查看
-            </el-button>
-          </div>
-        </template>
-      </el-table-column>
-      <el-table-column prop="proxyGroup" label="代理分组" width="100">
-        <template #default="{ row }">
-          <el-tag size="small" :type="row.proxyGroup ? 'primary' : 'info'">
-            {{ row.proxyGroup || '未分配' }}
-          </el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column prop="proxy" label="代理IP" min-width="180" show-overflow-tooltip>
-        <template #default="{ row }">
-          <span v-if="row.proxy" style="font-size:12px;font-family:monospace;">{{ row.proxy }}</span>
-          <span v-else style="color:#999;font-size:12px;">未分配</span>
-        </template>
-      </el-table-column>
-      <el-table-column prop="groupMsgSent" label="群发消息" width="100" align="center">
-        <template #default="{ row }">
-          <el-tag size="small" type="primary">{{ row.groupMsgSent || 0 }}</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column prop="groupMsgReceived" label="群收消息" width="100" align="center">
-        <template #default="{ row }">
-          <el-tag size="small" type="success">{{ row.groupMsgReceived || 0 }}</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column prop="privateMsgReceived" label="收私聊" width="100" align="center">
-        <template #default="{ row }">
-          <el-tag size="small" type="info">{{ row.privateMsgReceived || 0 }}</el-tag>
-        </template>
-      </el-table-column>
-
-      <!-- ✅ 创建时间 -->
-      <el-table-column prop="createdAt" label="创建时间" width="160" sortable="custom">
-        <template #default="{ row }">{{ formatTime(row.createdAt) }}</template>
-      </el-table-column>
-
-      <!-- ✅ 状态更新时间 -->
-      <el-table-column prop="statusAt" label="状态更新时间" width="160" sortable="custom">
-        <template #default="{ row }">{{ formatTime(row.statusAt) }}</template>
-      </el-table-column>
-
-      <!-- 操作列 -->
-      <el-table-column label="操作" width="280" fixed="right">
-        <template #default="{ row }">
-          <div style="display:flex;gap:4px;flex-wrap:wrap;">
-            <el-button
-              v-if="row.status !== 'online' && row.status !== 'normal' && row.status !== 'logging' && row.status !== 'banned'"
-              size="small" type="success" @click="handleOnline(row.account)">
-              <el-icon>
-                <Promotion />
-              </el-icon> 上线
-            </el-button>
-            <el-button v-else-if="row.status === 'online' || row.status === 'normal'" size="small" type="warning"
-              @click="handleOffline(row.account)">
-              <el-icon>
-                <SwitchButton />
-              </el-icon> 下线
-            </el-button>
-            <el-button v-else-if="row.status === 'logging'" size="small" type="info" disabled>登录中...</el-button>
-            <el-button v-else-if="row.status === 'banned'" size="small" type="danger" disabled>已封禁</el-button>
-
-            <el-button size="small" type="primary" @click="showContacts(row.account)">
-              <el-icon>
-                <User />
-              </el-icon> 联系人
-            </el-button>
-
-            <el-button size="small" type="info" @click="showQRCode(row)">二维码</el-button>
-          </div>
+          <template v-if="column.key === 'remark'">
+            <div class="account-cell-action"><span class="ellipsis">{{ row.remark || '-' }}</span><el-button link type="primary" size="small" @click="openRemarkDialog(row)"><el-icon><Edit /></el-icon></el-button></div>
+          </template>
+          <template v-else-if="column.key === 'tag'">
+            <div class="account-cell-action"><span>{{ row.phoneTag || row.positionTag ? `${row.phoneTag || '-'} - ${row.positionTag || '-'}` : '-' }}</span><el-button link type="primary" size="small" @click="openTagDialog(row)"><el-icon><Edit /></el-icon></el-button></div>
+          </template>
+          <template v-else-if="column.key === 'banCount'"><el-tag v-if="row.banCount > 0" type="danger" size="small">{{ row.banCount }}</el-tag><span v-else>0</span></template>
+          <template v-else-if="column.key === 'type'"><el-tag :type="row.isBusiness ? 'warning' : 'info'" size="small">{{ row.isBusiness ? '商业' : '个人' }}</el-tag></template>
+          <template v-else-if="column.key === 'contactCount'"><el-tag size="small" type="info">{{ row.contactCount || 0 }}</el-tag></template>
+          <template v-else-if="column.key === 'status'"><el-tag :type="getStatusType(row.status)" size="small">{{ getStatusText(row.status) }}</el-tag><el-tag v-if="row.status === 'banned' && row.errCode" :type="getErrCodeType(row.errCode)" size="small">{{ row.errCode }}</el-tag></template>
+          <template v-else-if="column.key === 'isLogin'"><el-tag :type="row.isLogin ? 'success' : 'danger'" size="small">{{ row.isLogin ? '已登录' : '未登录' }}</el-tag></template>
+          <template v-else-if="column.key === 'pairs'"><div class="account-cell-action"><el-tag size="small" type="info">{{ row.chatPairs || 0 }} ({{ (row.chatPairedWith || []).length }})</el-tag><el-button link type="primary" size="small" @click="openPairsDialog(row)">查看</el-button></div></template>
+          <template v-else-if="column.key === 'proxyGroup'"><el-tag size="small" :type="row.proxyGroup ? 'primary' : 'info'">{{ row.proxyGroup || '未分配' }}</el-tag></template>
+          <template v-else-if="column.key === 'proxy'"><span class="mono">{{ row.proxy || '未分配' }}</span></template>
+          <template v-else-if="column.key === 'groupMsgSent'"><el-tag size="small" type="primary">{{ row.groupMsgSent || 0 }}</el-tag></template>
+          <template v-else-if="column.key === 'groupMsgReceived'"><el-tag size="small" type="success">{{ row.groupMsgReceived || 0 }}</el-tag></template>
+          <template v-else-if="column.key === 'privateMsgReceived'"><el-tag size="small" type="info">{{ row.privateMsgReceived || 0 }}</el-tag></template>
+          <template v-else-if="column.key === 'createdAt' || column.key === 'statusAt'">{{ formatTime(row[column.prop]) }}</template>
+          <template v-else-if="column.key === 'actions'"><div class="account-actions"><el-button v-if="!['online','normal','logging','banned'].includes(row.status)" size="small" type="success" @click="handleOnline(row.account)">上线</el-button><el-button v-else-if="['online','normal'].includes(row.status)" size="small" type="warning" @click="handleOffline(row.account)">下线</el-button><el-button v-else size="small" type="info" disabled>{{ row.status === 'banned' ? '已封禁' : '登录中...' }}</el-button><el-button size="small" type="primary" @click="showContacts(row.account)">联系人</el-button><el-button size="small" type="info" @click="showQRCode(row)">二维码</el-button></div></template>
+          <template v-else>{{ row[column.prop] || '-' }}</template>
         </template>
       </el-table-column>
     </el-table>
@@ -881,13 +724,14 @@
 <script setup>
 import { useAuthStore } from '@/stores/auth'
 import { copyToClipboard } from '@/utils/clipboard'
-import { ref, reactive, onMounted, computed } from 'vue'
+import { ref, reactive, onMounted, computed, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { debounce } from 'lodash'
 import {
   Plus, Refresh, Folder, Picture, Upload,
   Promotion, SwitchButton, Connection, Download, Delete, Edit, ChatDotRound, CopyDocument, User,
-  CircleCloseFilled // ✅ 新增
+  CircleCloseFilled, Setting, Rank // ✅ 新增
 } from '@element-plus/icons-vue'
 import whatsapp from '@/api/whatsapp'
 import api from '@/api'
@@ -919,10 +763,91 @@ const qrErrorMsg = ref('')  // ✅ 新增：存储错误提示
 let currentQRAccount = null // ✅ 新增：记录当前正在操作的账号对象
 const authStore = useAuthStore()
 const userRole = computed(() => authStore.userInfo?.role || 3) // 默认给最低权限(3)
-// ✅ 新增：排序状态
 const sortField = ref('')
 const sortOrder = ref('')
+const route = useRoute()
+const tableCacheKey = computed(() => `accounts-table:${route.name || route.path}`)
 
+const defaultAccountColumns = [
+  { key: 'selection', label: '选择', width: 55, visible: true },
+  { key: 'account', label: '账号', prop: 'account', width: 140, visible: true },
+  { key: 'containerNumber', label: '容器编号', prop: 'containerNumber', width: 130, visible: true },
+  { key: 'remark', label: '备注', prop: 'remark', width: 200, visible: true },
+  { key: 'tag', label: '标记', prop: 'phoneTag', width: 120, sortable: true, visible: true },
+  { key: 'banCount', label: '封禁次数', prop: 'banCount', width: 130, align: 'center', sortable: true, visible: true },
+  { key: 'type', label: '类型', prop: 'isBusiness', width: 80, align: 'center', sortable: true, visible: true },
+  { key: 'contactCount', label: '联系人', prop: 'contactCount', width: 90, align: 'center', sortable: true, visible: true },
+  { key: 'status', label: '状态', prop: 'status', width: 130, visible: true },
+  { key: 'isLogin', label: '登录', prop: 'isLogin', width: 80, visible: true },
+  { key: 'pairs', label: '配对', prop: 'chatPairs', width: 140, align: 'center', sortable: true, visible: true },
+  { key: 'proxyGroup', label: '代理分组', prop: 'proxyGroup', width: 100, visible: true },
+  { key: 'proxy', label: '代理IP', prop: 'proxy', minWidth: 180, overflow: true, visible: true },
+  { key: 'groupMsgSent', label: '群发消息', prop: 'groupMsgSent', width: 100, align: 'center', visible: true },
+  { key: 'groupMsgReceived', label: '群收消息', prop: 'groupMsgReceived', width: 100, align: 'center', visible: true },
+  { key: 'privateMsgReceived', label: '收私聊', prop: 'privateMsgReceived', width: 100, align: 'center', visible: true },
+  { key: 'createdAt', label: '创建时间', prop: 'createdAt', width: 160, sortable: true, visible: true },
+  { key: 'statusAt', label: '状态更新时间', prop: 'statusAt', width: 160, sortable: true, visible: true },
+  { key: 'actions', label: '操作', width: 280, fixed: 'right', visible: true },
+]
+const accountColumns = ref(defaultAccountColumns.map(column => ({ ...column })))
+const visibleAccountColumns = computed(() => accountColumns.value.filter(column => column.visible || column.key === 'selection' || column.key === 'actions'))
+let draggingColumnKey = ''
+
+const persistTableState = () => {
+  localStorage.setItem(tableCacheKey.value, JSON.stringify({
+    columns: accountColumns.value.map(({ key, visible }) => ({ key, visible })),
+    page: page.value,
+    pageSize: pageSize.value,
+    searchKeyword: searchKeyword.value,
+    filterStatus: filterStatus.value,
+    filterIsLogin: filterIsLogin.value,
+    filterGroup: filterGroup.value,
+    sortField: sortField.value,
+    sortOrder: sortOrder.value,
+  }))
+}
+const restoreTableState = () => {
+  try {
+    const cached = JSON.parse(localStorage.getItem(tableCacheKey.value) || 'null')
+    if (!cached) return
+    const cachedColumns = Array.isArray(cached.columns) ? cached.columns : []
+    const columnMap = new Map(accountColumns.value.map(column => [column.key, column]))
+    accountColumns.value = cachedColumns.map(item => ({ ...columnMap.get(item.key), visible: item.visible !== false })).filter(column => column.key)
+      .concat(accountColumns.value.filter(column => !cachedColumns.some(item => item.key === column.key)))
+    if (Number.isInteger(cached.page) && cached.page > 0) page.value = cached.page
+    if (Number.isInteger(cached.pageSize) && cached.pageSize > 0) pageSize.value = cached.pageSize
+    ;['searchKeyword', 'filterStatus', 'filterIsLogin', 'filterGroup', 'sortField', 'sortOrder'].forEach(key => {
+      if (typeof cached[key] === 'string') {
+        const target = { searchKeyword, filterStatus, filterIsLogin, filterGroup, sortField, sortOrder }[key]
+        target.value = cached[key]
+      }
+    })
+  } catch (error) {
+    localStorage.removeItem(tableCacheKey.value)
+  }
+}
+const startColumnDrag = key => { draggingColumnKey = key }
+const dropColumn = targetKey => {
+  if (!draggingColumnKey || draggingColumnKey === targetKey) return
+  const from = accountColumns.value.findIndex(column => column.key === draggingColumnKey)
+  const to = accountColumns.value.findIndex(column => column.key === targetKey)
+  if (from < 0 || to < 0) return
+  const next = [...accountColumns.value]
+  const [moved] = next.splice(from, 1)
+  next.splice(to, 0, moved)
+  accountColumns.value = next
+  draggingColumnKey = ''
+  persistTableState()
+}
+const resetTableState = () => {
+  accountColumns.value = defaultAccountColumns.map(column => ({ ...column }))
+  page.value = 1
+  pageSize.value = 20
+  sortField.value = ''
+  sortOrder.value = ''
+  persistTableState()
+}
+watch([page, pageSize, searchKeyword, filterStatus, filterIsLogin, filterGroup, sortField, sortOrder], persistTableState)
 // 弹窗状态
 const showBatchGroupDialog = ref(false)
 const showBatchProxyDialog = ref(false)
@@ -2000,6 +1925,7 @@ const handleClearReconnectQueue = async () => {
 
 // ============ 生命周期 ============
 onMounted(() => {
+  restoreTableState()
   fetchAccountGroups()
   fetchProxyGroups()
   fetchAvatarGroups()
@@ -2008,6 +1934,16 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.table-toolbar { display:flex; align-items:center; justify-content:space-between; margin:12px 0 8px; }
+.table-toolbar-title { color:var(--ink,#17233c); font-size:14px; font-weight:600; }
+.column-menu { min-width:220px; }
+.column-menu-item { display:flex; align-items:center; gap:8px; width:100%; cursor:grab; }
+.column-menu-item .el-checkbox { margin-right:2px; }
+.drag-handle { margin-left:auto; color:#9aa6b9; }
+.account-cell-action { display:flex; align-items:center; justify-content:space-between; gap:6px; min-width:0; }
+.ellipsis { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.mono { font-family:monospace; font-size:12px; }
+.account-actions { display:flex; gap:4px; flex-wrap:wrap; }
 .toolbar {
   display: flex;
   justify-content: space-between;
