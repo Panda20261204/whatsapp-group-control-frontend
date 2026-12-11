@@ -42,6 +42,9 @@
             <el-button type="danger" plain @click="showGroupOfflineDialog = true" size="default">
               <el-icon><SwitchButton /></el-icon>分组下线
             </el-button>
+            <el-button type="primary" plain @click="showGroupPairingDialog = true" size="default">
+              <el-icon><Connection /></el-icon>分组配对码登录
+            </el-button>
           </div>
 
           <div class="toolbar-group">
@@ -98,7 +101,7 @@
           <span><el-icon><Folder /></el-icon>全部账号</span><b>{{ total }}</b>
         </button>
         <button v-for="item in accountGroups" :key="item.name" class="group-item" :class="{ active: filterGroup === item.name }" @click="selectAccountGroup(item.name)">
-          <span><el-icon><Folder /></el-icon>{{ item.name || '未分组' }}</span><span class="group-item-actions"><b>{{ item.count }}</b><el-icon title="扫码登录" @click.stop="openGroupQRCode(item)"><Picture /></el-icon><el-icon title="编辑分组" @click.stop="openAccountGroupDialog(item)"><Edit /></el-icon></span>
+          <span><el-icon><Folder /></el-icon>{{ item.name || '未分组' }}</span><span class="group-item-actions"><b>{{ item.onlineCount || 0 }}/{{ item.count || 0 }}</b><el-icon title="扫码登录" @click.stop="openGroupQRCode(item)"><Picture /></el-icon><el-icon title="编辑分组" @click.stop="openAccountGroupDialog(item)"><Edit /></el-icon></span>
         </button>
       </aside>
       <main class="management-main">
@@ -560,6 +563,27 @@
       </template>
     </el-dialog>
 
+    <!-- 分组配对码登录对话框 -->
+    <el-dialog v-model="showGroupPairingDialog" title="分组配对码登录" width="450px" :close-on-click-modal="false">
+      <el-form label-width="100px">
+        <el-form-item label="账号分组" required>
+          <el-select v-model="groupPairingForm.group" placeholder="请选择账号分组" style="width:100%">
+            <el-option v-for="item in accountGroups" :key="item.name" :label="`${item.name} (${item.onlineCount || 0}/${item.count || 0})`" :value="item.name" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="手机号" required>
+          <el-input v-model="groupPairingForm.phone" placeholder="请输入 WhatsApp 手机号" clearable />
+        </el-form-item>
+        <el-alert v-if="groupPairingCode" type="success" :closable="false" show-icon>
+          配对码：<strong style="font-size:20px;letter-spacing:3px;margin-left:8px;">{{ groupPairingCode }}</strong>
+        </el-alert>
+      </el-form>
+      <template #footer>
+        <el-button @click="showGroupPairingDialog = false">关闭</el-button>
+        <el-button type="primary" :loading="groupPairingLoading" @click="handleGroupPairingCode">获取配对码</el-button>
+      </template>
+    </el-dialog>
+
     <!-- 二维码对话框 -->
     <el-dialog v-model="showQRDialog" title="扫码登录" width="450px" :close-on-click-modal="false">
       <div class="qr-container" v-loading="qrLoading">
@@ -731,7 +755,7 @@
 <script setup>
 import { useAuthStore } from '@/stores/auth'
 import { copyToClipboard } from '@/utils/clipboard'
-import { ref, reactive, onMounted, computed, watch } from 'vue'
+import { ref, reactive, onMounted, onBeforeUnmount, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { debounce } from 'lodash'
@@ -874,6 +898,10 @@ const groupOnlineLoading = ref(false)
 const showGroupOfflineDialog = ref(false)
 const offlineGroup = ref('')
 const groupOfflineLoading = ref(false)
+const showGroupPairingDialog = ref(false)
+const groupPairingLoading = ref(false)
+const groupPairingCode = ref('')
+const groupPairingForm = reactive({ group: '', phone: '' })
 
 // 批量改代理
 const batchProxyGroup = ref('')
@@ -1019,8 +1047,8 @@ const fetchContainerOptions = async () => {
 }
 
 // ✅ 修改：获取账号列表，支持排序参数
-const fetchAccounts = async () => {
-  loading.value = true
+const fetchAccounts = async (silent = false) => {
+  if (!silent) loading.value = true
   try {
     const params = { page: page.value, page_size: pageSize.value }
     if (filterGroup.value) params.group = filterGroup.value
@@ -1047,7 +1075,7 @@ const fetchAccounts = async () => {
   } catch (e) {
     ElMessage.error('获取账号列表失败')
   } finally {
-    loading.value = false
+    if (!silent) loading.value = false
   }
 }
 
@@ -1844,6 +1872,23 @@ const handleGroupOffline = async () => {
   }
 }
 
+const handleGroupPairingCode = async () => {
+  const phone = groupPairingForm.phone.trim()
+  if (!groupPairingForm.group) { ElMessage.warning('请选择分组'); return }
+  if (!phone) { ElMessage.warning('请输入手机号'); return }
+  groupPairingLoading.value = true
+  groupPairingCode.value = ''
+  try {
+    const res = await whatsapp.generatePairingCode({ phone, group: groupPairingForm.group })
+    if (res.code === 0) {
+      groupPairingCode.value = res.data?.pairingCode || ''
+      ElMessage.success('配对码获取成功')
+      fetchAccountGroups()
+      fetchAccounts(true)
+    }
+  } catch (e) { ElMessage.error(e.message || '获取配对码失败') } finally { groupPairingLoading.value = false }
+}
+
 // ============ 单个账号操作 ============
 const handleDelete = async (account) => {
   try {
@@ -1975,6 +2020,7 @@ const handleClearReconnectQueue = async () => {
 }
 
 // ============ 生命周期 ============
+let silentRefreshTimer = null
 onMounted(() => {
   restoreTableState()
   fetchAccountGroups()
@@ -1982,6 +2028,13 @@ onMounted(() => {
   fetchAvatarGroups()
   fetchContainerOptions()
   fetchAccounts()
+  silentRefreshTimer = window.setInterval(() => {
+    fetchAccountGroups()
+    fetchAccounts(true)
+  }, 10000)
+})
+onBeforeUnmount(() => {
+  if (silentRefreshTimer) window.clearInterval(silentRefreshTimer)
 })
 </script>
 

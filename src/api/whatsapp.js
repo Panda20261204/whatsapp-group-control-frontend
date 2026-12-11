@@ -49,4 +49,5 @@ export default {
     api.post(`/whatsapp/accounts/${data.account}/request-pairing`, {
       proxy: data.proxy,
     }),
+  generatePairingCode: (data) => api.post('/whatsapp/accounts/generate-pairing', data),
 };
