@@ -151,7 +151,7 @@
           <template v-else-if="column.key === 'groupMsgReceived'"><el-tag size="small" type="success">{{ row.groupMsgReceived || 0 }}</el-tag></template>
           <template v-else-if="column.key === 'privateMsgReceived'"><el-tag size="small" type="info">{{ row.privateMsgReceived || 0 }}</el-tag></template>
           <template v-else-if="column.key === 'createdAt' || column.key === 'statusAt'">{{ formatTime(row[column.prop]) }}</template>
-          <template v-else-if="column.key === 'actions'"><div class="account-actions"><el-button v-if="!['online','normal','logging','banned','unlinked','requesting_pair_code','waiting_pair_code'].includes(row.status)" size="small" type="success" @click="handleOnline(row.account)">上线</el-button><el-button v-else-if="['online','normal'].includes(row.status)" size="small" type="warning" @click="handleOffline(row.account)">下线</el-button><el-button v-else size="small" type="info" disabled>{{ ['banned','unlinked'].includes(row.status) ? '不可上线' : '暂不可用' }}</el-button><el-button size="small" type="primary" @click="showContacts(row.account)">联系人</el-button><el-button size="small" type="info" @click="showQRCode(row)">二维码</el-button></div></template>
+          <template v-else-if="column.key === 'actions'"><div class="account-actions"><el-button v-if="!['online','normal','logging','banned','unlinked','requesting_pair_code','waiting_pair_code'].includes(row.status)" size="small" type="success" @click="handleOnline(row.account)">上线</el-button><el-button v-else-if="['online','normal'].includes(row.status)" size="small" type="warning" @click="handleOffline(row.account)">下线</el-button><el-button v-else size="small" type="info" disabled>{{ ['banned','unlinked'].includes(row.status) ? '不可上线' : '暂不可用' }}</el-button><el-button size="small" type="primary" @click="showContacts(row.account)">联系人</el-button><el-button size="small" type="info" :disabled="row.status !== 'unlinked'" @click="showQRCode(row)">二维码</el-button></div></template>
           <template v-else>{{ row[column.prop] || '-' }}</template>
         </template>
       </el-table-column>
@@ -564,7 +564,7 @@
     </el-dialog>
 
     <!-- 分组配对码登录对话框 -->
-    <el-dialog v-model="showGroupPairingDialog" title="分组配对码登录" width="450px" :close-on-click-modal="false">
+    <el-dialog v-model="showGroupPairingDialog" title="分组配对码登录" width="450px" :close-on-click-modal="false" @closed="stopGroupPairingTracking">
       <el-form label-width="100px">
         <el-form-item label="账号分组" required>
           <el-select v-model="groupPairingForm.group" placeholder="请选择账号分组" style="width:100%">
@@ -576,6 +576,7 @@
         </el-form-item>
         <el-alert v-if="groupPairingCode" type="success" :closable="false" show-icon>
           配对码：<strong style="font-size:20px;letter-spacing:3px;margin-left:8px;">{{ groupPairingCode }}</strong>
+          <div class="login-countdown">剩余 {{ groupPairingCountdown }} 秒，系统会自动检查登录结果</div>
         </el-alert>
       </el-form>
       <template #footer>
@@ -585,7 +586,7 @@
     </el-dialog>
 
     <!-- 二维码对话框 -->
-    <el-dialog v-model="showQRDialog" title="扫码登录" width="450px" :close-on-click-modal="false">
+    <el-dialog v-model="showQRDialog" title="扫码登录" width="450px" :close-on-click-modal="false" @closed="stopQrTracking">
       <div class="qr-container" v-loading="qrLoading">
 
         <!-- ✅ 状态1：获取成功，显示二维码 -->
@@ -593,6 +594,7 @@
           <img :src="'https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=' + encodeURIComponent(qrCode)"
             alt="二维码" />
           <p class="qr-tip">请使用 WhatsApp 扫描二维码登录</p>
+          <div class="login-countdown">二维码剩余 {{ qrCountdown }} 秒，系统会自动检查登录结果</div>
           <div style="margin-top:12px;width:100%;">
             <div style="display:flex;gap:8px;align-items:center;background:#f5f7fa;padding:8px 12px;border-radius:4px;">
               <el-input v-model="qrCode" readonly size="small" style="flex:1;font-size:12px;" @click="copyQRCode" />
@@ -793,6 +795,10 @@ const filterGroup = ref('')
 const qrCode = ref('')
 const qrErrorMsg = ref('')  // ✅ 新增：存储错误提示
 let currentQRAccount = null // ✅ 新增：记录当前正在操作的账号对象
+const qrCountdown = ref(0)
+let qrCountdownTimer = null
+let qrPollTimer = null
+let qrGroupBaselineCount = 0
 const authStore = useAuthStore()
 const userRole = computed(() => authStore.userInfo?.role || 3) // 默认给最低权限(3)
 const sortField = ref('')
@@ -901,6 +907,9 @@ const groupOfflineLoading = ref(false)
 const showGroupPairingDialog = ref(false)
 const groupPairingLoading = ref(false)
 const groupPairingCode = ref('')
+const groupPairingCountdown = ref(0)
+let groupPairingCountdownTimer = null
+let groupPairingPollTimer = null
 const groupPairingForm = reactive({ group: '', phone: '' })
 
 // 批量改代理
@@ -1877,16 +1886,59 @@ const handleGroupPairingCode = async () => {
   if (!groupPairingForm.group) { ElMessage.warning('请选择分组'); return }
   if (!phone) { ElMessage.warning('请输入手机号'); return }
   groupPairingLoading.value = true
+  stopGroupPairingTracking()
   groupPairingCode.value = ''
   try {
     const res = await whatsapp.generatePairingCode({ phone, group: groupPairingForm.group })
     if (res.code === 0) {
       groupPairingCode.value = res.data?.pairingCode || ''
       ElMessage.success('配对码获取成功')
+      startGroupPairingTracking(phone)
       fetchAccountGroups()
       fetchAccounts(true)
     }
   } catch (e) { ElMessage.error(e.message || '获取配对码失败') } finally { groupPairingLoading.value = false }
+}
+
+const isLoginSuccess = (data) => Boolean(data?.isLogin || data?.status === 'online' || data?.status === 'normal')
+
+const stopGroupPairingTracking = () => {
+  if (groupPairingCountdownTimer) window.clearInterval(groupPairingCountdownTimer)
+  if (groupPairingPollTimer) window.clearInterval(groupPairingPollTimer)
+  groupPairingCountdownTimer = null
+  groupPairingPollTimer = null
+  groupPairingCountdown.value = 0
+}
+
+const completeGroupPairing = () => {
+  stopGroupPairingTracking()
+  ElMessage.success('登录成功')
+  showGroupPairingDialog.value = false
+  fetchAccountGroups()
+  fetchAccounts(true)
+}
+
+const pollGroupPairingLogin = async (phone) => {
+  try {
+    const res = await whatsapp.checkLogin(phone)
+    if (res.code === 0 && isLoginSuccess(res.data)) completeGroupPairing()
+  } catch (e) {
+    // 账号尚未创建时接口可能返回查询错误，继续等待即可。
+  }
+}
+
+const startGroupPairingTracking = (phone) => {
+  stopGroupPairingTracking()
+  groupPairingCountdown.value = 60
+  groupPairingCountdownTimer = window.setInterval(() => {
+    groupPairingCountdown.value -= 1
+    if (groupPairingCountdown.value <= 0) {
+      stopGroupPairingTracking()
+      ElMessage.warning('配对码登录已超时，请重新获取配对码')
+    }
+  }, 1000)
+  pollGroupPairingLogin(phone)
+  groupPairingPollTimer = window.setInterval(() => pollGroupPairingLogin(phone), 2000)
 }
 
 // ============ 单个账号操作 ============
@@ -1913,10 +1965,64 @@ const handleOffline = async (account) => {
 }
 
 // ============ 二维码 ============
+const stopQrTracking = () => {
+  if (qrCountdownTimer) window.clearInterval(qrCountdownTimer)
+  if (qrPollTimer) window.clearInterval(qrPollTimer)
+  qrCountdownTimer = null
+  qrPollTimer = null
+  qrCountdown.value = 0
+}
+
+const completeQrLogin = () => {
+  stopQrTracking()
+  ElMessage.success('登录成功')
+  showQRDialog.value = false
+  fetchAccountGroups()
+  fetchAccounts(true)
+}
+
+const pollQrLogin = async () => {
+  const account = currentQRAccount?.account
+  if (account) {
+    try {
+      const res = await whatsapp.checkLogin(account)
+      if (res.code === 0 && isLoginSuccess(res.data)) {
+        completeQrLogin()
+        return
+      }
+    } catch (e) { }
+    return
+  }
+
+  // 新账号扫码后手机号未知，通过分组总数变化判断协议服是否已完成建号。
+  const group = currentQRAccount?.group || filterGroup.value
+  if (!group) return
+  try {
+    const res = await api.get('/whatsapp/accounts/groups')
+    const item = (res.data || []).find(entry => entry.name === group)
+    if (item && Number(item.count || 0) > qrGroupBaselineCount) completeQrLogin()
+  } catch (e) { }
+}
+
+const startQrTracking = () => {
+  stopQrTracking()
+  qrCountdown.value = 60
+  qrCountdownTimer = window.setInterval(() => {
+    qrCountdown.value -= 1
+    if (qrCountdown.value <= 0) {
+      stopQrTracking()
+      ElMessage.warning('二维码登录已超时，请重新获取二维码')
+    }
+  }, 1000)
+  pollQrLogin()
+  qrPollTimer = window.setInterval(pollQrLogin, 2000)
+}
+
 // ✅ 封装真正执行请求的方法
 const fetchQRCodeData = async () => {
   if (!currentQRAccount) return
 
+  stopQrTracking()
   qrCode.value = ''
   qrErrorMsg.value = ''
   qrLoading.value = true
@@ -1931,6 +2037,7 @@ const fetchQRCodeData = async () => {
     // 判断是否真正拿到数据
     if (res.code === 0 && res.data?.qrCode) {
       qrCode.value = res.data.qrCode
+      startQrTracking()
     } else {
       // 记录后端返回的错误提示
       qrErrorMsg.value = res.message || '后端未返回二维码，请检查协议服状态'
@@ -1945,13 +2052,20 @@ const fetchQRCodeData = async () => {
 
 // ✅ 点击列表中的二维码按钮
 const showQRCode = (row) => {
+  if (row.account && row.status !== 'unlinked') {
+    ElMessage.warning(row.status === 'banned' ? '封禁账号禁止重复登录' : '只有解绑账号可以重新登录')
+    return
+  }
+  stopQrTracking()
   currentQRAccount = row
+  qrGroupBaselineCount = Number(accountGroups.value.find(item => item.name === (row.group || filterGroup.value))?.count || 0)
   showQRDialog.value = true
   fetchQRCodeData()
 }
 
 // ✅ 点击弹窗内的“重试”按钮
 const retryQRCode = () => {
+  stopQrTracking()
   fetchQRCodeData()
 }
 
@@ -2035,10 +2149,13 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   if (silentRefreshTimer) window.clearInterval(silentRefreshTimer)
+  stopQrTracking()
+  stopGroupPairingTracking()
 })
 </script>
 
 <style scoped>
+.login-countdown { margin-top: 8px; color: #909399; font-size: 13px; text-align: center; }
 .table-toolbar { display:flex; align-items:center; justify-content:space-between; margin:12px 0 8px; }
 .table-toolbar-title { color:var(--ink,#17233c); font-size:14px; font-weight:600; }
 .column-menu { min-width:220px; }

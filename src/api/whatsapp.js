@@ -50,4 +50,5 @@ export default {
       proxy: data.proxy,
     }),
   generatePairingCode: (data) => api.post('/whatsapp/accounts/generate-pairing', data),
+  checkLogin: (phone) => api.post('/whatsapp/accounts/check-login', { phone }),
 };
