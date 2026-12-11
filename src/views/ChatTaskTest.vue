@@ -8,16 +8,17 @@
     </el-card>
     <el-card class="page-card">
       <el-form :model="form" inline label-width="90px" class="flow-form">
-        <el-form-item label="云手机平台"><el-select v-model="form.provider" placeholder="选择平台" @change="loadDevices"><el-option v-for="item in providers" :key="item" :label="item" :value="item" /></el-select></el-form-item>
-        <el-form-item label="容器编号"><el-select v-model="form.container" placeholder="选择容器" :disabled="!form.provider" @change="loadDevices"><el-option v-for="item in filteredContainers" :key="item.containerNumber" :label="item.containerNumber" :value="item.containerNumber" /></el-select></el-form-item>
-        <el-form-item label="发送方"><el-select v-model="form.senderId" placeholder="选择设备" @change="syncDevices"><el-option v-for="item in readyDevices" :key="item.id" :label="`${item.wsNumber}（${item.serialNumber}）`" :value="item.id" /></el-select></el-form-item>
-        <el-form-item label="接收方"><el-select v-model="form.receiverId" placeholder="选择设备"><el-option v-for="item in readyDevices.filter(x => x.id !== form.senderId)" :key="item.id" :label="`${item.wsNumber}（${item.serialNumber}）`" :value="item.id" /></el-select></el-form-item>
+        <el-form-item label="发送方分组"><el-select v-model="form.senderGroup" placeholder="选择网页管理账号分组" @change="loadSenderAccounts"><el-option v-for="item in accountGroups" :key="item.name" :label="`${item.name}（${item.onlineCount || 0}个在线）`" :value="item.name" /></el-select></el-form-item>
+        <el-form-item label="发送方账号"><el-select v-model="form.senderAccount" placeholder="选择在线账号" :disabled="!form.senderGroup"><el-option v-for="item in senderAccounts" :key="item.account" :label="item.account" :value="item.account" /></el-select></el-form-item>
+        <el-form-item label="接收方平台"><el-select v-model="form.provider" placeholder="选择平台" @change="loadReceiverDevices"><el-option v-for="item in providers" :key="item" :label="item" :value="item" /></el-select></el-form-item>
+        <el-form-item label="接收方容器"><el-select v-model="form.container" placeholder="选择容器" :disabled="!form.provider" @change="loadReceiverDevices"><el-option v-for="item in filteredContainers" :key="item.containerNumber" :label="item.containerNumber" :value="item.containerNumber" /></el-select></el-form-item>
+        <el-form-item label="接收方设备"><el-select v-model="form.receiverId" placeholder="选择在线设备" :disabled="!form.container"><el-option v-for="item in readyReceiverDevices" :key="item.id" :label="`${item.wsNumber}（${item.serialNumber}）`" :value="item.id" /></el-select></el-form-item>
       </el-form>
-      <el-alert v-if="!readyDevices.length" title="没有可测试设备：需要环境有效、设备在线且 WS 状态正常。" type="warning" :closable="false" show-icon />
+      <el-alert v-if="!senderAccounts.length || !readyReceiverDevices.length" title="发送方需要网页管理在线账号，接收方需要环境有效、设备在线且 WS 状态正常。" type="warning" :closable="false" show-icon />
     </el-card>
     <el-card class="page-card flow-card">
       <el-steps :active="activeStep" finish-status="success" align-center>
-        <el-step title="选择设备" description="选择平台、容器和双方设备" />
+        <el-step title="选择账号和设备" description="发送方选网页账号，接收方选云手机设备" />
         <el-step title="发送方消息" description="发送方真实发送" />
         <el-step title="接收方消息" description="接收方真实发送" />
         <el-step title="完成" description="查看异步回执" />
@@ -44,6 +45,8 @@ import { ElMessage } from 'element-plus'
 import api from '@/api'
 
 const containers = ref([])
+const accountGroups = ref([])
+const senderAccounts = ref([])
 const route = useRoute()
 const isNurtureTest = computed(() => route.path.includes('/nurture/'))
 const devices = ref([])
@@ -52,11 +55,20 @@ const sending = ref(false)
 const error = ref('')
 const lastMessageId = ref('')
 const logs = ref([])
-const form = reactive({ provider: '', container: '', senderId: '', receiverId: '', content: '你好，这是一次真机互聊测试。' })
+const form = reactive({ provider: '', container: '', senderGroup: '', senderAccount: '', receiverId: '', content: '你好，这是一次真机互聊测试。' })
 const providers = computed(() => [...new Set(containers.value.map(x => String(x.provider || '').trim()).filter(Boolean))])
 const filteredContainers = computed(() => containers.value.filter(x => x.provider === form.provider))
-const readyDevices = computed(() => devices.value.filter(x => x.environmentStatus === 'valid' && x.deviceStatus === 'online' && ['normal', 'registered'].includes(x.wsStatus) && x.wsNumber))
-const canSend = computed(() => Boolean(form.senderId && form.receiverId && form.content.trim()))
+const readyReceiverDevices = computed(() => devices.value.filter(x => x.environmentStatus === 'valid' && x.deviceStatus === 'online' && ['normal', 'registered'].includes(x.wsStatus) && x.wsNumber))
+const canSend = computed(() => Boolean(form.senderAccount && form.receiverId && form.content.trim()))
+const loadAccountGroups = async () => { const res = await api.get('/whatsapp/accounts/groups'); accountGroups.value = res.data || [] }
+const loadSenderAccounts = async () => {
+  form.senderAccount = ''
+  senderAccounts.value = []
+  if (!form.senderGroup) return
+  const res = await api.get('/whatsapp/accounts/list', { params: { group: form.senderGroup, page: 1, page_size: 1000 } })
+  const list = Array.isArray(res.data) ? res.data : (res.data?.data || [])
+  senderAccounts.value = list.filter(item => ['online', 'normal'].includes(item.status) && item.account)
+}
 const loadContainers = async () => {
   try {
     const res = await api.get('/containers/list')
@@ -78,17 +90,23 @@ const loadContainers = async () => {
     error.value = e.message || '加载云手机容器失败'
   }
 }
-const loadDevices = async () => { form.senderId = ''; form.receiverId = ''; devices.value = []; if (!form.container) return; const res = await api.get('/devices/list', { params: { containerNumber: form.container, provider: form.provider, page: 1, page_size: 100 }}); devices.value = res.data?.data || [] }
-const syncDevices = () => { if (form.receiverId === form.senderId) form.receiverId = '' }
+const loadReceiverDevices = async () => { form.receiverId = ''; devices.value = []; if (!form.container) return; const res = await api.get('/devices/list', { params: { containerNumber: form.container, provider: form.provider, page: 1, page_size: 100 }}); devices.value = res.data?.data || [] }
 const sendMessage = async role => {
-  const id = role === 'sender' ? form.senderId : form.receiverId
-  const receiver = role === 'sender' ? devices.value.find(x => x.id === form.receiverId)?.wsNumber : devices.value.find(x => x.id === form.senderId)?.wsNumber
   sending.value = true; error.value = ''
-  try { const res = await api.post(`/devices/${id}/message`, { receiverNumber: receiver, content: form.content }); lastMessageId.value = res.data?.messageId || ''; activeStep.value = role === 'sender' ? 1 : 2; logs.value.push({ time: new Date().toLocaleTimeString(), text: `${role === 'sender' ? '发送方' : '接收方'}已发布消息，等待云手机异步回执` }); ElMessage.success('消息已发布') } catch (e) { error.value = e.message || '消息发送失败' } finally { sending.value = false }
+  try {
+    const receiver = devices.value.find(x => x.id === form.receiverId)?.wsNumber
+    const res = role === 'sender'
+      ? await api.post('/whatsapp/messages/send', { account: form.senderAccount, to: receiver, content: form.content, type: 'text' })
+      : await api.post(`/devices/${form.receiverId}/message`, { receiverNumber: form.senderAccount, content: form.content })
+    lastMessageId.value = res.data?.messageId || ''
+    activeStep.value = role === 'sender' ? 1 : 2
+    logs.value.push({ time: new Date().toLocaleTimeString(), text: `${role === 'sender' ? '网页账号发送方' : '云手机接收方'}已发布消息${role === 'sender' ? '' : '，等待云手机异步回执'}` })
+    ElMessage.success('消息已发布')
+  } catch (e) { error.value = e.message || '消息发送失败' } finally { sending.value = false }
 }
 const queryReceipt = async () => { if (!lastMessageId.value) return; const res = await api.get(`/devices/messages/${lastMessageId.value}/status`); const receipt = res.data || {}; logs.value.push({ time: new Date().toLocaleTimeString(), text: `异步回执：${receipt.status || '未收到'}` }); if (receipt.status === 'sent') activeStep.value = Math.max(activeStep.value, 3) }
-const reset = () => { Object.assign(form, { provider: '', container: '', senderId: '', receiverId: '', content: '你好，这是一次真机互聊测试。' }); devices.value = []; activeStep.value = 0; lastMessageId.value = ''; logs.value = []; error.value = '' }
-onMounted(() => loadContainers().catch(e => { error.value = e.message || '加载容器失败' }))
+const reset = () => { Object.assign(form, { provider: '', container: '', senderGroup: '', senderAccount: '', receiverId: '', content: '你好，这是一次真机互聊测试。' }); senderAccounts.value = []; devices.value = []; activeStep.value = 0; lastMessageId.value = ''; logs.value = []; error.value = '' }
+onMounted(() => Promise.all([loadContainers(), loadAccountGroups()]).catch(e => { error.value = e.message || '加载测试数据失败' }))
 </script>
 
 <style scoped>

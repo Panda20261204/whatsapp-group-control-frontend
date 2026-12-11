@@ -4,7 +4,7 @@
     <div class="nurture">
         <!-- 工具栏 -->
         <div class="toolbar">
-            <el-button type="primary" @click="showCreateDialog = true">
+            <el-button v-if="executionMode !== 'device'" type="primary" @click="showCreateDialog = true">
                 <el-icon>
                     <Plus />
                 </el-icon> 创建养号任务
@@ -19,11 +19,17 @@
             <el-select v-model="filterStatus" placeholder="全部状态" clearable @change="fetchTasks"
                 style="width:130px;margin-left:10px">
                 <el-option label="全部" value="" />
-                <el-option label="待执行" value="pending" />
-                <el-option label="执行中" value="running" />
-                <el-option label="已暂停" value="paused" />
-                <el-option label="已完成" value="completed" />
-                <el-option label="已停止" value="stopped" />
+                <template v-if="executionMode === 'device'">
+                    <el-option label="开启" value="enabled" />
+                    <el-option label="关闭" value="disabled" />
+                </template>
+                <template v-else>
+                    <el-option label="待执行" value="pending" />
+                    <el-option label="执行中" value="running" />
+                    <el-option label="已暂停" value="paused" />
+                    <el-option label="已完成" value="completed" />
+                    <el-option label="已停止" value="stopped" />
+                </template>
             </el-select>
         </div>
 
@@ -794,9 +800,12 @@ const dailyTaskRows = computed(() => {
     const configs = task && Array.isArray(task.dailyConfigs) && task.dailyConfigs.length
         ? task.dailyConfigs
         : makeDefaultDailyConfigs()
-    return task
+    const rows = task
         ? configs.map(daily => ({ ...task, day: daily.day, daily }))
         : []
+    if (filterStatus.value === 'enabled') return rows.filter(row => row.daily.enabled)
+    if (filterStatus.value === 'disabled') return rows.filter(row => !row.daily.enabled)
+    return rows
 })
 const makeDefaultDailyConfigs = () => Array.from({ length: 30 }, (_, index) => ({
     day: index + 1,
@@ -1128,7 +1137,7 @@ const fetchTasks = async () => {
     loading.value = true
     try {
         const params = { page: page.value, page_size: pageSize.value }
-        if (filterStatus.value) params.status = filterStatus.value
+        if (filterStatus.value && executionMode.value !== 'device') params.status = filterStatus.value
         params.mode = executionMode.value
         const res = await nurtureApi.getTasks(params)
         if (res.code === 0) {
