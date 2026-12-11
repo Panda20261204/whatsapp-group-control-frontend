@@ -27,7 +27,6 @@
 
     <!-- 真机互聊：按注册天数展示每日配置 -->
     <el-table v-if="chatMode === 'device'" :data="dailyTaskRows" v-loading="loading" border>
-      <el-table-column prop="name" label="任务名称" min-width="150" />
       <el-table-column prop="day" label="注册第几天" width="110" align="center">
         <template #default="{ row }">第 {{ row.day }} 天</template>
       </el-table-column>
@@ -136,7 +135,6 @@
 
     <el-dialog v-model="dailyDetailVisible" :title="`第 ${dailyDetailRow?.day || '-'} 天配置详情`" width="520px">
       <el-descriptions v-if="dailyDetailRow" :column="1" border size="small">
-        <el-descriptions-item label="任务名称">{{ dailyDetailRow.name }}</el-descriptions-item>
         <el-descriptions-item label="状态">{{ dailyDetailRow.daily.enabled ? '开启' : '关闭' }}</el-descriptions-item>
         <el-descriptions-item label="每账号最多会话">{{ dailyDetailRow.daily.maxPairsPerAccount || '不限' }}</el-descriptions-item>
         <el-descriptions-item label="单对重复上限">{{ dailyDetailRow.daily.maxRepeatPairs || '不限' }}</el-descriptions-item>
@@ -168,7 +166,7 @@
     <el-dialog v-model="showCreateDialog" :title="editingTaskId ? '编辑真机互聊每日配置' : `创建${chatMode === 'device' ? '真机' : '网页'}互聊任务`" width="900px" :close-on-click-modal="false"
       class="create-chat-dialog">
       <el-steps v-if="chatMode === 'device'" :active="createStep" finish-status="success" align-center style="margin-bottom:26px;">
-        <el-step title="基础配置" description="设置任务和全局语言" />
+        <el-step title="基础配置" description="设置全局语言" />
         <el-step title="对话参数" description="设置消息和会话规则" />
       </el-steps>
       <el-form :model="createForm" label-width="120px" label-position="right">
@@ -178,7 +176,7 @@
             <span class="section-line"></span>
             基本信息
           </div>
-          <el-form-item label="任务名称" required>
+          <el-form-item v-if="chatMode !== 'device'" label="任务名称" required>
             <el-input v-model="createForm.name" placeholder="请输入任务名称" size="large" />
           </el-form-item>
           <el-form-item v-if="chatMode !== 'device'" label="账号分组" required>
@@ -411,12 +409,12 @@
     <!-- ========================================== -->
     <!-- 任务详情对话框 -->
     <!-- ========================================== -->
-    <el-dialog v-model="showDetailDialog" :title="`任务详情 - ${detailTask?.name || ''}`" width="1000px"
+    <el-dialog v-model="showDetailDialog" :title="chatMode === 'device' ? '任务详情' : `任务详情 - ${detailTask?.name || ''}`" width="1000px"
       :close-on-click-modal="false" @close="closeDetail">
       <div v-if="detailTask">
         <!-- 基本信息 - 4列 -->
         <el-descriptions :column="4" border size="small">
-          <el-descriptions-item label="任务名称">{{ detailTask.name }}</el-descriptions-item>
+          <el-descriptions-item v-if="chatMode !== 'device'" label="任务名称">{{ detailTask.name }}</el-descriptions-item>
           <el-descriptions-item :label="chatMode === 'device' ? '容器' : '账号分组'">
             <el-tag size="small" type="primary">{{ chatMode === 'device' ? ((detailTask.containers || []).join(',') || '-') : (detailTask.accountGroup || '-') }}</el-tag>
           </el-descriptions-item>
@@ -1564,7 +1562,6 @@ const openCreateDialog = async () => {
 const openEditDialog = (task) => {
   editingTaskId.value = task.id
   createStep.value = 1
-  createForm.name = task.name || '真机互聊全局任务'
   createForm.language = task.language || 'pt'
   createForm.minRounds = task.minRounds || 4
   createForm.maxRounds = task.maxRounds || 6
@@ -1645,7 +1642,7 @@ const handleSaveDailyConfigs = async () => {
 
 // ============ 创建任务 ============
 const goCreateNextStep = () => {
-  if (!createForm.name) {
+  if (chatMode.value !== 'device' && !createForm.name) {
     ElMessage.warning('请输入任务名称')
     return
   }
@@ -1653,7 +1650,7 @@ const goCreateNextStep = () => {
 }
 
 const handleCreate = async () => {
-  if (!createForm.name) {
+  if (chatMode.value !== 'device' && !createForm.name) {
     ElMessage.warning('请输入任务名称')
     return
   }
