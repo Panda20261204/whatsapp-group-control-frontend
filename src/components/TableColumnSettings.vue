@@ -20,16 +20,19 @@
             v-for="column in selectedTable?.columns || []"
             :key="column.key"
             class="table-column-settings__item"
+            :class="{ 'is-dragging': draggingKey === column.key }"
             draggable="true"
-            @dragstart="startDrag(column.key)"
-            @dragover.prevent
-            @drop="dropColumn(column.key)"
+            @dragstart="startDrag($event, column.key)"
+            @dragover.prevent="allowDrop"
+            @drop.prevent="dropColumn($event, column.key)"
             @dragend="draggingKey = ''"
           >
             <el-icon class="table-column-settings__drag"><Rank /></el-icon>
             <el-checkbox
               :model-value="column.visible"
               :disabled="column.required"
+              @mousedown.stop
+              @click.stop
               @change="toggleColumn(column.key, $event)"
             >
               {{ column.label || '未命名字段' }}
@@ -291,13 +294,24 @@ const toggleColumn = (key, value) => {
   updateSelected(table.columns.map(column => column.key === key ? { ...column, visible: value } : column))
 }
 
-const startDrag = (key) => { draggingKey.value = key }
+const startDrag = (event, key) => {
+  draggingKey.value = key
+  if (event?.dataTransfer) {
+    event.dataTransfer.effectAllowed = 'move'
+    event.dataTransfer.setData('text/plain', key)
+  }
+}
 
-const dropColumn = (targetKey) => {
+const allowDrop = (event) => {
+  if (event?.dataTransfer) event.dataTransfer.dropEffect = 'move'
+}
+
+const dropColumn = (event, targetKey) => {
   const table = selectedTable.value
-  if (!table || !draggingKey.value || draggingKey.value === targetKey) return
+  const sourceKey = event?.dataTransfer?.getData('text/plain') || draggingKey.value
+  if (!table || !sourceKey || sourceKey === targetKey) return
   const columns = [...table.columns]
-  const from = columns.findIndex(column => column.key === draggingKey.value)
+  const from = columns.findIndex(column => column.key === sourceKey)
   const to = columns.findIndex(column => column.key === targetKey)
   if (from < 0 || to < 0) return
   const [moved] = columns.splice(from, 1)
@@ -358,7 +372,8 @@ onBeforeUnmount(() => {
 .table-column-settings__select { width:100%; margin-bottom:10px; }
 .table-column-settings__tip { color:#929aaa; font-size:12px; margin-bottom:8px; }
 .table-column-settings__list { max-height:330px; overflow:auto; border:1px solid #edf0f5; border-radius:6px; padding:4px 8px; }
-.table-column-settings__item { display:flex; align-items:center; min-height:34px; cursor:grab; border-bottom:1px dashed #f0f2f5; }
+.table-column-settings__item { display:flex; align-items:center; min-height:34px; cursor:grab; border-bottom:1px dashed #f0f2f5; user-select:none; }
+.table-column-settings__item.is-dragging { opacity:.55; background:#f3f7ff; }
 .table-column-settings__item:last-child { border-bottom:0; }
 .table-column-settings__drag { color:#aeb6c4; margin-right:7px; }
 .table-column-settings__item :deep(.el-checkbox) { flex:1; margin-right:0; }
