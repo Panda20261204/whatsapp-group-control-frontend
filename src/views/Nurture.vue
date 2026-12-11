@@ -14,6 +14,7 @@
                     <Refresh />
                 </el-icon> 刷新
             </el-button>
+            <el-button v-if="executionMode === 'device' && tasks[0]" type="primary" plain @click="openDailyGlobalEdit">编辑全局配置</el-button>
             <el-select v-model="filterStatus" placeholder="全部状态" clearable @change="fetchTasks"
                 style="width:130px;margin-left:10px">
                 <el-option label="全部" value="" />
@@ -25,13 +26,24 @@
             </el-select>
         </div>
 
-        <el-table :data="tasks" v-loading="loading" border>
+        <el-table v-if="executionMode === 'device'" :data="dailyTaskRows" v-loading="loading" border>
+            <el-table-column prop="day" label="注册第几天" min-width="120" align="center"><template #default="{ row }">第 {{ row.day }} 天</template></el-table-column>
+            <el-table-column label="状态" min-width="100" align="center"><template #default="{ row }"><el-tag :type="row.daily.enabled ? 'success' : 'info'" size="small">{{ row.daily.enabled ? '开启' : '关闭' }}</el-tag></template></el-table-column>
+            <el-table-column label="每账号最多匹配" min-width="150" align="center"><template #default="{ row }">{{ row.daily.maxPairsPerAccount || '不限' }}</template></el-table-column>
+            <el-table-column label="消息间隔（秒）" min-width="150" align="center"><template #default="{ row }">{{ row.daily.minDelay }}~{{ row.daily.maxDelay }}</template></el-table-column>
+            <el-table-column label="操作" min-width="240" fixed="right"><template #default="{ row }"><el-button size="small" :type="row.daily.enabled ? 'warning' : 'success'" @click="toggleDailyConfig(row)">{{ row.daily.enabled ? '关闭' : '开启' }}</el-button><el-button v-if="!row.daily.enabled" size="small" type="primary" plain @click="openDailyEdit(row)">编辑</el-button></template></el-table-column>
+        </el-table>
+        <el-table v-else :data="tasks" v-loading="loading" border>
             <el-table-column prop="name" label="任务名称" width="100" />
             <el-table-column :label="executionMode === 'device' ? '容器' : '分组'" width="160">
                 <template #default="{ row }">
-                    <template v-if="executionMode === 'device'">
+                    <template v-if="executionMode === 'device' && row.nurtureSource !== 'account_group'">
                         <el-tag size="small" type="success">养：{{ (row.nurtureContainers || []).join(',') || '-' }}</el-tag>
                         <el-tag size="small" type="warning" style="margin-left:4px;">新：{{ (row.newContainers || []).join(',') || '-' }}</el-tag>
+                    </template>
+                    <template v-else-if="executionMode === 'device'">
+                        <el-tag size="small" type="success">养号分组：{{ row.nurtureGroup || '-' }}</el-tag>
+                        <el-tag size="small" type="warning" style="margin-left:4px;">新容器：{{ (row.newContainers || []).join(',') || '-' }}</el-tag>
                     </template>
                     <template v-else>
                         <el-tag size="small" type="success">{{ row.nurtureGroup }}</el-tag>
@@ -101,6 +113,23 @@
             </el-table-column>
         </el-table>
 
+        <el-dialog v-model="dailyGlobalVisible" title="编辑养号全局配置" width="520px">
+            <el-form label-width="130px">
+                <el-form-item label="消息语言"><el-radio-group v-model="dailyGlobalForm.language"><el-radio-button value="zh">中文</el-radio-button><el-radio-button value="en">English</el-radio-button><el-radio-button value="pt">Português</el-radio-button></el-radio-group></el-form-item>
+                <el-form-item label="全局对话轮数"><div class="daily-range"><el-input-number v-model="dailyGlobalForm.minRounds" :min="1" :max="999" /><span>~</span><el-input-number v-model="dailyGlobalForm.maxRounds" :min="1" :max="999" /></div></el-form-item>
+                <el-form-item label="全局最大并发"><el-input-number v-model="dailyGlobalForm.maxConcurrent" :min="1" :max="999" /></el-form-item>
+            </el-form>
+            <template #footer><el-button @click="dailyGlobalVisible = false">取消</el-button><el-button type="primary" :loading="dailySaving" @click="saveDailyGlobal">保存</el-button></template>
+        </el-dialog>
+
+        <el-dialog v-model="dailyEditVisible" :title="`编辑第 ${dailyEditForm.day} 天配置`" width="520px">
+            <el-form label-width="150px">
+                <el-form-item label="每账号最多匹配"><el-input-number v-model="dailyEditForm.maxPairsPerAccount" :min="0" :max="999" /><span class="form-tip-inline">0 表示不限</span></el-form-item>
+                <el-form-item label="消息间隔（秒）"><div class="daily-range"><el-input-number v-model="dailyEditForm.minDelay" :min="1" :max="999" /><span>~</span><el-input-number v-model="dailyEditForm.maxDelay" :min="1" :max="999" /></div></el-form-item>
+            </el-form>
+            <template #footer><el-button @click="dailyEditVisible = false">取消</el-button><el-button type="primary" :loading="dailySaving" @click="saveDailyConfig">保存</el-button></template>
+        </el-dialog>
+
         <!-- 分页 -->
         <div style="margin-top:20px;display:flex;justify-content:flex-end">
             <el-pagination v-model:current-page="page" v-model:page-size="pageSize" :page-sizes="[10, 20, 50]"
@@ -136,7 +165,14 @@
                         <div class="form-tip">可选择多个分组</div>
                     </el-form-item>
                     <template v-if="executionMode === 'device'">
-                        <el-form-item label="养号容器" required>
+                        <el-form-item label="养号来源" required>
+                            <el-radio-group v-model="createForm.nurtureSource" size="large">
+                                <el-radio-button value="container">云手机容器</el-radio-button>
+                                <el-radio-button value="account_group">网页管理账号分组</el-radio-button>
+                            </el-radio-group>
+                            <div class="form-tip">只能选择一种养号来源，不会在容器和账号分组之间随机分配。</div>
+                        </el-form-item>
+                        <el-form-item v-if="createForm.nurtureSource === 'container'" label="养号容器" required>
                             <el-select v-model="createForm.nurtureContainers" multiple collapse-tags collapse-tags-tooltip
                                 placeholder="选择养号容器" style="width:100%" size="large">
                                 <el-option v-for="item in containers" :key="`n-${item.containerNumber}`"
@@ -144,13 +180,17 @@
                             </el-select>
                             <div class="form-tip">真机养号使用云手机容器中的账号，不使用网页账号分组。</div>
                         </el-form-item>
-                        <el-form-item label="新号容器" required>
-                            <el-select v-model="createForm.newContainers" multiple collapse-tags collapse-tags-tooltip
-                                placeholder="选择新号容器" style="width:100%" size="large">
-                                <el-option v-for="item in containers" :key="`new-${item.containerNumber}`"
-                                    :label="containerLabel(item)" :value="item.containerNumber" />
+                        <el-form-item v-else label="养号分组" required>
+                            <el-select v-model="createForm.nurtureGroups" multiple collapse-tags collapse-tags-tooltip
+                                placeholder="选择网页管理账号分组" style="width:100%" size="large">
+                                <el-option v-for="item in accountGroups" :key="item.name"
+                                    :label="item.name + ' (' + item.count + '个)'" :value="item.name" />
                             </el-select>
-                            <div class="form-tip">每个容器的真机并发以云手机回传的在线上限为准。</div>
+                            <div class="form-tip">仅使用已选择的网页管理账号分组作为养号账号。</div>
+                        </el-form-item>
+                        <el-form-item label="新号来源">
+                            <el-tag type="info">全部有效云手机 WS 号码</el-tag>
+                            <div class="form-tip">不需要选择容器，系统按 WS 注册时间和每日配置自动查找新号。</div>
                         </el-form-item>
                     </template>
                     <el-form-item label="每号最大匹配数">
@@ -269,17 +309,20 @@
                 <!-- 基本信息 -->
                 <el-descriptions :column="4" border size="small">
                     <el-descriptions-item label="任务名称">{{ detailTask.name }}</el-descriptions-item>
-                    <el-descriptions-item :label="executionMode === 'device' ? '养号容器' : '养号分组'">
-                        <template v-if="executionMode === 'device'">
+                    <el-descriptions-item :label="executionMode === 'device' && detailTask.nurtureSource !== 'account_group' ? '养号容器' : '养号分组'">
+                        <template v-if="executionMode === 'device' && detailTask.nurtureSource !== 'account_group'">
                             <el-tag size="small" type="success">{{ (detailTask.nurtureContainers || []).join(',') || '-' }}</el-tag>
+                        </template>
+                        <template v-else-if="executionMode === 'device'">
+                        <el-tag size="small" type="success">{{ detailTask.nurtureGroup || '-' }}</el-tag>
                         </template>
                         <template v-else>
                         <el-tag size="small" type="success">{{ detailTask.nurtureGroup || '-' }}</el-tag>
                         </template>
                     </el-descriptions-item>
-                    <el-descriptions-item :label="executionMode === 'device' ? '新号容器' : '新号分组'">
+                    <el-descriptions-item :label="executionMode === 'device' ? '新号来源' : '新号分组'">
                         <template v-if="executionMode === 'device'">
-                            <el-tag size="small" type="warning">{{ (detailTask.newContainers || []).join(',') || '-' }}</el-tag>
+                            <el-tag size="small" type="warning">全部有效云手机 WS 号码</el-tag>
                         </template>
                         <template v-else>
                         <el-tag size="small" type="warning">{{ detailTask.newGroup || '-' }}</el-tag>
@@ -766,6 +809,17 @@ const pageSize = ref(20)
 const filterStatus = ref('')
 const creating = ref(false)
 const pairStats = ref({})
+const dailyEditVisible = ref(false)
+const dailyGlobalVisible = ref(false)
+const dailySaving = ref(false)
+const dailyEditForm = reactive({ taskId: '', day: 0, maxPairsPerAccount: 0, minDelay: 3, maxDelay: 60 })
+const dailyGlobalForm = reactive({ taskId: '', language: 'zh', minRounds: 2, maxRounds: 6, maxConcurrent: 2 })
+const dailyTaskRows = computed(() => {
+    const task = tasks.value[0]
+    return task && Array.isArray(task.dailyConfigs)
+        ? task.dailyConfigs.map(daily => ({ ...task, day: daily.day, daily }))
+        : []
+})
 
 const showCreateDialog = ref(false)
 const createForm = reactive({
@@ -774,6 +828,7 @@ const createForm = reactive({
     newGroups: [],
     nurtureContainers: [],
     newContainers: [],
+    nurtureSource: 'container',
     language: 'zh',
     initiateRate: 60,
     replyRate: 80,
@@ -790,6 +845,48 @@ const createForm = reactive({
     firstRoundWaitInterval: 10,
     maxNurtureMatches: 0,
 })
+
+const openDailyGlobalEdit = () => {
+    const task = tasks.value[0]
+    if (!task) return
+    Object.assign(dailyGlobalForm, { taskId: task.id, language: task.language || 'zh', minRounds: task.minRounds || 2, maxRounds: task.maxRounds || 6, maxConcurrent: task.maxConcurrent || 2 })
+    dailyGlobalVisible.value = true
+}
+const openDailyEdit = row => {
+    Object.assign(dailyEditForm, { taskId: row.id, day: row.day, maxPairsPerAccount: row.daily.maxPairsPerAccount || 0, minDelay: row.daily.minDelay || 3, maxDelay: row.daily.maxDelay || 60 })
+    dailyEditVisible.value = true
+}
+const saveDailyConfig = async () => {
+    if (dailyEditForm.minDelay > dailyEditForm.maxDelay) { ElMessage.warning('最小消息间隔不能大于最大间隔'); return }
+    const task = tasks.value.find(item => item.id === dailyEditForm.taskId)
+    if (!task || !Array.isArray(task.dailyConfigs)) return
+    dailySaving.value = true
+    try {
+        const dailyConfigs = task.dailyConfigs.map(item => item.day === dailyEditForm.day ? { ...item, maxPairsPerAccount: dailyEditForm.maxPairsPerAccount, minDelay: dailyEditForm.minDelay, maxDelay: dailyEditForm.maxDelay } : { ...item })
+        await api.put(`/nurture/tasks/${task.id}/daily-configs`, { dailyConfigs, language: task.language, minRounds: task.minRounds, maxRounds: task.maxRounds, maxConcurrent: task.maxConcurrent })
+        ElMessage.success('每日配置已保存'); dailyEditVisible.value = false; await fetchTasks()
+    } catch (error) { ElMessage.error(error.message || '保存失败') } finally { dailySaving.value = false }
+}
+const saveDailyGlobal = async () => {
+    const task = tasks.value.find(item => item.id === dailyGlobalForm.taskId)
+    if (!task || dailyGlobalForm.minRounds > dailyGlobalForm.maxRounds) { ElMessage.warning('全局轮数范围无效'); return }
+    dailySaving.value = true
+    try {
+        await api.put(`/nurture/tasks/${task.id}/daily-configs`, { dailyConfigs: task.dailyConfigs, ...dailyGlobalForm })
+        ElMessage.success('全局配置已保存'); dailyGlobalVisible.value = false; await fetchTasks()
+    } catch (error) { ElMessage.error(error.message || '保存失败') } finally { dailySaving.value = false }
+}
+const toggleDailyConfig = async row => {
+    const task = tasks.value.find(item => item.id === row.id)
+    if (!task || !Array.isArray(task.dailyConfigs)) return
+    const action = row.daily.enabled ? '关闭' : '开启'
+    try {
+        await ElMessageBox.confirm(`确定${action}第 ${row.day} 天的配置吗？`, '提示', { type: row.daily.enabled ? 'warning' : 'info' })
+        const dailyConfigs = task.dailyConfigs.map(item => item.day === row.day ? { ...item, enabled: !row.daily.enabled } : { ...item })
+        await api.put(`/nurture/tasks/${task.id}/daily-configs`, { dailyConfigs, language: task.language, minRounds: task.minRounds, maxRounds: task.maxRounds, maxConcurrent: task.maxConcurrent })
+        ElMessage.success(`第 ${row.day} 天已${action}`); await fetchTasks()
+    } catch (error) { if (error !== 'cancel') ElMessage.error(error.message || '操作失败') }
+}
 // ✅ 使用账号 status 判断账号连接状态
 const isAccountBanned = (acc) => {
     const status = accountStatuses.value[acc]
@@ -1078,8 +1175,8 @@ const handleSessionPageChange = () => {
 const handleCreate = async () => {
     if (!createForm.name) { ElMessage.warning('请输入任务名称'); return }
     if (executionMode.value === 'device') {
-        if (createForm.nurtureContainers.length === 0) { ElMessage.warning('请选择养号容器'); return }
-        if (createForm.newContainers.length === 0) { ElMessage.warning('请选择新号容器'); return }
+        if (createForm.nurtureSource === 'account_group' && createForm.nurtureGroups.length === 0) { ElMessage.warning('请选择网页管理账号分组'); return }
+        if (createForm.nurtureSource === 'container' && createForm.nurtureContainers.length === 0) { ElMessage.warning('请选择养号容器'); return }
     } else {
         if (createForm.nurtureGroups.length === 0) { ElMessage.warning('请选择养号分组'); return }
         if (createForm.newGroups.length === 0) { ElMessage.warning('请选择新号分组'); return }

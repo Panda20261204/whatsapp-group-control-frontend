@@ -1043,7 +1043,7 @@ const toggleDailyConfig = async row => {
       await fetchTasks()
     } else ElMessage.error(res.message || `${action}失败`)
   } catch (error) {
-    if (error !== 'cancel') ElMessage.error('操作失败')
+    if (error !== 'cancel') ElMessage.error(error.message || '操作失败')
   }
 }
 
