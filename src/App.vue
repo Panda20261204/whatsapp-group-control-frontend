@@ -156,4 +156,24 @@ body,
 .dark .layout-container .menu :is(.el-sub-menu__title, .el-menu-item) { color:#c7ccd6 !important; }
 .dark .layout-container .menu :is(.el-sub-menu__title:hover, .el-menu-item:hover) { background:#2a303a !important; color:#fff !important; }
 .dark .layout-container .menu .el-menu-item.is-active { background:#303b63 !important; color:#b7c5ff !important; }
+.dark .dashboard .dashboard-toolbar h2,
+.dark .dashboard .card-heading h3,
+.dark .dashboard .stat-value,
+.dark .dashboard .chart-total strong,
+.dark .dashboard .bar-label strong,
+.dark .dashboard .capacity-highlight strong,
+.dark .dashboard .chat-metrics strong { color:#f1f5ff !important; }
+.dark .dashboard .dashboard-toolbar p,
+.dark .dashboard .card-heading p,
+.dark .dashboard .stat-title,
+.dark .dashboard .chart-total,
+.dark .dashboard .bar-label,
+.dark .dashboard .capacity-highlight span,
+.dark .dashboard .chat-metrics span { color:#aeb7c6 !important; }
+.dark .dashboard .dashboard-card,
+.dark .dashboard .stat-card { background:#202329 !important; border-color:#353a45 !important; box-shadow:0 8px 24px rgba(0,0,0,.18) !important; }
+.dark .dashboard .bar-track { background:#353a45 !important; }
+.dark .dashboard .bar-label i { background:#303b63 !important; color:#b7c5ff !important; }
+.dark .dashboard .capacity-highlight { background:linear-gradient(135deg,#26324a,#203936) !important; }
+.dark .dashboard .chat-metrics div { background:#292e37 !important; }
 </style>

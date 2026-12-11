@@ -28,10 +28,10 @@
     <el-row :gutter="20" style="margin-top:20px">
       <el-col :span="24">
         <el-card class="dashboard-card">
-          <div class="card-heading"><div><h3>云手机容量</h3><p>已用容量、总容量与可用配额</p></div><el-icon class="card-icon cloud-icon"><Platform /></el-icon></div>
+          <div class="card-heading"><div><h3>云手机容量</h3><p>在线容量与可用配额</p></div><el-icon class="card-icon cloud-icon"><Platform /></el-icon></div>
           <div class="capacity-grid">
-            <div class="capacity-highlight"><strong>{{ cloudPhoneStats.onlineCapacity }}/{{ cloudPhoneStats.capacityLimit }}</strong><span>已用容量 / 总容量</span><el-progress :percentage="capacityPercent" :show-text="false" status="success" /></div>
-            <div class="capacity-highlight available-capacity"><strong>{{ cloudPhoneStats.availableSlots }}</strong><span>可用容量</span><el-progress :percentage="availableCapacityPercent" :show-text="false" status="success" /></div>
+            <div class="capacity-highlight"><strong>{{ cloudPhoneStats.onlineCapacity }}/{{ cloudPhoneStats.capacityLimit }}</strong><span>在线容量</span><el-progress :percentage="capacityPercent" :show-text="false" status="success" /></div>
+            <div class="capacity-highlight available-capacity"><strong>{{ availableCapacityUsed }}/{{ availableCapacityTotal }}</strong><span>已用容量 / 总容量</span><el-progress :percentage="availableCapacityPercent" :show-text="false" status="success" /></div>
           </div>
         </el-card>
       </el-col>
@@ -129,11 +129,9 @@ const registrationChartItems = computed(() => {
 const maxRegistrationCount = computed(() => Math.max(1, ...registrationChartItems.value.map(item => Number(item.count || 0))))
 const barWidth = count => Math.max(4, Math.round(Number(count || 0) / maxRegistrationCount.value * 100))
 const capacityPercent = computed(() => cloudPhoneStats.value.capacityLimit ? Math.min(100, Math.round(cloudPhoneStats.value.onlineCapacity / cloudPhoneStats.value.capacityLimit * 100)) : 0)
-const availableCapacityPercent = computed(() => {
-  const total = Number(cloudPhoneStats.value.capacityLimit || 0)
-  const available = Number(cloudPhoneStats.value.availableSlots || 0)
-  return total ? Math.min(100, Math.round(available / total * 100)) : 0
-})
+const availableCapacityUsed = computed(() => Number(cloudPhoneStats.value.devices || 0))
+const availableCapacityTotal = computed(() => availableCapacityUsed.value + Number(cloudPhoneStats.value.availableSlots || 0))
+const availableCapacityPercent = computed(() => availableCapacityTotal.value ? Math.min(100, Math.round(availableCapacityUsed.value / availableCapacityTotal.value * 100)) : 0)
 const deviceChatStatusLabel = computed(() => ({ running: '运行中', paused: '已暂停', stopped: '已停止', pending: '待启动', completed: '已完成' }[deviceChatStats.value.status] || deviceChatStats.value.status || '未创建'))
 let intervalId = null
 let intervalProtocol = null
@@ -277,12 +275,5 @@ onBeforeUnmount(() => {
 .chat-metrics strong { font-size:24px; color:#303133; }
 @media (max-width: 900px) { .metric-grid { grid-template-columns:repeat(2,1fr); }.chat-metrics { grid-template-columns:repeat(2,1fr); } }
 @keyframes rise-in { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
-:global(.dark) .dashboard-toolbar h2, :global(.dark) .card-heading h3, :global(.dark) .stat-value, :global(.dark) .chart-total strong, :global(.dark) .bar-label strong, :global(.dark) .capacity-highlight strong, :global(.dark) .chat-metrics strong { color:#f1f5ff; }
-:global(.dark) .dashboard-toolbar p, :global(.dark) .card-heading p, :global(.dark) .stat-title, :global(.dark) .chart-total, :global(.dark) .bar-label, :global(.dark) .capacity-highlight span, :global(.dark) .chat-metrics span { color:#aeb7c6; }
-:global(.dark) .dashboard-card, :global(.dark) .stat-card { background:#202329; border-color:#353a45; box-shadow:0 8px 24px rgba(0,0,0,.18); }
-:global(.dark) .bar-track { background:#353a45; }
-:global(.dark) .bar-label i { background:#303b63; color:#b7c5ff; }
-:global(.dark) .capacity-highlight { background:linear-gradient(135deg,#26324a,#203936); }
-:global(.dark) .chat-metrics div { background:#292e37; }
 @media (max-width: 650px) { .capacity-grid { grid-template-columns:1fr; } }
 </style>
