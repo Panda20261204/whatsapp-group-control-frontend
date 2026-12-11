@@ -12,7 +12,7 @@ export default {
   offline: (account) => api.post(`/whatsapp/accounts/${account}/offline`),
   updateRemark: (account, remark) => api.put(`/whatsapp/accounts/${account}/remark`, { remark }),
   // 二维码登录 - 转发到协议服
-  getQRCodeLogin: (account, data) => api.post(`/whatsapp/accounts/${account}/qrcode`, data),
+  getQRCodeLogin: (account, data) => api.post(account ? `/whatsapp/accounts/${account}/qrcode` : "/whatsapp/accounts/qrcode", data),
 
   // 更新代理分组
   updateProxyGroup: (account, data) => api.put(`/whatsapp/accounts/${account}/proxygroup`, data),

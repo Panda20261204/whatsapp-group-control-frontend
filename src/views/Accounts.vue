@@ -996,12 +996,7 @@ const saveAccountGroup = async () => {
 }
 
 const openGroupQRCode = async (group) => {
-  try {
-    const res = await api.get('/whatsapp/accounts/by-group', { params: { group: group.name } })
-    const row = (res.data || []).find(account => !account.isLogin)
-    if (!row) { ElMessage.warning('该分组没有可扫码登录的未登录账号'); return }
-    showQRCode({ ...row, group: group.name })
-  } catch (e) { ElMessage.error(e.message || '获取分组账号失败') }
+  showQRCode({ account: '', group: group.name, proxy: '' })
 }
 
 const fetchProxyGroups = async () => {
