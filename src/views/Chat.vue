@@ -32,26 +32,26 @@
     </div>
 
     <!-- 真机互聊：按注册天数展示每日配置 -->
-    <el-table v-if="chatMode === 'device'" class="chat-task-table" :data="dailyTaskRows" v-loading="loading" border>
-      <el-table-column prop="day" label="注册第几天" width="110" align="center">
+    <el-table v-if="chatMode === 'device'" class="chat-task-table" :data="dailyTaskRows" v-loading="loading" border style="width:100%">
+      <el-table-column prop="day" label="注册第几天" min-width="110" align="center">
         <template #default="{ row }">第 {{ row.day }} 天</template>
       </el-table-column>
-      <el-table-column label="参与WS号码" width="130" align="center">
+      <el-table-column label="参与WS号码" min-width="130" align="center">
         <template #default="{ row }"><el-button link type="primary" @click="showDailyAccounts(row)">{{ row.accounts.length }} 个</el-button></template>
       </el-table-column>
-      <el-table-column label="状态" width="100" align="center">
+      <el-table-column label="状态" min-width="100" align="center">
         <template #default="{ row }"><el-tag :type="row.daily.enabled ? 'success' : 'info'" size="small">{{ row.daily.enabled ? '开启' : '关闭' }}</el-tag></template>
       </el-table-column>
-      <el-table-column label="每账号最多会话" width="150" align="center">
+      <el-table-column label="每账号最多会话" min-width="150" align="center">
         <template #default="{ row }">{{ row.daily.maxPairsPerAccount || '不限' }}</template>
       </el-table-column>
-      <el-table-column label="单对重复上限" width="135" align="center">
+      <el-table-column label="单对重复上限" min-width="135" align="center">
         <template #default="{ row }">{{ row.daily.maxRepeatPairs || '不限' }}</template>
       </el-table-column>
-      <el-table-column label="消息间隔（秒）" width="145" align="center">
+      <el-table-column label="消息间隔（秒）" min-width="145" align="center">
         <template #default="{ row }">{{ row.daily.minDelay }}~{{ row.daily.maxDelay }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="260" fixed="right">
+      <el-table-column label="操作" min-width="260" fixed="right">
         <template #default="{ row }">
           <el-button size="small" type="primary" plain @click="showTaskDetail(row)">详情</el-button>
           <el-button size="small" :type="row.daily.enabled ? 'warning' : 'success'" @click="toggleDailyConfig(row)">{{ row.daily.enabled ? '关闭' : '开启' }}</el-button>
@@ -159,9 +159,9 @@
     <!-- ========================================== -->
     <!-- 创建任务对话框 -->
     <!-- ========================================== -->
-    <el-dialog v-model="showCreateDialog" :title="editingTaskId ? '编辑真机互聊每日配置' : `创建${chatMode === 'device' ? '真机' : '网页'}互聊任务`" width="900px" :close-on-click-modal="false"
+    <el-dialog v-model="showCreateDialog" :title="editingTaskId ? '编辑真机互聊全局配置' : `创建${chatMode === 'device' ? '真机' : '网页'}互聊任务`" width="900px" :close-on-click-modal="false"
       class="create-chat-dialog">
-      <el-steps v-if="chatMode === 'device'" :active="createStep" finish-status="success" align-center style="margin-bottom:26px;">
+      <el-steps v-if="chatMode === 'device' && !editingTaskId" :active="createStep" finish-status="success" align-center style="margin-bottom:26px;">
         <el-step title="基础配置" description="设置全局语言" />
         <el-step title="对话参数" description="设置消息和会话规则" />
       </el-steps>
@@ -234,8 +234,8 @@
                 <el-radio-button value="pt">Português</el-radio-button>
               </el-radio-group>
             </el-form-item>
-            <div class="form-tip" style="margin-bottom:12px;">按 WS 注册天数配置每日规则，任务运行时自动使用对应天数的参数。</div>
-            <el-table :data="createForm.dailyConfigs" border height="390" size="small">
+            <div v-if="!editingTaskId" class="form-tip" style="margin-bottom:12px;">按 WS 注册天数配置每日规则，任务运行时自动使用对应天数的参数。</div>
+            <el-table v-if="!editingTaskId" :data="createForm.dailyConfigs" border height="390" size="small">
               <el-table-column prop="day" label="注册第几天" width="92" fixed />
               <el-table-column label="状态" width="110">
                 <template #default="scope"><div class="daily-status"><el-switch v-model="scope.row.enabled" /><span>{{ scope.row.enabled ? '启动' : '停止' }}</span></div></template>
@@ -341,7 +341,7 @@
       <template #footer>
         <div class="dialog-footer">
           <el-button @click="showCreateDialog = false" size="large">取消</el-button>
-          <el-button v-if="chatMode === 'device' && createStep === 1" @click="createStep = 0" size="large">上一步</el-button>
+          <el-button v-if="chatMode === 'device' && !editingTaskId && createStep === 1" @click="createStep = 0" size="large">上一步</el-button>
           <el-button v-if="chatMode === 'device' && createStep === 0" type="primary" @click="goCreateNextStep" size="large">下一步</el-button>
           <el-button v-if="chatMode === 'device' && editingTaskId" type="primary" @click="handleSaveDailyConfigs" :loading="creating" size="large">保存配置</el-button>
           <el-button v-else-if="!editingTaskId" type="primary" @click="handleCreate" :loading="creating" size="large">
@@ -1940,7 +1940,11 @@ onBeforeUnmount(() => {
 <style scoped>
 .daily-accounts-list { display:flex; flex-wrap:wrap; gap:8px; max-height:360px; overflow-y:auto; padding:4px; }
 .form-tip-inline { margin-left:8px; color:#86909c; font-size:12px; }
-.chat-task-table { width: 100%; }
+.chat { width: 100%; min-width: 0; }
+.chat-task-table { width: 100% !important; min-width: 0; }
+.chat-task-table :deep(.el-table__inner-wrapper),
+.chat-task-table :deep(.el-table__header-wrapper),
+.chat-task-table :deep(.el-table__body-wrapper) { width: 100%; }
 .toolbar {
   display: flex;
   align-items: center;
