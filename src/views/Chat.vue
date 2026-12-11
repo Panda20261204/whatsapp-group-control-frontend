@@ -148,9 +148,9 @@
             <span style="margin-left:8px;color:#86909c;">0 表示不限制</span>
             <div class="form-tip">同一对账号最多重复聊天多少次（防止反复刷同一个号）</div>
           </el-form-item>
-          <el-form-item label="同国家配对">
-            <el-switch v-model="createForm.allowSameCountry" active-text="开启" inactive-text="关闭" />
-            <div class="form-tip">开启后，同一国家的账号可直接配对，无需互为联系人</div>
+          <el-form-item label="国家限制">
+            <el-tag type="success">仅允许同国家配对</el-tag>
+            <div class="form-tip">不同国家的号码不会互聊；同国家号码仍按任务的联系人和执行模式规则配对。</div>
           </el-form-item>
         </div>
 
@@ -308,10 +308,8 @@
             </el-tag>
           </el-descriptions-item>
           <el-descriptions-item label="语言">{{ getLanguageLabel(detailTask.language) }}</el-descriptions-item>
-          <el-descriptions-item label="同国家配对">
-            <el-tag :type="detailTask.allowSameCountry ? 'success' : 'info'" size="small">
-              {{ detailTask.allowSameCountry ? '✅ 开启' : '❌ 关闭' }}
-            </el-tag>
+          <el-descriptions-item label="国家限制">
+            <el-tag type="success" size="small">仅允许同国家配对</el-tag>
           </el-descriptions-item>
           <el-descriptions-item label="发起概率">{{ detailTask.initiateRate }}%</el-descriptions-item>
           <el-descriptions-item label="回复概率">{{ detailTask.replyRate }}%</el-descriptions-item>
