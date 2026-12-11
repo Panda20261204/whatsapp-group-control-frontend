@@ -116,6 +116,8 @@ const cloudSummaryCards = computed(() => [
   { title: 'WS号码', value: cloudPhoneStats.value.numbers, icon: DataLine, color: 'linear-gradient(135deg,#f6bd16,#e69b00)' },
   { title: '有效号码', value: cloudPhoneStats.value.validNumbers, icon: DataLine, color: 'linear-gradient(135deg,#20c997,#0ca678)' },
   { title: '封禁号码', value: cloudPhoneStats.value.banned, icon: Warning, color: 'linear-gradient(135deg,#f56c6c,#d9363e)' },
+  { title: '禁言号码', value: cloudPhoneStats.value.muted, icon: Warning, color: 'linear-gradient(135deg,#f59e0b,#d97706)' },
+  { title: '登出号码', value: cloudPhoneStats.value.loggedOut, icon: SwitchButton, color: 'linear-gradient(135deg,#94a3b8,#64748b)' },
   { title: '未注册号码', value: cloudPhoneStats.value.unregistered, icon: SwitchButton, color: 'linear-gradient(135deg,#909399,#626a73)' }
 ])
 const registrationCountries = computed(() => [...new Set(registrationStats.value.map(item => item.country).filter(Boolean))])
