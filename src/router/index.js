@@ -305,4 +305,19 @@ router.beforeEach((to, from, next) => {
   }
 });
 
+// 部署后旧页面可能仍引用已经失效的异步页面 chunk，避免路由切换后内容区空白。
+router.onError((error, to) => {
+  const message = String(error?.message || error || '')
+  const isChunkLoadError = /Loading chunk|Failed to fetch dynamically imported module|Importing a module script failed|Unable to preload CSS/i.test(message)
+  if (!isChunkLoadError) return
+
+  const reloadKey = `route-chunk-reload:${to?.fullPath || location.pathname}`
+  if (sessionStorage.getItem(reloadKey) === '1') {
+    ElMessage.error('页面资源加载失败，请刷新页面后重试')
+    return
+  }
+  sessionStorage.setItem(reloadKey, '1')
+  window.location.reload()
+})
+
 export default router;
