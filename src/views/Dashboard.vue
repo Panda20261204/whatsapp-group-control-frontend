@@ -28,9 +28,9 @@
     <el-row :gutter="20" style="margin-top:20px">
       <el-col :span="24">
         <el-card class="dashboard-card">
-          <div class="card-heading"><div><h3>云手机容量</h3><p>容器容量与可用配额</p></div><el-icon class="card-icon cloud-icon"><Platform /></el-icon></div>
+          <div class="card-heading"><div><h3>云手机容量</h3><p>已用容量、总容量与可用配额</p></div><el-icon class="card-icon cloud-icon"><Platform /></el-icon></div>
           <div class="capacity-grid">
-            <div class="capacity-highlight"><strong>{{ cloudPhoneStats.onlineCapacity }}/{{ cloudPhoneStats.capacityLimit }}</strong><span>在线容量</span><el-progress :percentage="capacityPercent" :show-text="false" status="success" /></div>
+            <div class="capacity-highlight"><strong>{{ cloudPhoneStats.onlineCapacity }}/{{ cloudPhoneStats.capacityLimit }}</strong><span>已用容量 / 总容量</span><el-progress :percentage="capacityPercent" :show-text="false" status="success" /></div>
             <div class="capacity-highlight available-capacity"><strong>{{ cloudPhoneStats.availableSlots }}</strong><span>可用容量</span><el-progress :percentage="availableCapacityPercent" :show-text="false" status="success" /></div>
           </div>
         </el-card>
