@@ -144,6 +144,12 @@ const routes = [
         meta: { title: "互聊流程测试", icon: ChatLineSquare, roles: [1, 2], group: "tasks", hidden: true, chatMode: "device" },
       },
       {
+        path: "nurture/device/test",
+        name: "NurtureDeviceTest",
+        component: () => import("@/views/ChatTaskTest.vue"),
+        meta: { title: "养号流程测试", icon: Sunny, roles: [1, 2], group: "tasks", hidden: true, nurtureMode: "device" },
+      },
+      {
         path: "nurture/web",
         name: "NurtureWeb",
         component: () => import("@/views/Nurture.vue"),

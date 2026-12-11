@@ -2,8 +2,8 @@
   <div class="flow-page">
     <el-card class="page-card">
       <div class="heading">
-        <div><h3>真机互聊流程测试</h3><p>不创建互聊任务，直接使用云手机真实发送双方消息。</p></div>
-        <div class="actions"><el-button @click="$router.push('/chat/device')">返回真机互聊任务</el-button><el-button @click="reset">重置流程</el-button></div>
+        <div><h3>{{ isNurtureTest ? '真机养号流程测试' : '真机互聊流程测试' }}</h3><p>不创建任务，直接使用云手机真实发送双方消息。</p></div>
+        <div class="actions"><el-button @click="$router.push(isNurtureTest ? '/nurture/device' : '/chat/device')">返回{{ isNurtureTest ? '真机养号' : '真机互聊' }}任务</el-button><el-button @click="reset">重置流程</el-button></div>
       </div>
     </el-card>
     <el-card class="page-card">
@@ -39,10 +39,13 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import api from '@/api'
 
 const containers = ref([])
+const route = useRoute()
+const isNurtureTest = computed(() => route.path.includes('/nurture/'))
 const devices = ref([])
 const activeStep = ref(0)
 const sending = ref(false)
