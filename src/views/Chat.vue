@@ -47,7 +47,7 @@
       </el-table-column>
       <el-table-column label="操作" width="260" fixed="right">
         <template #default="{ row }">
-          <el-button size="small" type="primary" plain @click="showDailyDetail(row)">详情</el-button>
+          <el-button size="small" type="primary" plain @click="showTaskDetail(row)">详情</el-button>
           <el-button size="small" :type="row.daily.enabled ? 'warning' : 'success'" @click="toggleDailyConfig(row)">{{ row.daily.enabled ? '关闭' : '开启' }}</el-button>
           <el-button v-if="!row.daily.enabled" size="small" type="primary" plain @click="openDailyEdit(row)">编辑</el-button>
         </template>
@@ -132,16 +132,6 @@
       <el-pagination v-model:current-page="page" v-model:page-size="pageSize" :page-sizes="[10, 20, 50]" :total="total"
         layout="total, sizes, prev, pager, next, jumper" @size-change="fetchTasks" @current-change="fetchTasks" />
     </div>
-
-    <el-dialog v-model="dailyDetailVisible" :title="`第 ${dailyDetailRow?.day || '-'} 天配置详情`" width="520px">
-      <el-descriptions v-if="dailyDetailRow" :column="1" border size="small">
-        <el-descriptions-item label="状态">{{ dailyDetailRow.daily.enabled ? '开启' : '关闭' }}</el-descriptions-item>
-        <el-descriptions-item label="每账号最多会话">{{ dailyDetailRow.daily.maxPairsPerAccount || '不限' }}</el-descriptions-item>
-        <el-descriptions-item label="单对重复上限">{{ dailyDetailRow.daily.maxRepeatPairs || '不限' }}</el-descriptions-item>
-        <el-descriptions-item label="消息间隔">{{ dailyDetailRow.daily.minDelay }}~{{ dailyDetailRow.daily.maxDelay }} 秒</el-descriptions-item>
-      </el-descriptions>
-      <template #footer><el-button @click="dailyDetailVisible = false">关闭</el-button></template>
-    </el-dialog>
 
     <el-dialog v-model="dailyEditVisible" :title="`编辑第 ${dailyEditForm.day || '-'} 天配置`" width="520px">
       <el-form :model="dailyEditForm" label-width="130px">
@@ -944,8 +934,6 @@ const page = ref(1)
 const pageSize = ref(20)
 const filterStatus = ref('')
 const creating = ref(false)
-const dailyDetailVisible = ref(false)
-const dailyDetailRow = ref(null)
 const dailyAccountsVisible = ref(false)
 const dailyAccountsRow = ref(null)
 const dailyEditVisible = ref(false)
@@ -970,10 +958,6 @@ const normalDeviceCountByContainer = computed(() => allAccounts.value.reduce((re
 
 const containerNormalCount = item => normalDeviceCountByContainer.value[item?.containerNumber] || 0
 
-const showDailyDetail = row => {
-  dailyDetailRow.value = row
-  dailyDetailVisible.value = true
-}
 const showDailyAccounts = row => {
   dailyAccountsRow.value = row
   dailyAccountsVisible.value = true
