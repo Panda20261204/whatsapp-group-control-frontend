@@ -375,7 +375,6 @@ const statusMap = {
   'logging': '登录中',
   'offline': '离线',
   'banned': '封禁',
-  'expired': '过期'
 }
 
 const statusTypeMap = {
@@ -384,7 +383,6 @@ const statusTypeMap = {
   'logging': 'warning',
   'offline': 'info',
   'banned': 'danger',
-  'expired': 'danger'
 }
 
 const getStatusText = (status) => statusMap[status] || status || '未知'

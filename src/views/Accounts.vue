@@ -15,10 +15,7 @@
           <el-option label="解绑" value="unlinked" />
           <el-option label="禁言" value="muted" />
           <el-option label="封禁" value="banned" />
-          <el-option label="过期" value="expired" />
           <el-option label="登录中" value="logging" />
-          <el-option label="请求配对码" value="requesting_pair_code" />
-          <el-option label="等待配对码" value="waiting_pair_code" />
         </el-select>
         <el-select v-model="filterContainerNumber" placeholder="全部容器" clearable filterable @change="handleContainerFilterChange" style="width:140px">
           <el-option label="未关联容器" value="__unassigned__" />
@@ -151,7 +148,7 @@
           <template v-else-if="column.key === 'groupMsgReceived'"><el-tag size="small" type="success">{{ row.groupMsgReceived || 0 }}</el-tag></template>
           <template v-else-if="column.key === 'privateMsgReceived'"><el-tag size="small" type="info">{{ row.privateMsgReceived || 0 }}</el-tag></template>
           <template v-else-if="column.key === 'createdAt' || column.key === 'statusAt'">{{ formatTime(row[column.prop]) }}</template>
-          <template v-else-if="column.key === 'actions'"><div class="account-actions"><el-button v-if="!['online','normal','logging','banned'].includes(row.status)" size="small" type="success" @click="handleOnline(row.account)">上线</el-button><el-button v-else-if="['online','normal'].includes(row.status)" size="small" type="warning" @click="handleOffline(row.account)">下线</el-button><el-button v-else size="small" type="info" disabled>{{ row.status === 'banned' ? '已封禁' : '登录中...' }}</el-button><el-button size="small" type="primary" @click="showContacts(row.account)">联系人</el-button><el-button size="small" type="info" @click="showQRCode(row)">二维码</el-button></div></template>
+          <template v-else-if="column.key === 'actions'"><div class="account-actions"><el-button v-if="!['online','normal','logging','banned','unlinked','requesting_pair_code','waiting_pair_code'].includes(row.status)" size="small" type="success" @click="handleOnline(row.account)">上线</el-button><el-button v-else-if="['online','normal'].includes(row.status)" size="small" type="warning" @click="handleOffline(row.account)">下线</el-button><el-button v-else size="small" type="info" disabled>{{ ['banned','unlinked'].includes(row.status) ? '不可上线' : '暂不可用' }}</el-button><el-button size="small" type="primary" @click="showContacts(row.account)">联系人</el-button><el-button size="small" type="info" @click="showQRCode(row)">二维码</el-button></div></template>
           <template v-else>{{ row[column.prop] || '-' }}</template>
         </template>
       </el-table-column>
@@ -948,9 +945,6 @@ const statusMap = {
   'unlinked': '解绑',
   'muted': '禁言',
   'banned': '封禁',
-  'expired': '过期',
-  'requesting_pair_code': '请求配对码中',
-  'waiting_pair_code': '等待配对码'
 }
 const statusTypeMap = {
   'online': 'success',
@@ -960,9 +954,6 @@ const statusTypeMap = {
   'banned': 'danger',
   'muted': 'warning',
   'unlinked': 'info',
-  'expired': 'danger',
-  'requesting_pair_code': 'warning',
-  'waiting_pair_code': 'warning'
 }
 const getStatusText = (s) => statusMap[s] || s || '未知'
 const getStatusType = (s) => statusTypeMap[s] || 'info'
@@ -1777,7 +1768,7 @@ const handleBatchOnline = async () => {
   if (selectedAccounts.value.length === 0) { ElMessage.warning('请先选择账号'); return }
   const offlineAccounts = selectedAccounts.value.filter(account => {
     const acc = accounts.value.find(a => a.account === account)
-    return acc && (acc.status === 'offline' || acc.status === 'expired')
+    return acc && !['online', 'normal', 'logging', 'banned', 'unlinked', 'requesting_pair_code', 'waiting_pair_code'].includes(acc.status)
   })
   if (offlineAccounts.length === 0) { ElMessage.warning('选中的账号中没有离线账号'); return }
   batchOnlineLoading.value = true

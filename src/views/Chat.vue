@@ -1178,7 +1178,7 @@ const sortedManageAccounts = computed(() => {
   if (!manageTask.value || !manageTask.value.accounts) return []
 
   const statusOrder = {
-    'online': 1, 'normal': 1, 'logging': 2, 'offline': 3, 'banned': 4, 'expired': 4, 'unknown': 5
+    'online': 1, 'normal': 1, 'logging': 2, 'offline': 3, 'unlinked': 4, 'banned': 4, 'unknown': 5
   }
 
   return [...manageTask.value.accounts].sort((a, b) => {
@@ -1315,7 +1315,7 @@ const getAccountStatus = (account) => {
     'logging': { status: 'logging', label: '登录中', type: 'warning' },
     'offline': { status: 'offline', label: '离线', type: 'info' },
     'banned': { status: 'banned', label: '封禁', type: 'danger' },
-    'expired': { status: 'expired', label: '过期', type: 'danger' }
+    'unlinked': { status: 'unlinked', label: '解绑', type: 'info' }
   }
   return statusMap[found.status] || { status: 'unknown', label: '未知', type: 'info' }
 }
@@ -1329,7 +1329,7 @@ const isAccountCooling = (account) => {
 
 const getAccountStatusType = (account) => {
   const status = getAccountStatus(account)
-  if (status.status === 'banned' || status.status === 'expired') return 'danger'
+  if (status.status === 'banned') return 'danger'
   if (isAccountCooling(account)) return 'warning'
   if (status.status === 'online') return 'success'
   if (status.status === 'logging') return 'warning'
@@ -1338,7 +1338,7 @@ const getAccountStatusType = (account) => {
 
 const getAccountStatusShort = (account) => {
   const status = getAccountStatus(account)
-  if (status.status === 'banned' || status.status === 'expired') return '🚫'
+  if (status.status === 'banned') return '🚫'
   if (isAccountCooling(account)) return '⏳'
   if (status.status === 'online') return '🟢'
   if (status.status === 'logging') return '🟡'
@@ -1431,8 +1431,8 @@ const getPairTagType = (acc) => {
   // 2. 如果还在任务里，查一下状态
   const statusInfo = getAccountStatus(acc)
 
-  // 只有明确被封禁或过期，才标红
-  if (statusInfo.status === 'banned' || statusInfo.status === 'expired') {
+  // 只有明确被封禁，才标红
+  if (statusInfo.status === 'banned') {
     return 'danger'
   }
 
