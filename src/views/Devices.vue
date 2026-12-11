@@ -29,6 +29,7 @@
           <div class="filters">
             <el-input v-model="deviceFilters.serialNumber" placeholder="搜索序列号" clearable />
             <el-input v-model="deviceFilters.wsNumber" placeholder="搜索 WS 号码" clearable />
+            <el-select v-model="deviceFilters.country" placeholder="国家" clearable><el-option label="巴西" value="巴西" /></el-select>
             <el-select v-model="deviceFilters.wsStatus" placeholder="WS状态" clearable>
               <el-option label="未注册" value="unregistered" /><el-option label="正常" value="normal" /><el-option label="登出" value="logout" /><el-option label="封禁" value="banned" /><el-option label="禁言" value="muted" />
             </el-select>
@@ -56,6 +57,7 @@
             <el-table-column type="selection" width="48" />
             <el-table-column prop="serialNumber" label="序列号" min-width="210"><template #default="{ row }"><span class="copy-cell"><span>{{ row.serialNumber || '-' }}</span><el-button link size="small" title="复制序列号" :disabled="!row.serialNumber" @click="copyToClipboard(row.serialNumber, '已复制序列号')"><el-icon><DocumentCopy /></el-icon></el-button></span></template></el-table-column>
             <el-table-column prop="containerNumber" label="容器编号" min-width="130" />
+            <el-table-column prop="country" label="国家" width="90"><template #default="{ row }">{{ row.country || '-' }}</template></el-table-column>
             <el-table-column label="代理分组" min-width="140"><template #default="{ row }"><span>{{ containerByNumber(row.containerNumber)?.proxyGroups?.[0] || '-' }}</span></template></el-table-column>
             <el-table-column prop="wsNumber" label="WS号码" min-width="180"><template #default="{ row }"><span class="copy-cell"><span>{{ row.wsNumber || '-' }}</span><el-button link size="small" title="复制 WS 号码" :disabled="!row.wsNumber" @click="copyToClipboard(row.wsNumber, '已复制 WS 号码')"><el-icon><DocumentCopy /></el-icon></el-button></span></template></el-table-column>
             <el-table-column prop="pairingCode" label="配对码" width="120"><template #default="{ row }">{{ row.pairingCode || '-' }}</template></el-table-column>
@@ -148,7 +150,7 @@ const devices = ref([]); const selectedDevices = ref([]); const deviceTotal = re
 const details = ref([]); const detailVisible = ref(false); const createDeviceVisible = ref(false); const createDeviceLoading = ref(false); const editVisible = ref(false); const editLoading = ref(false); const editingContainer = ref(null)
 const matchVisible = ref(false); const matchLoading = ref(false); const matchDevice = ref(null); const matchRecords = ref([]); const matchPage = ref(1); const matchPageSize = ref(20); const matchTotal = ref(0); const matchTotalMatches = ref(0); const matchUniquePartners = ref(0)
 const messageVisible = ref(false); const messageLoading = ref(false); const messageReceiptCountdown = ref(0); const messageDevice = ref(null); const messageForm = reactive({ receiverNumber: '', content: '' })
-const deviceFilters = reactive({ serialNumber: '', containerNumber: '', wsNumber: '', wsStatus: '', deviceStatus: '', webStatus: '', environmentStatus: '' })
+const deviceFilters = reactive({ serialNumber: '', containerNumber: '', country: '', wsNumber: '', wsStatus: '', deviceStatus: '', webStatus: '', environmentStatus: '' })
 const createDeviceForm = reactive({ containerNumber: '', availableSlots: 0, createLimit: 0, count: 1 })
 const editForm = reactive({ proxyGroup: '' })
 const containerGroups = computed(() => {
