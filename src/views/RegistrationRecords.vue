@@ -8,7 +8,11 @@
     </el-card>
     <el-card>
       <el-form :inline="true" class="filters" @submit.prevent="fetchRecords">
-        <el-form-item label="设备序列号"><el-input v-model="filters.deviceSerial" clearable placeholder="搜索设备序列号" /></el-form-item>
+        <el-form-item label="设备序列号"><el-input v-model="filters.deviceSerial" class="filter-device" clearable placeholder="搜索设备序列号" /></el-form-item>
+        <el-form-item label="注册号码"><el-input v-model="filters.number" class="filter-number" clearable placeholder="搜索注册号码" /></el-form-item>
+        <el-form-item label="国家"><el-select v-model="filters.country" class="filter-country" clearable placeholder="全部国家"><el-option label="巴西" value="巴西" /></el-select></el-form-item>
+        <el-form-item label="区号"><el-input v-model="filters.ddd" class="filter-ddd" clearable placeholder="如 11" /></el-form-item>
+        <el-form-item label="验证码"><el-input v-model="filters.otp" class="filter-otp" clearable placeholder="搜索验证码" /></el-form-item>
         <el-form-item label="状态"><el-select v-model="filters.status" clearable placeholder="全部状态"><el-option label="排队中" value="queued" /><el-option label="进行中" value="in_progress" /><el-option label="已完成" value="completed" /><el-option label="失败" value="failed" /></el-select></el-form-item>
         <el-form-item><el-button type="primary" @click="search">查询</el-button><el-button @click="reset">重置</el-button></el-form-item>
       </el-form>
@@ -18,6 +22,8 @@
         <el-table-column prop="platform" label="注册平台" width="110" />
         <el-table-column prop="deviceSerial" label="设备序列号" min-width="180" />
         <el-table-column prop="number" label="注册号码" min-width="145" />
+        <el-table-column prop="country" label="国家" width="90"><template #default="{ row }">{{ row.country || '-' }}</template></el-table-column>
+        <el-table-column prop="ddd" label="区号" width="80"><template #default="{ row }">{{ row.ddd || '-' }}</template></el-table-column>
         <el-table-column prop="otp" label="验证码" width="100" />
         <el-table-column prop="currentStep" label="当前步骤" min-width="150" />
         <el-table-column prop="status" label="状态" width="100"><template #default="{ row }"><el-tag :type="statusType(row.status)">{{ statusLabel(row.status) }}</el-tag></template></el-table-column>
@@ -37,10 +43,10 @@ import { Refresh } from '@element-plus/icons-vue'
 import api from '@/api'
 
 const records = ref([]); const total = ref(0); const page = ref(1); const pageSize = ref(20); const loading = ref(false)
-const filters = reactive({ deviceSerial: '', status: '' })
+const filters = reactive({ deviceSerial: '', number: '', country: '', ddd: '', otp: '', status: '' })
 const fetchRecords = async () => { loading.value = true; try { const res = await api.get('/registration/records', { params: { ...filters, page: page.value, page_size: pageSize.value } }); records.value = res.data?.data || []; total.value = res.data?.total || 0 } catch (e) { ElMessage.error(e.message || '获取注册记录失败') } finally { loading.value = false } }
 const search = () => { page.value = 1; fetchRecords() }
-const reset = () => { filters.deviceSerial = ''; filters.status = ''; search() }
+const reset = () => { Object.assign(filters, { deviceSerial: '', number: '', country: '', ddd: '', otp: '', status: '' }); search() }
 const taskTypeLabel = value => ({ new_registration: '新号注册', account_recovery: '老号找回' }[value] || value || '-')
 const statusLabel = value => ({ queued: '排队中', in_progress: '进行中', completed: '已完成', failed: '失败' }[value] || value || '未知')
 const statusType = value => ({ completed: 'success', failed: 'danger', in_progress: 'primary', queued: 'info' }[value] || 'info')
@@ -48,4 +54,4 @@ const formatTime = value => value ? new Date(value).toLocaleString('zh-CN', { ho
 onMounted(fetchRecords)
 </script>
 
-<style scoped>.records-page{min-height:100%}.page-card{margin-bottom:16px}.page-toolbar{display:flex;align-items:center;justify-content:space-between}.page-toolbar h3{margin:0 0 6px;font-size:18px}.page-toolbar p{margin:0;color:var(--muted,#9aa2af);font-size:13px}.filters{margin-bottom:4px}.pager{display:flex;justify-content:flex-end;margin-top:18px}</style>
+<style scoped>.records-page{min-height:100%}.page-card{margin-bottom:16px}.page-toolbar{display:flex;align-items:center;justify-content:space-between}.page-toolbar h3{margin:0 0 6px;font-size:18px}.page-toolbar p{margin:0;color:var(--muted,#9aa2af);font-size:13px}.filters{margin-bottom:4px}.filters .filter-device{width:190px}.filters .filter-number{width:170px}.filters .filter-country{width:125px}.filters .filter-ddd{width:110px}.filters .filter-otp{width:135px}.filters :deep(.el-select){width:135px}.pager{display:flex;justify-content:flex-end;margin-top:18px}</style>
