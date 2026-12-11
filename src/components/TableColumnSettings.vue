@@ -118,10 +118,21 @@ const getHeaders = (tableElement) => {
   return [...tableElement.querySelectorAll('.el-table__fixed-header-wrapper thead tr:first-child > th')]
 }
 
+// 列设置只对真正带分页的数据表开放；详情弹窗、配置表格等非分页表格不显示。
+const hasPagination = (tableElement) => {
+  let container = tableElement.parentElement
+  for (let level = 0; container && container !== document.body && level < 8; level += 1) {
+    if (container.querySelector('.el-pagination')) return true
+    container = container.parentElement
+  }
+  return false
+}
+
 const scanTables = () => {
   if (!document.body) return
   const next = [...document.querySelectorAll('.el-table')]
     .filter(table => table.querySelector('.el-table__header-wrapper th, .el-table__fixed-header-wrapper th'))
+    .filter(hasPagination)
     .map((element, index) => {
       const headers = getHeaders(element)
       const labels = headers.map(getLabel)

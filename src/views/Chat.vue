@@ -107,7 +107,7 @@
     <!-- ========================================== -->
     <!-- 创建任务对话框 -->
     <!-- ========================================== -->
-    <el-dialog v-model="showCreateDialog" :title="editingTaskId ? '编辑真机互聊每日配置' : `创建${chatMode === 'device' ? '真机' : '网页'}互聊任务`" width="680px" :close-on-click-modal="false"
+    <el-dialog v-model="showCreateDialog" :title="editingTaskId ? '编辑真机互聊每日配置' : `创建${chatMode === 'device' ? '真机' : '网页'}互聊任务`" width="900px" :close-on-click-modal="false"
       class="create-chat-dialog">
       <el-steps v-if="chatMode === 'device'" :active="createStep" finish-status="success" align-center style="margin-bottom:26px;">
         <el-step title="基础配置" description="设置任务和全局语言" />
@@ -185,16 +185,16 @@
             <div class="form-tip" style="margin-bottom:12px;">按 WS 注册天数配置每日规则，任务运行时自动使用对应天数的参数。</div>
             <el-table :data="createForm.dailyConfigs" border height="390" size="small">
               <el-table-column prop="day" label="注册第几天" width="92" fixed />
-              <el-table-column label="状态" width="90">
-                <template #default="scope"><el-switch v-model="scope.row.enabled" active-text="启动" inactive-text="停止" /></template>
+              <el-table-column label="状态" width="110">
+                <template #default="scope"><div class="daily-status"><el-switch v-model="scope.row.enabled" /><span>{{ scope.row.enabled ? '启动' : '停止' }}</span></div></template>
               </el-table-column>
-              <el-table-column label="每账号最多会话" width="145">
+              <el-table-column label="每账号最多会话" width="160">
                 <template #default="scope"><el-input-number v-model="scope.row.maxPairsPerAccount" :min="0" :max="100" controls-position="right" size="small" /></template>
               </el-table-column>
-              <el-table-column label="单对重复上限" width="125">
+              <el-table-column label="单对重复上限" width="145">
                 <template #default="scope"><el-input-number v-model="scope.row.maxRepeatPairs" :min="0" :max="100" controls-position="right" size="small" /></template>
               </el-table-column>
-              <el-table-column label="消息间隔（秒）" width="180">
+              <el-table-column label="消息间隔（秒）" width="245">
                 <template #default="scope"><div class="daily-range"><el-input-number v-model="scope.row.minDelay" :min="1" :max="999" controls-position="right" size="small" /><span>~</span><el-input-number v-model="scope.row.maxDelay" :min="1" :max="999" controls-position="right" size="small" /></div></template>
               </el-table-column>
             </el-table>
@@ -1840,6 +1840,33 @@ onBeforeUnmount(() => {
 
 .form-section:last-child {
   margin-bottom: 0;
+}
+
+.daily-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  color: #86909c;
+}
+
+.daily-range {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.daily-range :deep(.el-input-number) {
+  width: 96px;
+}
+
+.global-chat-config {
+  margin-top: 20px;
+  padding: 16px 18px 2px;
+  border: 1px solid #edf0f5;
+  border-radius: 8px;
+  background: #fafbfc;
 }
 
 .section-title {
