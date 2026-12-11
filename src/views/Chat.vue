@@ -25,8 +25,38 @@
       </el-select>
     </div>
 
-    <!-- 任务列表 -->
-    <el-table :data="tasks" v-loading="loading" border>
+    <!-- 真机互聊：按注册天数展示每日配置 -->
+    <el-table v-if="chatMode === 'device'" :data="dailyTaskRows" v-loading="loading" border>
+      <el-table-column prop="name" label="任务名称" min-width="150" />
+      <el-table-column prop="day" label="注册第几天" width="110" align="center">
+        <template #default="{ row }">第 {{ row.day }} 天</template>
+      </el-table-column>
+      <el-table-column label="参与WS号码" width="130" align="center">
+        <template #default="{ row }"><el-button link type="primary" @click="showDailyAccounts(row)">{{ row.accounts.length }} 个</el-button></template>
+      </el-table-column>
+      <el-table-column label="状态" width="100" align="center">
+        <template #default="{ row }"><el-tag :type="row.daily.enabled ? 'success' : 'info'" size="small">{{ row.daily.enabled ? '开启' : '关闭' }}</el-tag></template>
+      </el-table-column>
+      <el-table-column label="每账号最多会话" width="150" align="center">
+        <template #default="{ row }">{{ row.daily.maxPairsPerAccount || '不限' }}</template>
+      </el-table-column>
+      <el-table-column label="单对重复上限" width="135" align="center">
+        <template #default="{ row }">{{ row.daily.maxRepeatPairs || '不限' }}</template>
+      </el-table-column>
+      <el-table-column label="消息间隔（秒）" width="145" align="center">
+        <template #default="{ row }">{{ row.daily.minDelay }}~{{ row.daily.maxDelay }}</template>
+      </el-table-column>
+      <el-table-column label="操作" width="260" fixed="right">
+        <template #default="{ row }">
+          <el-button size="small" type="primary" plain @click="showDailyDetail(row)">详情</el-button>
+          <el-button size="small" :type="row.daily.enabled ? 'warning' : 'success'" @click="toggleDailyConfig(row)">{{ row.daily.enabled ? '关闭' : '开启' }}</el-button>
+          <el-button v-if="!row.daily.enabled" size="small" type="primary" plain @click="openDailyEdit(row)">编辑</el-button>
+        </template>
+      </el-table-column>
+    </el-table>
+
+    <!-- 网页互聊：保持原有任务列表 -->
+    <el-table v-else :data="tasks" v-loading="loading" border>
       <el-table-column prop="name" label="任务名称" width="140" />
       <el-table-column :prop="chatMode === 'device' ? 'containers' : 'accountGroup'" :label="chatMode === 'device' ? '容器' : '账号分组'" width="160">
         <template #default="{ row }">
@@ -99,10 +129,38 @@
     </el-table>
 
     <!-- 分页 -->
-    <div style="margin-top:20px;display:flex;justify-content:flex-end">
+    <div v-if="chatMode !== 'device'" style="margin-top:20px;display:flex;justify-content:flex-end">
       <el-pagination v-model:current-page="page" v-model:page-size="pageSize" :page-sizes="[10, 20, 50]" :total="total"
         layout="total, sizes, prev, pager, next, jumper" @size-change="fetchTasks" @current-change="fetchTasks" />
     </div>
+
+    <el-dialog v-model="dailyDetailVisible" :title="`第 ${dailyDetailRow?.day || '-'} 天配置详情`" width="520px">
+      <el-descriptions v-if="dailyDetailRow" :column="1" border size="small">
+        <el-descriptions-item label="任务名称">{{ dailyDetailRow.name }}</el-descriptions-item>
+        <el-descriptions-item label="状态">{{ dailyDetailRow.daily.enabled ? '开启' : '关闭' }}</el-descriptions-item>
+        <el-descriptions-item label="每账号最多会话">{{ dailyDetailRow.daily.maxPairsPerAccount || '不限' }}</el-descriptions-item>
+        <el-descriptions-item label="单对重复上限">{{ dailyDetailRow.daily.maxRepeatPairs || '不限' }}</el-descriptions-item>
+        <el-descriptions-item label="消息间隔">{{ dailyDetailRow.daily.minDelay }}~{{ dailyDetailRow.daily.maxDelay }} 秒</el-descriptions-item>
+      </el-descriptions>
+      <template #footer><el-button @click="dailyDetailVisible = false">关闭</el-button></template>
+    </el-dialog>
+
+    <el-dialog v-model="dailyEditVisible" :title="`编辑第 ${dailyEditForm.day || '-'} 天配置`" width="520px">
+      <el-form :model="dailyEditForm" label-width="130px">
+        <el-form-item label="每账号最多会话"><el-input-number v-model="dailyEditForm.maxPairsPerAccount" :min="0" :max="100" /><span class="form-tip-inline">0 表示不限</span></el-form-item>
+        <el-form-item label="单对重复上限"><el-input-number v-model="dailyEditForm.maxRepeatPairs" :min="0" :max="100" /><span class="form-tip-inline">0 表示不限</span></el-form-item>
+        <el-form-item label="消息间隔（秒）"><div class="daily-range"><el-input-number v-model="dailyEditForm.minDelay" :min="1" :max="999" /><span>~</span><el-input-number v-model="dailyEditForm.maxDelay" :min="1" :max="999" /></div></el-form-item>
+      </el-form>
+      <template #footer><el-button @click="dailyEditVisible = false">取消</el-button><el-button type="primary" :loading="dailySaving" @click="saveDailyConfig">保存</el-button></template>
+    </el-dialog>
+
+    <el-dialog v-model="dailyAccountsVisible" :title="`参与WS号码（${dailyAccountsRow?.accounts?.length || 0}个）`" width="620px">
+      <div v-if="dailyAccountsRow?.accounts?.length" class="daily-accounts-list">
+        <el-tag v-for="account in dailyAccountsRow.accounts" :key="account" size="small" effect="plain">{{ account }}</el-tag>
+      </div>
+      <el-empty v-else description="暂无参与号码" :image-size="70" />
+      <template #footer><el-button @click="dailyAccountsVisible = false">关闭</el-button></template>
+    </el-dialog>
 
     <!-- ========================================== -->
     <!-- 创建任务对话框 -->
@@ -888,6 +946,22 @@ const page = ref(1)
 const pageSize = ref(20)
 const filterStatus = ref('')
 const creating = ref(false)
+const dailyDetailVisible = ref(false)
+const dailyDetailRow = ref(null)
+const dailyAccountsVisible = ref(false)
+const dailyAccountsRow = ref(null)
+const dailyEditVisible = ref(false)
+const dailySaving = ref(false)
+const dailyEditForm = reactive({ taskId: '', day: 0, maxPairsPerAccount: 0, maxRepeatPairs: 0, minDelay: 3, maxDelay: 60 })
+
+const dailyTaskRows = computed(() => tasks.value.flatMap(task =>
+  (Array.isArray(task.dailyConfigs) ? task.dailyConfigs : []).map(daily => ({
+    ...task,
+    day: daily.day,
+    daily,
+    accounts: Array.isArray(task.accounts) ? task.accounts : []
+  }))
+))
 
 const normalDeviceCountByContainer = computed(() => allAccounts.value.reduce((result, item) => {
   if (item.wsStatus === 'normal' && item.environmentStatus === 'valid' && item.containerNumber) {
@@ -897,6 +971,78 @@ const normalDeviceCountByContainer = computed(() => allAccounts.value.reduce((re
 }, {}))
 
 const containerNormalCount = item => normalDeviceCountByContainer.value[item?.containerNumber] || 0
+
+const showDailyDetail = row => {
+  dailyDetailRow.value = row
+  dailyDetailVisible.value = true
+}
+const showDailyAccounts = row => {
+  dailyAccountsRow.value = row
+  dailyAccountsVisible.value = true
+}
+const openDailyEdit = row => {
+  Object.assign(dailyEditForm, {
+    taskId: row.id,
+    day: row.day,
+    maxPairsPerAccount: row.daily.maxPairsPerAccount || 0,
+    maxRepeatPairs: row.daily.maxRepeatPairs || 0,
+    minDelay: row.daily.minDelay || 1,
+    maxDelay: row.daily.maxDelay || 1,
+  })
+  dailyEditVisible.value = true
+}
+const saveDailyConfig = async () => {
+  if (dailyEditForm.minDelay > dailyEditForm.maxDelay) {
+    ElMessage.warning('最小消息间隔不能大于最大间隔')
+    return
+  }
+  const task = tasks.value.find(item => item.id === dailyEditForm.taskId)
+  if (!task || !Array.isArray(task.dailyConfigs)) return
+  dailySaving.value = true
+  try {
+    const dailyConfigs = task.dailyConfigs.map(item => item.day === dailyEditForm.day
+      ? { ...item, maxPairsPerAccount: dailyEditForm.maxPairsPerAccount, maxRepeatPairs: dailyEditForm.maxRepeatPairs, minDelay: dailyEditForm.minDelay, maxDelay: dailyEditForm.maxDelay }
+      : { ...item })
+    const res = await api.put(`/chat/tasks/${task.id}/daily-configs`, {
+      dailyConfigs,
+      language: task.language,
+      minRounds: task.minRounds,
+      maxRounds: task.maxRounds,
+      maxConcurrent: task.maxConcurrent
+    })
+    if (res.code === 0) {
+      ElMessage.success('每日配置已保存')
+      dailyEditVisible.value = false
+      await fetchTasks()
+    } else ElMessage.error(res.message || '保存失败')
+  } catch (error) {
+    ElMessage.error('保存失败: ' + (error.message || ''))
+  } finally {
+    dailySaving.value = false
+  }
+}
+const toggleDailyConfig = async row => {
+  const task = tasks.value.find(item => item.id === row.id)
+  if (!task || !Array.isArray(task.dailyConfigs)) return
+  try {
+    const action = row.daily.enabled ? '关闭' : '开启'
+    await ElMessageBox.confirm(`确定${action}第 ${row.day} 天的配置吗？`, '提示', { type: row.daily.enabled ? 'warning' : 'info' })
+    const dailyConfigs = task.dailyConfigs.map(item => item.day === row.day ? { ...item, enabled: !row.daily.enabled } : { ...item })
+    const res = await api.put(`/chat/tasks/${task.id}/daily-configs`, {
+      dailyConfigs,
+      language: task.language,
+      minRounds: task.minRounds,
+      maxRounds: task.maxRounds,
+      maxConcurrent: task.maxConcurrent
+    })
+    if (res.code === 0) {
+      ElMessage.success(`第 ${row.day} 天已${action}`)
+      await fetchTasks()
+    } else ElMessage.error(res.message || `${action}失败`)
+  } catch (error) {
+    if (error !== 'cancel') ElMessage.error('操作失败')
+  }
+}
 
 const showCreateDialog = ref(false)
 const showDetailDialog = ref(false)
@@ -1795,6 +1941,8 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.daily-accounts-list { display:flex; flex-wrap:wrap; gap:8px; max-height:360px; overflow-y:auto; padding:4px; }
+.form-tip-inline { margin-left:8px; color:#86909c; font-size:12px; }
 .toolbar {
   display: flex;
   align-items: center;
