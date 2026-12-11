@@ -2005,12 +2005,9 @@ onMounted(() => {
   margin-bottom: 20px;
 }
 
-.toolbar-groups { display:flex; gap:12px; flex-wrap:wrap; align-items:flex-start; width:100%; }
-.toolbar-group { display:flex; gap:6px; flex-wrap:wrap; align-items:center; padding-right:12px; border-right:1px solid var(--line,#e8ebf0); }
-.toolbar-group:last-child { border-right:0; }
-.toolbar-group-label { color:var(--muted,#7c8798); font-size:12px; margin-right:2px; white-space:nowrap; }
-:global(.dark) .toolbar-group { border-right-color:#353a45; }
-@media (max-width: 1200px) { .toolbar-group { border-right:0; padding-right:0; } }
+.toolbar-groups { display:flex; gap:8px; flex-wrap:wrap; align-items:center; width:100%; }
+.toolbar-group { display:contents; }
+.toolbar-group-label { display:none; }
 
 .group-stat {
   padding: 4px 0;
