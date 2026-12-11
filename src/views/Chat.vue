@@ -131,6 +131,11 @@
             </el-select>
             <div class="form-tip">真机互聊直接使用容器内环境有效、WS 状态正常的云手机，不读取网页账号表。</div>
           </el-form-item>
+          <el-form-item v-if="chatMode === 'device'" label="最少注册天数">
+            <el-input-number v-model="createForm.minRegistrationDays" :min="0" :max="3650" size="large" />
+            <span style="margin-left:8px;color:#86909c;">天</span>
+            <div class="form-tip">仅选择 WS 注册时间已满指定天数的云手机；填写 0 表示不限制。</div>
+          </el-form-item>
           <el-form-item label="消息语言">
             <el-radio-group v-model="createForm.language" size="large">
               <el-radio-button value="zh">中文</el-radio-button>
@@ -390,6 +395,9 @@
           <el-descriptions-item label="轮数">{{ detailTask.minRounds }}~{{ detailTask.maxRounds }}</el-descriptions-item>
           <el-descriptions-item label="配对间隔">{{ detailTask.pairIntervalMin || 30 }}~{{ detailTask.pairIntervalMax || 45
           }}分钟</el-descriptions-item>
+          <el-descriptions-item v-if="detailTask.executionMode === 'device'" label="最少注册天数">
+            {{ detailTask.minRegistrationDays > 0 ? `${detailTask.minRegistrationDays} 天` : '不限' }}
+          </el-descriptions-item>
           <el-descriptions-item label="总配对数">{{ detailTask.totalPairs || 0 }}</el-descriptions-item>
           <el-descriptions-item label="总消息">{{ detailTask.totalMessages || 0 }}</el-descriptions-item>
           <el-descriptions-item label="活跃会话">{{ detailTask.activeSessions || 0 }}</el-descriptions-item>
@@ -954,6 +962,7 @@ const createForm = reactive({
   name: '',
   accountGroups: [],
   containers: [],
+  minRegistrationDays: 0,
   language: 'pt',
   initiateRate: 60,
   minDelay: 3,
@@ -1400,6 +1409,7 @@ const handleCreate = async () => {
       createForm.name = ''
       createForm.accountGroups = []
       createForm.containers = []
+      createForm.minRegistrationDays = 0
       fetchTasks()
     }
   } catch (error) {
