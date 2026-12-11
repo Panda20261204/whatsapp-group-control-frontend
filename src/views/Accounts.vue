@@ -12,18 +12,14 @@
           <el-option label="在线" value="online" />
           <el-option label="正常" value="normal" />
           <el-option label="离线" value="offline" />
+          <el-option label="解绑" value="unlinked" />
+          <el-option label="禁言" value="muted" />
           <el-option label="封禁" value="banned" />
           <el-option label="过期" value="expired" />
           <el-option label="登录中" value="logging" />
           <el-option label="请求配对码" value="requesting_pair_code" />
           <el-option label="等待配对码" value="waiting_pair_code" />
         </el-select>
-        <el-select v-model="filterIsLogin" placeholder="登录状态" clearable @change="fetchAccounts" style="width:120px">
-          <el-option label="全部" value="" />
-          <el-option label="已登录" value="true" />
-          <el-option label="未登录" value="false" />
-        </el-select>
-
         <div class="toolbar-groups">
           <div class="toolbar-group">
             <span class="toolbar-group-label">账号状态</span>
@@ -96,12 +92,12 @@
 
     <div class="management-split">
       <aside class="group-panel">
-        <div class="group-panel-title"><span>账号分组</span></div>
+        <div class="group-panel-title"><span>账号分组</span><el-button link type="primary" @click="openAccountGroupDialog()"><el-icon><Plus /></el-icon></el-button></div>
         <button class="group-item" :class="{ active: !filterGroup }" @click="selectAccountGroup('')">
           <span><el-icon><Folder /></el-icon>全部账号</span><b>{{ total }}</b>
         </button>
         <button v-for="item in accountGroups" :key="item.name" class="group-item" :class="{ active: filterGroup === item.name }" @click="selectAccountGroup(item.name)">
-          <span><el-icon><Folder /></el-icon>{{ item.name || '未分组' }}</span><b>{{ item.count }}</b>
+          <span><el-icon><Folder /></el-icon>{{ item.name || '未分组' }}</span><span class="group-item-actions"><b>{{ item.count }}</b><el-icon title="扫码登录" @click.stop="openGroupQRCode(item)"><Picture /></el-icon><el-icon title="编辑分组" @click.stop="openAccountGroupDialog(item)"><Edit /></el-icon></span>
         </button>
       </aside>
       <main class="management-main">
@@ -521,6 +517,16 @@
       </template>
     </el-dialog>
 
+    <!-- 账号分组配置 -->
+    <el-dialog v-model="showAccountGroupDialog" :title="accountGroupForm.oldName ? '编辑账号分组' : '新增账号分组'" width="460px">
+      <el-form label-width="90px">
+        <el-form-item label="分组名称" required><el-input v-model="accountGroupForm.name" placeholder="请输入账号分组名称" /></el-form-item>
+        <el-form-item label="代理分组"><el-select v-model="accountGroupForm.proxyGroup" clearable placeholder="不指定代理分组" style="width:100%"><el-option v-for="item in proxyGroups" :key="item.name" :label="`${item.name} (${item.count || 0}个)`" :value="item.name" /></el-select></el-form-item>
+        <el-alert type="info" :closable="false" show-icon>扫码登录时优先选择该代理分组中使用次数最少的代理。</el-alert>
+      </el-form>
+      <template #footer><el-button @click="showAccountGroupDialog = false">取消</el-button><el-button type="primary" :loading="accountGroupSaving" @click="saveAccountGroup">保存</el-button></template>
+    </el-dialog>
+
     <!-- 分组上线对话框 -->
     <el-dialog v-model="showGroupOnlineDialog" title="分组上线" width="450px">
       <el-form label-width="100px">
@@ -738,7 +744,6 @@ import api from '@/api'
 import dayjs from 'dayjs'
 
 // ============ 状态 ============
-const filterIsLogin = ref('')
 const accounts = ref([])
 const accountGroups = ref([])
 const proxyGroups = ref([])
@@ -800,7 +805,6 @@ const persistTableState = () => {
     pageSize: pageSize.value,
     searchKeyword: searchKeyword.value,
     filterStatus: filterStatus.value,
-    filterIsLogin: filterIsLogin.value,
     filterGroup: filterGroup.value,
     sortField: sortField.value,
     sortOrder: sortOrder.value,
@@ -816,9 +820,9 @@ const restoreTableState = () => {
       .concat(accountColumns.value.filter(column => !cachedColumns.some(item => item.key === column.key)))
     if (Number.isInteger(cached.page) && cached.page > 0) page.value = cached.page
     if (Number.isInteger(cached.pageSize) && cached.pageSize > 0) pageSize.value = cached.pageSize
-    ;['searchKeyword', 'filterStatus', 'filterIsLogin', 'filterGroup', 'sortField', 'sortOrder'].forEach(key => {
+    ;['searchKeyword', 'filterStatus', 'filterGroup', 'sortField', 'sortOrder'].forEach(key => {
       if (typeof cached[key] === 'string') {
-        const target = { searchKeyword, filterStatus, filterIsLogin, filterGroup, sortField, sortOrder }[key]
+        const target = { searchKeyword, filterStatus, filterGroup, sortField, sortOrder }[key]
         target.value = cached[key]
       }
     })
@@ -847,7 +851,7 @@ const resetTableState = () => {
   sortOrder.value = ''
   persistTableState()
 }
-watch([page, pageSize, searchKeyword, filterStatus, filterIsLogin, filterGroup, sortField, sortOrder], persistTableState)
+watch([page, pageSize, searchKeyword, filterStatus, filterGroup, sortField, sortOrder], persistTableState)
 // 弹窗状态
 const showBatchGroupDialog = ref(false)
 const showBatchProxyDialog = ref(false)
@@ -855,6 +859,9 @@ const showGroupProxyDialog = ref(false)
 const showBatchProfileDialog = ref(false)
 const showGroupProfileDialog = ref(false)
 const showQRDialog = ref(false)
+const showAccountGroupDialog = ref(false)
+const accountGroupSaving = ref(false)
+const accountGroupForm = reactive({ oldName: '', name: '', proxyGroup: '' })
 
 // 分组上线/下线
 const showGroupOnlineDialog = ref(false)
@@ -931,6 +938,8 @@ const statusMap = {
   'normal': '在线',
   'logging': '登录中',
   'offline': '离线',
+  'unlinked': '解绑',
+  'muted': '禁言',
   'banned': '封禁',
   'expired': '过期',
   'requesting_pair_code': '请求配对码中',
@@ -942,6 +951,8 @@ const statusTypeMap = {
   'logging': 'warning',
   'offline': 'info',
   'banned': 'danger',
+  'muted': 'warning',
+  'unlinked': 'info',
   'expired': 'danger',
   'requesting_pair_code': 'warning',
   'waiting_pair_code': 'warning'
@@ -959,6 +970,38 @@ const fetchAccountGroups = async () => {
       accountGroups.value = groups
     }
   } catch (e) { }
+}
+
+const openAccountGroupDialog = (group = null) => {
+  accountGroupForm.oldName = group?.name || ''
+  accountGroupForm.name = group?.name || ''
+  accountGroupForm.proxyGroup = group?.proxyGroup || ''
+  showAccountGroupDialog.value = true
+}
+
+const saveAccountGroup = async () => {
+  if (!accountGroupForm.name.trim()) { ElMessage.warning('请输入分组名称'); return }
+  accountGroupSaving.value = true
+  try {
+    const payload = { name: accountGroupForm.name.trim(), proxyGroup: accountGroupForm.proxyGroup }
+    const res = accountGroupForm.oldName
+      ? await api.put('/whatsapp/account-groups', { ...payload, oldName: accountGroupForm.oldName })
+      : await api.post('/whatsapp/account-groups', payload)
+    if (res.code !== 0) { ElMessage.error(res.message || '保存分组失败'); return }
+    ElMessage.success(accountGroupForm.oldName ? '分组已更新' : '分组已创建')
+    showAccountGroupDialog.value = false
+    await fetchAccountGroups()
+    if (accountGroupForm.oldName && accountGroupForm.oldName !== payload.name && filterGroup.value === accountGroupForm.oldName) selectAccountGroup(payload.name)
+  } catch (e) { ElMessage.error(e.message || '保存分组失败') } finally { accountGroupSaving.value = false }
+}
+
+const openGroupQRCode = async (group) => {
+  try {
+    const res = await api.get('/whatsapp/accounts/by-group', { params: { group: group.name } })
+    const row = (res.data || []).find(account => !account.isLogin)
+    if (!row) { ElMessage.warning('该分组没有可扫码登录的未登录账号'); return }
+    showQRCode({ ...row, group: group.name })
+  } catch (e) { ElMessage.error(e.message || '获取分组账号失败') }
 }
 
 const fetchProxyGroups = async () => {
@@ -983,7 +1026,6 @@ const fetchAccounts = async () => {
     if (filterGroup.value) params.group = filterGroup.value
     if (filterStatus.value) params.status = filterStatus.value
     if (searchKeyword.value) params.keyword = searchKeyword.value
-    if (filterIsLogin.value !== '') params.is_login = filterIsLogin.value
 
     if (sortField.value && sortOrder.value) {
       params.sort_field = sortField.value
@@ -1829,6 +1871,7 @@ const fetchQRCodeData = async () => {
   try {
     const res = await whatsapp.getQRCodeLogin(currentQRAccount.account, {
       proxy: currentQRAccount.proxy || '',
+      group: currentQRAccount.group || filterGroup.value || '',
       callbackurl: ''
     })
 
@@ -1968,7 +2011,7 @@ onMounted(() => {
 .group-panel { width:220px; flex:0 0 220px; padding:16px 12px; background:var(--surface); border:1px solid var(--line); border-radius:16px; }
 .group-panel-title { display:flex; align-items:center; justify-content:space-between; padding:0 8px 12px; font-size:14px; font-weight:700; border-bottom:1px solid var(--line); }
 .group-item { width:100%; display:flex; align-items:center; justify-content:space-between; margin-top:6px; padding:10px 9px; border:0; border-radius:9px; background:transparent; color:#687083; cursor:pointer; text-align:left; }
-.group-item span { display:flex; align-items:center; gap:8px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }.group-item b { color:#9aa2af; font-size:12px; }.group-item:hover { background:#f7f8fb; }.group-item.active { background:#eef1ff; color:var(--primary); font-weight:600; }.management-main { flex:1; min-width:0; }
+.group-item span { display:flex; align-items:center; gap:8px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }.group-item .group-item-actions { gap:8px; overflow:visible; flex-shrink:0; }.group-item-actions .el-icon { color:#8f98aa; cursor:pointer; }.group-item-actions .el-icon:hover { color:var(--primary); }.group-item b { color:#9aa2af; font-size:12px; }.group-item:hover { background:#f7f8fb; }.group-item.active { background:#eef1ff; color:var(--primary); font-weight:600; }.management-main { flex:1; min-width:0; }
 :global(.dark) .group-item { color:#c7ccd6; }.dark .group-item:hover { background:#2a303a; }.dark .group-item.active { background:#303b63; color:#b7c5ff; }
 @media (max-width: 900px) { .management-split { flex-direction:column; }.group-panel { width:100%; flex-basis:auto; }.group-item { display:inline-flex; width:auto; min-width:150px; margin-right:5px; } }
 
