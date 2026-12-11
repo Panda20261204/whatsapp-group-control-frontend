@@ -49,12 +49,6 @@ const routes = [
         meta: { title: "仪表盘", icon: DataLine, roles: [1, 2, 3], group: "workspace" }, // 所有人都能看
       },
       {
-        path: "accounts",
-        name: "Accounts",
-        component: () => import("../views/Accounts.vue"),
-        meta: { title: "账号管理", icon: Iphone, roles: [1, 2, 3], group: "accounts" }, // 管理员、经理
-      },
-      {
         path: "messages",
         name: "Messages",
         component: () => import("../views/Messages.vue"),
@@ -77,6 +71,12 @@ const routes = [
         name: "Devices",
         component: () => import("@/views/Devices.vue"),
         meta: { title: "云手机管理", icon: Monitor, roles: [1], group: "devices" },
+      },
+      {
+        path: "accounts",
+        name: "Accounts",
+        component: () => import("../views/Accounts.vue"),
+        meta: { title: "网页管理", icon: Iphone, roles: [1, 2, 3], group: "devices" },
       },
       {
         path: "cloudphone-test",
