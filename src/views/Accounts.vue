@@ -38,27 +38,27 @@
           </div>
 
           <div class="toolbar-group">
-            <span class="toolbar-group-label">容器状态</span>
+            <span class="toolbar-group-label">账号分组状态</span>
             <el-button type="success" plain @click="showGroupOnlineDialog = true" size="default">
-              <el-icon><Promotion /></el-icon>容器上线
+              <el-icon><Promotion /></el-icon>分组上线
             </el-button>
             <el-button type="danger" plain @click="showGroupOfflineDialog = true" size="default">
-              <el-icon><SwitchButton /></el-icon>容器下线
+              <el-icon><SwitchButton /></el-icon>分组下线
             </el-button>
           </div>
 
           <div class="toolbar-group">
-            <span class="toolbar-group-label">容器与代理</span>
+            <span class="toolbar-group-label">账号分组与代理</span>
             <el-button type="warning" plain @click="showBatchGroupDialog = true" :disabled="selectedAccounts.length === 0"
               size="default">
-              <el-icon><Folder /></el-icon>改容器
+              <el-icon><Folder /></el-icon>改账号分组
             </el-button>
             <el-button type="info" plain @click="showBatchProxyDialog = true" :disabled="selectedAccounts.length === 0"
               size="default">
               <el-icon><Connection /></el-icon>改代理
             </el-button>
             <el-button type="info" plain @click="showGroupProxyDialog = true" size="default">
-              <el-icon><Connection /></el-icon>容器改代理
+              <el-icon><Connection /></el-icon>分组改代理
             </el-button>
           </div>
 
@@ -69,7 +69,7 @@
               <el-icon><Edit /></el-icon>批量改资料
             </el-button>
             <el-button type="primary" plain @click="showGroupProfileDialog = true" size="default">
-              <el-icon><Edit /></el-icon>容器改资料
+              <el-icon><Edit /></el-icon>分组改资料
             </el-button>
             <el-button type="warning" plain @click="handleBatchExport" :disabled="selectedAccounts.length === 0"
               size="default" v-if="userRole === 1">
@@ -96,9 +96,9 @@
 
     <div class="management-split">
       <aside class="group-panel">
-        <div class="group-panel-title"><span>容器编号</span></div>
+        <div class="group-panel-title"><span>账号分组</span></div>
         <button class="group-item" :class="{ active: !filterGroup }" @click="selectAccountGroup('')">
-          <span><el-icon><Folder /></el-icon>全部容器</span><b>{{ total }}</b>
+          <span><el-icon><Folder /></el-icon>全部账号</span><b>{{ total }}</b>
         </button>
         <button v-for="item in accountGroups" :key="item.name" class="group-item" :class="{ active: filterGroup === item.name }" @click="selectAccountGroup(item.name)">
           <span><el-icon><Folder /></el-icon>{{ item.name || '未分组' }}</span><b>{{ item.count }}</b>
@@ -482,11 +482,11 @@
       </template>
     </el-dialog>
 
-    <!-- 容器改代理对话框 -->
-    <el-dialog v-model="showGroupProxyDialog" title="容器改代理" width="450px">
+    <!-- 分组改代理对话框 -->
+    <el-dialog v-model="showGroupProxyDialog" title="分组改代理" width="450px">
       <el-form label-width="100px">
-        <el-form-item label="容器编号" required>
-          <el-select v-model="groupProxyForm.accountGroup" placeholder="请选择容器" style="width:100%">
+        <el-form-item label="账号分组" required>
+          <el-select v-model="groupProxyForm.accountGroup" placeholder="请选择账号分组" style="width:100%">
             <el-option v-for="item in accountGroups" :key="item.name" :label="item.name + ' (' + item.count + '个)'"
               :value="item.name" />
           </el-select>
@@ -509,11 +509,11 @@
       </template>
     </el-dialog>
 
-    <!-- 批量改容器对话框 -->
-    <el-dialog v-model="showBatchGroupDialog" title="批量改容器" width="400px">
+    <!-- 批量改账号分组对话框 -->
+    <el-dialog v-model="showBatchGroupDialog" title="批量改账号分组" width="400px">
       <el-form label-width="80px">
         <el-form-item label="选中数量"><span>{{ selectedAccounts.length }} 个账号</span></el-form-item>
-        <el-form-item label="容器编号"><el-select v-model="batchGroupForm.group" placeholder="请选择容器" style="width:100%"><el-option v-for="item in accountGroups" :key="item.name" :label="item.name" :value="item.name" /></el-select></el-form-item>
+        <el-form-item label="账号分组"><el-select v-model="batchGroupForm.group" placeholder="请选择账号分组" style="width:100%"><el-option v-for="item in accountGroups" :key="item.name" :label="item.name" :value="item.name" /></el-select></el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="showBatchGroupDialog = false">取消</el-button>
@@ -521,11 +521,11 @@
       </template>
     </el-dialog>
 
-    <!-- 容器上线对话框 -->
-    <el-dialog v-model="showGroupOnlineDialog" title="容器上线" width="450px">
+    <!-- 分组上线对话框 -->
+    <el-dialog v-model="showGroupOnlineDialog" title="分组上线" width="450px">
       <el-form label-width="100px">
-        <el-form-item label="选择容器" required>
-          <el-select v-model="onlineGroup" placeholder="请选择要上线的容器" style="width:100%">
+        <el-form-item label="选择账号分组" required>
+          <el-select v-model="onlineGroup" placeholder="请选择要上线的账号分组" style="width:100%">
             <el-option v-for="item in accountGroups" :key="item.name" :label="item.name + ' (' + item.count + '个)'"
               :value="item.name" />
           </el-select>
@@ -537,11 +537,11 @@
       </template>
     </el-dialog>
 
-    <!-- 容器下线对话框 -->
-    <el-dialog v-model="showGroupOfflineDialog" title="容器下线" width="450px">
+    <!-- 分组下线对话框 -->
+    <el-dialog v-model="showGroupOfflineDialog" title="分组下线" width="450px">
       <el-form label-width="100px">
-        <el-form-item label="选择容器" required>
-          <el-select v-model="offlineGroup" placeholder="请选择要下线的容器" style="width:100%">
+        <el-form-item label="选择账号分组" required>
+          <el-select v-model="offlineGroup" placeholder="请选择要下线的账号分组" style="width:100%">
             <el-option v-for="item in accountGroups" :key="item.name" :label="item.name + ' (' + item.count + '个)'"
               :value="item.name" />
           </el-select>
@@ -669,11 +669,11 @@
       </template>
     </el-dialog>
 
-    <!-- 容器改资料对话框 -->
-    <el-dialog v-model="showGroupProfileDialog" title="容器改资料" width="550px">
+    <!-- 分组改资料对话框 -->
+    <el-dialog v-model="showGroupProfileDialog" title="分组改资料" width="550px">
       <el-form :model="groupProfileForm" label-width="100px">
-        <el-form-item label="容器编号" required>
-          <el-select v-model="groupProfileForm.accountGroup" placeholder="请选择容器" style="width:100%">
+        <el-form-item label="账号分组" required>
+          <el-select v-model="groupProfileForm.accountGroup" placeholder="请选择账号分组" style="width:100%">
             <el-option v-for="item in accountGroups" :key="item.name" :label="item.name + ' (' + item.count + '个)'"
               :value="item.name" />
           </el-select>
@@ -771,7 +771,7 @@ const tableCacheKey = computed(() => `accounts-table:${route.name || route.path}
 const defaultAccountColumns = [
   { key: 'selection', label: '选择', width: 55, visible: true },
   { key: 'account', label: '账号', prop: 'account', width: 140, visible: true },
-  { key: 'containerNumber', label: '容器编号', prop: 'containerNumber', width: 130, visible: true },
+  { key: 'group', label: '账号分组', prop: 'group', width: 130, visible: true },
   { key: 'remark', label: '备注', prop: 'remark', width: 200, visible: true },
   { key: 'tag', label: '标记', prop: 'phoneTag', width: 120, sortable: true, visible: true },
   { key: 'banCount', label: '封禁次数', prop: 'banCount', width: 130, align: 'center', sortable: true, visible: true },
@@ -1424,11 +1424,11 @@ const handleBatchGroup = async () => {
     // ✅ 改为直接发一个请求
     const res = await api.post('/whatsapp/accounts/batch/group', {
       accounts: selectedAccounts.value,
-      containerNumber: batchGroupForm.group
+      group: batchGroupForm.group
     })
 
     if (res.code === 0) {
-      ElMessage.success(`成功更新 ${res.data.success_count} 个账号的容器`)
+      ElMessage.success(`成功更新 ${res.data.success_count} 个账号的账号分组`)
       showBatchGroupDialog.value = false
       batchGroupForm.group = ''
       selectedAccounts.value = []
@@ -1485,7 +1485,7 @@ const handleGroupProxy = async () => {
   groupProxyLoading.value = true
   try {
     const res = await api.get('/whatsapp/accounts/by-group', {
-      params: { containerNumber: groupProxyForm.accountGroup }
+      params: { group: groupProxyForm.accountGroup }
     })
     if (res.code !== 0 || !res.data || res.data.length === 0) {
       ElMessage.warning('该分组没有账号')
@@ -1534,7 +1534,7 @@ const handleGroupProfile = async () => {
   groupProfileLoading.value = true
   try {
     const res = await api.get('/whatsapp/accounts/by-group', {
-      params: { containerNumber: groupProfileForm.accountGroup }
+      params: { group: groupProfileForm.accountGroup }
     })
     if (res.code !== 0 || !res.data || res.data.length === 0) {
       ElMessage.warning('该分组没有账号')
@@ -1762,9 +1762,9 @@ const handleGroupOnline = async () => {
   if (!onlineGroup.value) { ElMessage.warning('请选择分组'); return }
   groupOnlineLoading.value = true
   try {
-    const res = await api.post('/whatsapp/accounts/group-online', { group: onlineGroup.value, containerNumber: onlineGroup.value })
+    const res = await api.post('/whatsapp/accounts/group-online', { group: onlineGroup.value })
     if (res.code === 0) {
-      ElMessage.success('容器上线任务已提交')
+      ElMessage.success('分组上线任务已提交')
       showGroupOnlineDialog.value = false
       onlineGroup.value = ''
       setTimeout(() => fetchAccounts(), 5000)
@@ -1780,9 +1780,9 @@ const handleGroupOffline = async () => {
   if (!offlineGroup.value) { ElMessage.warning('请选择分组'); return }
   groupOfflineLoading.value = true
   try {
-    const res = await api.post('/whatsapp/accounts/group-offline', { group: offlineGroup.value, containerNumber: offlineGroup.value })
+    const res = await api.post('/whatsapp/accounts/group-offline', { group: offlineGroup.value })
     if (res.code === 0) {
-      ElMessage.success('容器下线任务已提交')
+      ElMessage.success('分组下线任务已提交')
       showGroupOfflineDialog.value = false
       offlineGroup.value = ''
       setTimeout(() => fetchAccounts(), 3000)
