@@ -154,7 +154,7 @@
       </el-table>
 
       <div style="margin-top:20px;display:flex;justify-content:flex-end">
-        <el-pagination v-model:current-page="page" v-model:page-size="pageSize" :page-sizes="[10, 20, 50, 100]"
+        <AppPagination v-model:current-page="page" v-model:page-size="pageSize" :page-sizes="[10, 20, 50, 100]"
           :total="total" layout="total, sizes, prev, pager, next, jumper" @size-change="fetchMessages"
           @current-change="fetchMessages" />
       </div>

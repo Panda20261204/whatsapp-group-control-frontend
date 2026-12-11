@@ -316,7 +316,7 @@
 
     <!-- 分页 -->
     <div style="margin-top:20px;display:flex;justify-content:flex-end">
-      <el-pagination v-model:current-page="page" v-model:page-size="pageSize" :page-sizes="[10, 20, 50, 100]"
+      <AppPagination v-model:current-page="page" v-model:page-size="pageSize" :page-sizes="[10, 20, 50, 100]"
         :total="total" layout="total, sizes, prev, pager, next, jumper" @size-change="fetchAccounts"
         @current-change="fetchAccounts" />
     </div>
@@ -611,7 +611,7 @@
           </el-table-column>
         </el-table>
         <div style="margin-top:15px;display:flex;justify-content:flex-end">
-          <el-pagination v-model:current-page="privatePage" v-model:page-size="privatePageSize"
+          <AppPagination v-model:current-page="privatePage" v-model:page-size="privatePageSize"
             :page-sizes="[10, 20, 50, 100]" :total="privateTotal" layout="total, sizes, prev, pager, next"
             @size-change="fetchPrivateMessages" @current-change="fetchPrivateMessages" />
         </div>

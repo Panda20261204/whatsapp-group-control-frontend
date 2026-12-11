@@ -100,7 +100,7 @@
 
     <!-- 分页 -->
     <div style="margin-top:20px;display:flex;justify-content:flex-end">
-      <el-pagination v-model:current-page="page" v-model:page-size="pageSize" :page-sizes="[10, 20, 50]" :total="total"
+      <AppPagination v-model:current-page="page" v-model:page-size="pageSize" :page-sizes="[10, 20, 50]" :total="total"
         layout="total, sizes, prev, pager, next, jumper" @size-change="fetchTasks" @current-change="fetchTasks" />
     </div>
 
@@ -633,7 +633,7 @@
             <!-- ✅ 底部：分页（固定在最下面） -->
             <div
               style="height: 45px; border-top: 1px solid #ebeef5; background: #fff; display: flex; justify-content: center; align-items: center;">
-              <el-pagination v-model:current-page="sessionListPage" v-model:page-size="sessionListPageSize"
+              <AppPagination v-model:current-page="sessionListPage" v-model:page-size="sessionListPageSize"
                 :page-sizes="[10, 20, 50]" :total="sessionListTotal" layout="total, sizes, prev, pager, next"
                 small background @size-change="handleChatSessionPageChange" @current-change="handleChatSessionPageChange" />
             </div>
@@ -731,7 +731,7 @@
             <!-- 底部：分页 -->
             <div
               style="padding:10px; background:#fff; border-top:1px solid #ebeef5; display:flex; justify-content:flex-end;">
-              <el-pagination v-model:current-page="messagePage" v-model:page-size="messagePageSize"
+              <AppPagination v-model:current-page="messagePage" v-model:page-size="messagePageSize"
                 :page-sizes="[20, 50, 100]" :total="messageTotal" layout="total, prev, pager, next" small
                 @size-change="fetchTaskMessages" @current-change="fetchTaskMessages" />
             </div>

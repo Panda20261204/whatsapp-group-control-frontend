@@ -64,7 +64,7 @@
     </el-table>
 
     <div style="margin-top:20px;display:flex;justify-content:flex-end">
-      <el-pagination
+      <AppPagination
         v-model:current-page="page"
         v-model:page-size="pageSize"
         :page-sizes="[10, 20, 50]"

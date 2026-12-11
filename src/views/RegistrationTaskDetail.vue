@@ -23,7 +23,7 @@
         <el-table-column prop="status" label="任务状态" width="100"><template #default="{ row }"><el-tag :type="detailType(row.status)">{{ detailLabel(row.status) }}</el-tag></template></el-table-column>
         <el-table-column label="操作" width="120" fixed="right"><template #default="{ row }"><el-button link type="primary" @click="openSteps(row)">查看步骤</el-button></template></el-table-column>
       </el-table>
-      <div class="pager"><el-pagination v-model:current-page="page" v-model:page-size="pageSize" :page-sizes="[10,20,50,100]" :total="total" layout="total, sizes, prev, pager, next, jumper" @size-change="fetchData(true)" @current-change="fetchData(true)" /></div>
+      <div class="pager"><AppPagination v-model:current-page="page" v-model:page-size="pageSize" :page-sizes="[10,20,50,100]" :total="total" layout="total, sizes, prev, pager, next, jumper" @size-change="fetchData(true)" @current-change="fetchData(true)" /></div>
     </el-card>
     <el-dialog v-model="stepsVisible" title="注册步骤详情" width="1000px" top="6vh">
       <template v-if="selected">

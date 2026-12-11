@@ -132,7 +132,7 @@ const getHeaders = (tableElement) => {
 const hasPagination = (tableElement) => {
   let container = tableElement.parentElement
   for (let level = 0; container && container !== document.body && level < 8; level += 1) {
-    if (container.querySelector('.el-pagination')) return true
+    if (container.querySelector('.app-pagination')) return true
     container = container.parentElement
   }
   return false

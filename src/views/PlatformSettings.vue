@@ -29,7 +29,7 @@
       <el-table-column prop="autoRenew" label="自动续租" width="110"><template #default="{ row }">{{ row.autoRenew ? '已开启' : '未开启' }}</template></el-table-column>
       <template #empty><el-empty description="暂无历史租赁" /></template>
     </el-table>
-    <div class="rentals-pager"><el-pagination v-model:current-page="rentalsPage" v-model:page-size="rentalsLimit" :total="rentalsTotal" :page-sizes="[10, 20, 50, 100]" layout="total, sizes, prev, pager, next, jumper" @size-change="loadRentals" @current-change="loadRentals" /></div>
+    <div class="rentals-pager"><AppPagination v-model:current-page="rentalsPage" v-model:page-size="rentalsLimit" :total="rentalsTotal" :page-sizes="[10, 20, 50, 100]" layout="total, sizes, prev, pager, next, jumper" @size-change="loadRentals" @current-change="loadRentals" /></div>
   </el-dialog>
 </template>
 

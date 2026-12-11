@@ -8,8 +8,11 @@ import 'element-plus/dist/index.css'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import App from './App.vue'
 import router from './router'
+import AppPagination from './components/AppPagination.vue'
 
 const app = createApp(App)
+
+app.component('AppPagination', AppPagination)
 
 // 注册所有 Element Plus 图标
 for (const [key, component] of Object.entries(ElementPlusIconsVue)) {

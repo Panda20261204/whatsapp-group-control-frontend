@@ -103,7 +103,7 @@
 
         <!-- 分页 -->
         <div style="margin-top:20px;display:flex;justify-content:flex-end">
-            <el-pagination v-model:current-page="page" v-model:page-size="pageSize" :page-sizes="[10, 20, 50]"
+            <AppPagination v-model:current-page="page" v-model:page-size="pageSize" :page-sizes="[10, 20, 50]"
                 :total="total" layout="total, sizes, prev, pager, next, jumper" @size-change="fetchTasks"
                 @current-change="fetchTasks" />
         </div>
@@ -483,7 +483,7 @@
                     </el-table>
 
                     <div style="margin-top:10px;display:flex;justify-content:flex-end;">
-                        <el-pagination v-model:current-page="sessionPage" v-model:page-size="sessionPageSize"
+                        <AppPagination v-model:current-page="sessionPage" v-model:page-size="sessionPageSize"
                             :page-sizes="[10, 20, 50, 100]" :total="sessionTotal"
                             layout="total, sizes, prev, pager, next" size="small" @size-change="onSessionPageChange"
                             @current-change="onSessionPageChange" />
@@ -527,7 +527,7 @@
                                 </div>
                                 <div
                                     style="height: 45px; border-top: 1px solid #ebeef5; background: #fff; display: flex; justify-content: center; align-items: center;">
-                                    <el-pagination v-model:current-page="sessionListPage"
+                                    <AppPagination v-model:current-page="sessionListPage"
                                         v-model:page-size="sessionListPageSize" :page-sizes="[10, 20, 50]"
                                         :total="sessionListTotal" layout="total, sizes, prev, pager, next"
                                         size="small" background @size-change="handleSessionPageChange"
@@ -626,7 +626,7 @@
                             </div>
                         </div>
                         <div style="margin-top:10px;display:flex;justify-content:flex-end;">
-                            <el-pagination v-model:current-page="repeatPage" v-model:page-size="repeatPageSize"
+                            <AppPagination v-model:current-page="repeatPage" v-model:page-size="repeatPageSize"
                                 :page-sizes="[10, 20, 50, 100]" :total="repeatTotal"
                                 layout="total, sizes, prev, pager, next" size="small" @size-change="fetchRepeatMessages"
                                 @current-change="fetchRepeatMessages" />
