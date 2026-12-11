@@ -59,8 +59,16 @@ const observer = ref(null)
 const buttonStyle = ref({ top: '98px', right: '38px' })
 const defaultColumnsCache = new Map()
 const appliedSignatures = new Map()
+const appliedElements = new Map()
 let scanTimer = 0
+let pendingReleaseTimer = 0
 let applying = false
+
+const releasePending = () => {
+  window.clearTimeout(pendingReleaseTimer)
+  pendingReleaseTimer = 0
+  document.body.classList.remove('table-columns-pending')
+}
 
 const userKey = computed(() => {
   try {
@@ -176,16 +184,27 @@ const scanTables = () => {
       // 数据刷新只会改变单元格内容，不需要再次改写表格 DOM。
       // 只有列顺序或显示状态变化时才应用，避免 Element Plus 重新计算行高和列宽。
       const signature = table.columns.map(column => `${column.key}:${column.visible ? 1 : 0}`).join('|')
-      if (appliedSignatures.get(key) !== signature) {
+      // 路由切换后 Element Plus 会重新创建表格 DOM；即使配置签名没变，也必须重新应用到新节点。
+      if (appliedSignatures.get(key) !== signature || appliedElements.get(key) !== element) {
         applyTable(table)
         appliedSignatures.set(key, signature)
+        appliedElements.set(key, element)
       }
       return table
     })
 
   tables.value = next
   if (!selectedTableKey.value || !next.some(table => table.key === selectedTableKey.value)) selectedTableKey.value = next[0]?.key || ''
-  nextTick(updateButtonPosition)
+  if (next.length || document.querySelector('.el-table')) {
+    nextTick(() => {
+      updateButtonPosition()
+      releasePending()
+    })
+  } else {
+    // 数据接口较慢时，保留遮罩状态，避免表格稍后出现后先显示默认列。
+    window.clearTimeout(pendingReleaseTimer)
+    pendingReleaseTimer = window.setTimeout(releasePending, 800)
+  }
 }
 
 const applyTable = (table) => {
@@ -273,13 +292,17 @@ const scheduleScan = () => {
   scanTimer = window.setTimeout(scanTables, 180)
 }
 
-watch(() => route.fullPath, scheduleScan)
+watch(() => route.fullPath, () => {
+  document.body.classList.add('table-columns-pending')
+  scheduleScan()
+})
 watch(() => selectedTableKey.value, () => {
   scheduleScan()
   nextTick(updateButtonPosition)
 })
 
 onMounted(() => {
+  document.body.classList.add('table-columns-pending')
   scheduleScan()
   observer.value = new MutationObserver(() => {
     if (!applying) scheduleScan()
@@ -291,14 +314,17 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.clearTimeout(scanTimer)
+  window.clearTimeout(pendingReleaseTimer)
   observer.value?.disconnect()
   window.removeEventListener('scroll', updateButtonPosition, true)
   window.removeEventListener('resize', updateButtonPosition)
+  document.body.classList.remove('table-columns-pending')
 })
 </script>
 
 <style scoped>
 .table-column-settings { position:fixed; z-index:1000; transition:top .12s ease, right .12s ease; }
+:global(body.table-columns-pending .el-table) { visibility: hidden; }
 .table-column-settings__button { border-color:#dfe4ee; background:#fff; color:#596273; box-shadow:0 2px 8px rgba(31,42,68,.06); }
 .table-column-settings__button .el-icon { margin-right:5px; }
 .table-column-settings__panel { color:#303641; }
