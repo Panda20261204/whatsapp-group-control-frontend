@@ -96,7 +96,7 @@ const readSaved = (table, defaults) => {
     })
     return order.map(key => ({
       ...byKey.get(key),
-      visible: saved.hidden?.includes(key) ? false : byKey.get(key).visible !== false
+      visible: byKey.get(key).required ? true : (saved.hidden?.includes(key) ? false : byKey.get(key).visible !== false)
     }))
   } catch {
     return defaults
@@ -132,12 +132,15 @@ const scanTables = () => {
         const label = labels[headerIndex] || '字段'
         const occurrence = labelIndexes.get(label) || 0
         labelIndexes.set(label, occurrence + 1)
+        const isOperation = label === '操作'
         return {
         // Element Plus 的 el-table_*_column_* 会随着组件重新挂载变化，不能作为持久化键。
         // 页面路径 + 标题稳定，className 仅用于当前 DOM 的隐藏和排序。
         key: `${label}:${occurrence}`,
         label: header.classList.contains('el-table-column--selection') ? '选择' : label,
-        required: header.classList.contains('el-table-column--selection') || header.classList.contains('el-table-column--expand'),
+        // 操作列必须始终存在并保持在最右侧，否则隐藏/拖动其他字段后
+        // Element Plus 的 fixed="right" 克隆表会失去正确的列位置。
+        required: isOperation || header.classList.contains('el-table-column--selection') || header.classList.contains('el-table-column--expand'),
         visible: true,
         className: [...header.classList].find(name => name.startsWith('el-table_') && name.includes('_column_'))
         }
@@ -148,7 +151,7 @@ const scanTables = () => {
       const defaults = [
         ...initialDefaults.map(column => {
           const current = currentDefaults.find(item => item.key === column.key)
-          return current ? { ...column, label: current.label, className: current.className } : column
+          return current ? { ...column, label: current.label, className: current.className, required: current.required } : column
         }),
         ...currentDefaults.filter(column => !knownKeys.has(column.key))
       ]
@@ -173,7 +176,14 @@ const applyTable = (table) => {
   applying = true
   const columns = table.columns
   const classToColumn = new Map(columns.filter(column => column.className).map(column => [column.className, column]))
-  const orderedClassNames = columns.map(column => column.className).filter(Boolean)
+  // 操作列始终放在主表最后；固定列的 DOM 结构由 Element Plus 管理，
+  // 不要把它按用户字段顺序重排，否则 fixed="right" 会被破坏。
+  const operationColumns = columns.filter(column => column.label === '操作')
+  const orderedClassNames = columns
+    .filter(column => column.label !== '操作')
+    .concat(operationColumns)
+    .map(column => column.className)
+    .filter(Boolean)
 
   // Element Plus 会同时渲染主表、固定列和表体节点，直接按列 class
   // 统一处理，避免只隐藏表头或只隐藏当前可见区域。
@@ -192,7 +202,8 @@ const applyTable = (table) => {
       mapped.forEach(({ cell, column }) => {
         if (column) cell.style.display = column.visible ? '' : 'none'
       })
-      if (mapped.some(item => item.column) && mapped.length > 1) {
+      const isFixedClone = innerTable.closest('.el-table__fixed-right, .el-table__fixed-left')
+      if (!isFixedClone && mapped.some(item => item.column) && mapped.length > 1) {
         const ordered = orderedClassNames
           .map(className => mapped.find(item => item.column?.className === className)?.cell)
           .filter(Boolean)
