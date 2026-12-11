@@ -32,7 +32,7 @@
     </div>
 
     <!-- 真机互聊：按注册天数展示每日配置 -->
-    <el-table v-if="chatMode === 'device'" :data="dailyTaskRows" v-loading="loading" border>
+    <el-table v-if="chatMode === 'device'" class="chat-task-table" :data="dailyTaskRows" v-loading="loading" border>
       <el-table-column prop="day" label="注册第几天" width="110" align="center">
         <template #default="{ row }">第 {{ row.day }} 天</template>
       </el-table-column>
@@ -61,7 +61,7 @@
     </el-table>
 
     <!-- 网页互聊：保持原有任务列表 -->
-    <el-table v-else :data="tasks" v-loading="loading" border>
+    <el-table v-else class="chat-task-table" :data="tasks" v-loading="loading" border>
       <el-table-column prop="name" label="任务名称" width="140" />
       <el-table-column :prop="chatMode === 'device' ? 'containers' : 'accountGroup'" :label="chatMode === 'device' ? '容器' : '账号分组'" width="160">
         <template #default="{ row }">
@@ -1940,6 +1940,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .daily-accounts-list { display:flex; flex-wrap:wrap; gap:8px; max-height:360px; overflow-y:auto; padding:4px; }
 .form-tip-inline { margin-left:8px; color:#86909c; font-size:12px; }
+.chat-task-table { width: 100%; }
 .toolbar {
   display: flex;
   align-items: center;
