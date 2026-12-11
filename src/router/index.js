@@ -179,6 +179,12 @@ const routes = [
         meta: { title: "链接模板", icon: Document, roles: [1, 2, 3], group: "messages" },
       },
       {
+        path: "chat-templates",
+        name: "ChatTemplates",
+        component: () => import("@/views/ChatTemplates.vue"),
+        meta: { title: "互聊模板", icon: ChatLineSquare, roles: [1, 2, 3], group: "messages" },
+      },
+      {
         path: "groups",
         name: "Groups",
         component: () => import("@/views/Groups.vue"),
