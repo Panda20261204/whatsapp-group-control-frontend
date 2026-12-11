@@ -2,7 +2,7 @@
   <div class="chat">
     <!-- 工具栏 -->
     <div class="toolbar">
-      <el-button type="primary" @click="showCreateDialog = true">
+      <el-button type="primary" @click="openCreateDialog">
         <el-icon>
           <Plus />
         </el-icon> 创建{{ chatMode === 'device' ? '真机' : '网页' }}互聊任务
@@ -108,6 +108,10 @@
     <!-- ========================================== -->
     <el-dialog v-model="showCreateDialog" :title="`创建${chatMode === 'device' ? '真机' : '网页'}互聊任务`" width="680px" :close-on-click-modal="false"
       class="create-chat-dialog">
+      <el-steps v-if="chatMode === 'device'" :active="createStep" finish-status="success" align-center style="margin-bottom:26px;">
+        <el-step title="基础配置" description="选择容器和注册条件" />
+        <el-step title="对话参数" description="设置消息和会话规则" />
+      </el-steps>
       <el-form :model="createForm" label-width="120px" label-position="right">
         <!-- 基本信息 -->
         <div class="form-section">
@@ -127,15 +131,16 @@
           </el-form-item>
           <el-form-item v-else label="云手机容器" required>
             <el-select v-model="createForm.containers" multiple collapse-tags placeholder="选择容器" style="width:100%" size="large">
-              <el-option v-for="item in containers" :key="item.containerNumber" :label="`${item.containerNumber}（可用 ${item.availableSlots ?? 0} 台）`" :value="item.containerNumber" />
+              <el-option v-for="item in containers" :key="item.containerNumber" :disabled="containerNormalCount(item) === 0" :label="`${item.containerNumber}（可用 ${containerNormalCount(item)} 台）`" :value="item.containerNumber" />
             </el-select>
-            <div class="form-tip">真机互聊直接使用容器内环境有效、WS 状态正常的云手机，不读取网页账号表。</div>
+            <div class="form-tip">数量为容器内 WS 状态正常且环境有效的云手机数量。</div>
           </el-form-item>
           <el-form-item v-if="chatMode === 'device'" label="最少注册天数">
             <el-input-number v-model="createForm.minRegistrationDays" :min="0" :max="3650" size="large" />
             <span style="margin-left:8px;color:#86909c;">天</span>
             <div class="form-tip">仅选择 WS 注册时间已满指定天数的云手机；填写 0 表示不限制。</div>
           </el-form-item>
+          <template v-if="chatMode !== 'device' || createStep === 1">
           <el-form-item label="消息语言">
             <el-radio-group v-model="createForm.language" size="large">
               <el-radio-button value="zh">中文</el-radio-button>
@@ -157,10 +162,11 @@
             <el-tag type="success">仅允许同国家配对</el-tag>
             <div class="form-tip">不同国家的号码不会互聊；同国家号码仍按任务的联系人和执行模式规则配对。</div>
           </el-form-item>
+          </template>
         </div>
 
         <!-- 对话参数 -->
-        <div class="form-section">
+        <div v-if="chatMode !== 'device' || createStep === 1" class="form-section">
           <div class="section-title">
             <span class="section-line"></span>
             对话参数
@@ -205,7 +211,7 @@
         </div>
 
         <!-- 配对间隔 -->
-        <div class="form-section">
+        <div v-if="chatMode !== 'device'" class="form-section">
           <div class="section-title">
             <span class="section-line"></span>
             配对间隔
@@ -237,7 +243,9 @@
       <template #footer>
         <div class="dialog-footer">
           <el-button @click="showCreateDialog = false" size="large">取消</el-button>
-          <el-button type="primary" @click="handleCreate" :loading="creating" size="large">
+          <el-button v-if="chatMode === 'device' && createStep === 1" @click="createStep = 0" size="large">上一步</el-button>
+          <el-button v-if="chatMode === 'device' && createStep === 0" type="primary" @click="goCreateNextStep" size="large">下一步</el-button>
+          <el-button v-else type="primary" @click="handleCreate" :loading="creating" size="large">
             {{ creating ? '创建中...' : '创建任务' }}
           </el-button>
         </div>
@@ -825,12 +833,22 @@ const tasks = ref([])
 const allAccounts = ref([])
 const accountGroups = ref([])
 const containers = ref([])
+const createStep = ref(0)
 const loading = ref(false)
 const total = ref(0)
 const page = ref(1)
 const pageSize = ref(20)
 const filterStatus = ref('')
 const creating = ref(false)
+
+const normalDeviceCountByContainer = computed(() => allAccounts.value.reduce((result, item) => {
+  if (item.wsStatus === 'normal' && item.environmentStatus === 'valid' && item.containerNumber) {
+    result[item.containerNumber] = (result[item.containerNumber] || 0) + 1
+  }
+  return result
+}, {}))
+
+const containerNormalCount = item => normalDeviceCountByContainer.value[item?.containerNumber] || 0
 
 const showCreateDialog = ref(false)
 const showDetailDialog = ref(false)
@@ -1325,6 +1343,16 @@ const fetchContainers = async () => {
   } catch (error) { }
 }
 
+const openCreateDialog = async () => {
+  createStep.value = 0
+  showCreateDialog.value = true
+  if (chatMode.value === 'device') {
+    await Promise.all([fetchContainers(), fetchAccounts()])
+  } else {
+    await fetchAccountGroups()
+  }
+}
+
 const fetchAccounts = async () => {
   try {
     if (chatMode.value === 'device') {
@@ -1369,6 +1397,23 @@ const fetchTasks = async () => {
 }
 
 // ============ 创建任务 ============
+const goCreateNextStep = () => {
+  if (!createForm.name) {
+    ElMessage.warning('请输入任务名称')
+    return
+  }
+  if (createForm.containers.length === 0) {
+    ElMessage.warning('请选择云手机容器')
+    return
+  }
+  const unavailable = createForm.containers.find(number => !normalDeviceCountByContainer.value[number])
+  if (unavailable) {
+    ElMessage.warning(`容器 ${unavailable} 没有 WS 状态正常且环境有效的云手机`)
+    return
+  }
+  createStep.value = 1
+}
+
 const handleCreate = async () => {
   if (!createForm.name) {
     ElMessage.warning('请输入任务名称')
