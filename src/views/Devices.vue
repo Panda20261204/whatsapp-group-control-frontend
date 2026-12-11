@@ -20,7 +20,7 @@
           <div v-for="provider in providerGroups" :key="provider.name" class="provider-group">
             <div class="provider-title"><span><el-icon><Connection /></el-icon>{{ provider.name }}</span><b>{{ provider.containers.length }}</b></div>
             <button v-for="item in provider.containers" :key="item.name" class="group-item" :class="{ active: deviceFilters.containerNumber === item.name }" @click="selectContainer(item.name)">
-            <span class="group-item-main"><el-icon><Folder /></el-icon><span><strong>{{ item.name }}</strong><small v-if="item.onlineLimit > 0" class="container-capacity">在线 {{ item.onlineCount }}/{{ item.onlineLimit }} · <b>容量 {{ item.count }}/{{ item.count + item.availableSlots }}</b></small><small v-else class="container-capacity"><b>容量 {{ item.count }}/{{ item.count + item.availableSlots }}</b></small></span></span>
+            <span class="group-item-main"><el-icon><Folder /></el-icon><span><strong>{{ item.name }}</strong><small class="container-capacity">有效号码 {{ item.validNumberCount }}/{{ item.count }}<b v-if="item.onlineLimit > 0"> · 在线 {{ item.onlineCount }}/{{ item.onlineLimit }}</b></small></span></span>
             <span class="group-item-side"><el-button link size="small" title="创建设备" aria-label="创建设备" :disabled="createCapacity(item) <= 0" @click.stop="openCreateDevices(item)"><el-icon><Plus /></el-icon></el-button><el-button link size="small" title="编辑容器" aria-label="编辑容器" @click.stop="openEditContainer(item)"><el-icon><Edit /></el-icon></el-button><el-button link size="small" type="danger" title="删除空容器" aria-label="删除空容器" :disabled="item.count > 0" @click.stop="deleteContainer(item)"><el-icon><Delete /></el-icon></el-button></span>
             </button>
           </div>
@@ -160,6 +160,7 @@ const containerGroups = computed(() => {
     // deviceCount 是后端按容器统计的真实设备总数，不能再叠加当前分页数据。
     count: item.deviceCount == null ? null : Number(item.deviceCount),
     countAuthoritative: item.deviceCount != null,
+    validNumberCount: Number(item.validNumberCount || 0),
     proxyGroups: item.proxyGroups || [],
     onlineCount: Number(item.onlineCount || 0),
     onlineLimit: Number(item.onlineLimit || 0),
@@ -172,7 +173,7 @@ const containerGroups = computed(() => {
     if (group && !group.countAuthoritative) {
       group.count = (group.count || 0) + 1
     } else if (!group) {
-      groups.set(item.containerNumber, { name: item.containerNumber, provider: item.provider || '', count: 1, countAuthoritative: false, proxyGroups: [], onlineCount: 0, onlineLimit: 0, availableSlots: 0 })
+      groups.set(item.containerNumber, { name: item.containerNumber, provider: item.provider || '', count: 1, countAuthoritative: false, validNumberCount: item.wsNumber && ['normal', 'registered'].includes(item.wsStatus) ? 1 : 0, proxyGroups: [], onlineCount: 0, onlineLimit: 0, availableSlots: 0 })
     }
   })
   groups.forEach(group => { if (group.count == null) group.count = 0 })
