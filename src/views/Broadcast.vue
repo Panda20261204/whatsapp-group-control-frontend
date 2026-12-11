@@ -109,7 +109,7 @@
     </el-table>
 
     <div style="margin-top:20px;display:flex;justify-content:flex-end">
-      <AppPagination v-model:current-page="page" v-model:page-size="pageSize" :page-sizes="[10, 20, 50]" :total="total"
+      <el-pagination v-model:current-page="page" v-model:page-size="pageSize" :page-sizes="[10, 20, 50]" :total="total"
         layout="total, sizes, prev, pager, next, jumper" @size-change="fetchTasks" @current-change="fetchTasks" />
     </div>
 
@@ -251,7 +251,7 @@
             </el-table-column>
           </el-table>
           <div style="margin-top:10px;display:flex;justify-content:flex-end">
-            <AppPagination v-model:current-page="subPage" v-model:page-size="subPageSize" :page-sizes="[10, 20, 50]"
+            <el-pagination v-model:current-page="subPage" v-model:page-size="subPageSize" :page-sizes="[10, 20, 50]"
               :total="subTotal" layout="total, sizes, prev, pager, next" small @size-change="fetchSubTasks"
               @current-change="fetchSubTasks" />
           </div>

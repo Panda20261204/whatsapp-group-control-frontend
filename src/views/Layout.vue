@@ -75,7 +75,6 @@
     </el-container>
   </el-container>
   <SystemSettings v-model="settingsVisible" />
-  <TableColumnSettings />
 </template>
 
 <script setup>
@@ -86,7 +85,6 @@ import { UserFilled, ArrowDown, User, SwitchButton, DataLine, Iphone, ChatDotRou
 import { useAuthStore } from '@/stores/auth'
 import MenuIcon from '@/components/MenuIcon.vue'
 import SystemSettings from '@/components/SystemSettings.vue'
-import TableColumnSettings from '@/components/TableColumnSettings.vue'
 import { useSettingsStore } from '@/stores/settings'
 
 const route = useRoute()

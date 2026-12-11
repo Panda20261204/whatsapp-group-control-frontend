@@ -95,7 +95,7 @@
             </el-table>
 
             <div style="margin-top:10px;display:flex;justify-content:flex-end;">
-                <AppPagination v-model:current-page="historyPage" v-model:page-size="historyPageSize"
+                <el-pagination v-model:current-page="historyPage" v-model:page-size="historyPageSize"
                     :page-sizes="[10, 20, 50]" :total="historyTotal" layout="total, sizes, prev, pager, next" small
                     @size-change="fetchHistory" @current-change="fetchHistory" />
             </div>

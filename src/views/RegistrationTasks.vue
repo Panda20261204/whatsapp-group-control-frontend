@@ -15,7 +15,7 @@
         <el-table-column label="错误描述" min-width="240" show-overflow-tooltip><template #default="{ row }"><span v-if="row.errorMessage" class="task-error">{{ row.errorMessage }}</span><span v-else class="empty-error">-</span></template></el-table-column>
         <el-table-column label="操作" width="360" fixed="right"><template #default="{ row }"><el-button link type="primary" @click="$router.push(`/registration-tasks/${row.id}`)">查看详情</el-button><el-button v-if="taskStatus(row) !== 'running' && taskStatus(row) !== 'completed'" link type="success" @click="setTaskStatus(row, 'running')">启动</el-button><el-button v-if="taskStatus(row) === 'running'" link type="warning" @click="setTaskStatus(row, 'stopped')">暂停</el-button><el-button v-if="taskStatus(row) === 'completed' || row.status === 'stopped'" link type="danger" @click="deleteTask(row)">删除</el-button></template></el-table-column>
       </el-table>
-      <div class="pager"><AppPagination v-model:current-page="page" v-model:page-size="pageSize" :page-sizes="[10, 20, 50, 100]" :total="total" layout="total, sizes, prev, pager, next, jumper" @size-change="fetchTasks" @current-change="fetchTasks" /></div>
+      <div class="pager"><el-pagination v-model:current-page="page" v-model:page-size="pageSize" :page-sizes="[10, 20, 50, 100]" :total="total" layout="total, sizes, prev, pager, next, jumper" @size-change="fetchTasks" @current-change="fetchTasks" /></div>
     </el-card>
     <el-dialog v-model="createVisible" title="新建注册任务" width="620px" :close-on-click-modal="false">
       <el-alert v-if="createLoading" title="正在加载平台注册配置、容器和可用设备数量，请稍候…" type="info" :closable="false" show-icon />

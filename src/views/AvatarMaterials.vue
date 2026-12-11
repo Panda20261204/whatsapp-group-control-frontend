@@ -59,7 +59,7 @@
 
         <!-- 分页 -->
         <div style="margin-top:20px;display:flex;justify-content:flex-end;">
-            <AppPagination v-model:current-page="page" v-model:page-size="pageSize" :page-sizes="[12, 24, 48, 96]"
+            <el-pagination v-model:current-page="page" v-model:page-size="pageSize" :page-sizes="[12, 24, 48, 96]"
                 :total="total" layout="total, sizes, prev, pager, next, jumper" @size-change="fetchList"
                 @current-change="fetchList" />
         </div>
