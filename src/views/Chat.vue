@@ -193,6 +193,7 @@
                 <el-radio-button value="en">English</el-radio-button>
                 <el-radio-button value="pt">Português</el-radio-button>
               </el-radio-group>
+              <el-button link type="primary" @click="openMessagePool(createForm.language)">查看文案</el-button>
             </el-form-item>
           </template>
           <template v-if="chatMode !== 'device'">
@@ -202,6 +203,7 @@
               <el-radio-button value="en">English</el-radio-button>
               <el-radio-button value="pt">Português</el-radio-button>
             </el-radio-group>
+            <el-button link type="primary" @click="openMessagePool(createForm.language)">查看文案</el-button>
           </el-form-item>
           <el-form-item label="每账号最多会话数">
             <el-input-number v-model="createForm.maxPairsPerAccount" :min="0" :max="100" size="large" />
@@ -233,6 +235,7 @@
                 <el-radio-button value="en">English</el-radio-button>
                 <el-radio-button value="pt">Português</el-radio-button>
               </el-radio-group>
+              <el-button link type="primary" @click="openMessagePool(createForm.language)">查看文案</el-button>
             </el-form-item>
             <div v-if="!editingTaskId" class="form-tip" style="margin-bottom:12px;">按 WS 注册天数配置每日规则，任务运行时自动使用对应天数的参数。</div>
             <el-table v-if="!editingTaskId" :data="createForm.dailyConfigs" border height="390" size="small">
@@ -841,6 +844,13 @@
         <el-button type="primary" @click="handleUpdateMaxConcurrent" :loading="updatingMaxConcurrent">确定</el-button>
       </template>
     </el-dialog>
+    <el-dialog v-model="messagePoolVisible" :title="`${languageLabel(messagePoolLanguage)}日常聊天文案（1000对）`" width="900px">
+      <el-table :data="messagePoolRows" v-loading="messagePoolLoading" height="560" border>
+        <el-table-column prop="index" label="#" width="70" align="center" />
+        <el-table-column prop="send" label="发送文案" min-width="330" show-overflow-tooltip />
+        <el-table-column prop="reply" label="回复文案" min-width="330" show-overflow-tooltip />
+      </el-table>
+    </el-dialog>
   </div>
 </template>
 
@@ -1067,6 +1077,25 @@ const updatingMaxPairs = ref(false)
 const showEditMaxConcurrentDialog = ref(false)
 const editMaxConcurrentValue = ref(2)
 const updatingMaxConcurrent = ref(false)
+const messagePoolVisible = ref(false)
+const messagePoolLoading = ref(false)
+const messagePoolRows = ref([])
+const messagePoolLanguage = ref('zh')
+const languageLabel = language => ({ zh: '中文', en: 'English', pt: 'Português' }[language] || '中文')
+const openMessagePool = async language => {
+  messagePoolLanguage.value = language || 'zh'
+  messagePoolVisible.value = true
+  messagePoolLoading.value = true
+  try {
+    const res = await api.get('/message-pools', { params: { language: messagePoolLanguage.value, limit: 1000 } })
+    messagePoolRows.value = res.data?.data || []
+  } catch (e) {
+    messagePoolRows.value = []
+    ElMessage.error(e.message || '获取日常聊天文案失败')
+  } finally {
+    messagePoolLoading.value = false
+  }
+}
 
 const showEditMaxRepeatDialog = ref(false)
 const editMaxRepeatValue = ref(0)
