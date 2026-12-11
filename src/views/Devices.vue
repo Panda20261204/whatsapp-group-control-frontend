@@ -38,6 +38,9 @@
             <el-select v-model="deviceFilters.deviceStatus" placeholder="设备状态" clearable>
               <el-option label="已开机" value="online" /><el-option label="已关机" value="offline" />
             </el-select>
+            <el-select v-model="deviceFilters.agentStatus" placeholder="适配器状态" clearable>
+              <el-option label="在线" value="online" /><el-option label="离线" value="offline" />
+            </el-select>
             <el-select v-model="deviceFilters.webStatus" placeholder="网页状态" clearable>
               <el-option label="已关联" value="linked" /><el-option label="未关联" value="unlinked" />
             </el-select>
@@ -68,7 +71,7 @@
             <el-table-column prop="wsStatus" label="WS状态" width="100"><template #default="{ row }"><el-tag :type="row.wsStatus === 'banned' ? 'danger' : row.wsStatus === 'appealing' ? 'warning' : row.wsStatus === 'muted' ? 'warning' : row.wsStatus === 'logout' ? 'warning' : row.wsStatus === 'unregistered' ? 'info' : 'success'">{{ row.wsStatus === 'banned' ? '封禁' : row.wsStatus === 'appealing' ? '申诉中' : row.wsStatus === 'muted' ? '禁言' : row.wsStatus === 'logout' ? '登出' : row.wsStatus === 'unregistered' ? '未注册' : '正常' }}</el-tag></template></el-table-column>
             <el-table-column prop="environmentStatus" label="环境检测" width="110"><template #default="{ row }"><el-tag :type="environmentStatusType(row.environmentStatus)">{{ environmentStatusLabel(row.environmentStatus) }}</el-tag></template></el-table-column>
             <el-table-column prop="deviceStatus" label="设备状态" width="110"><template #default="{ row }"><el-tag :type="row.deviceStatus === 'online' ? 'success' : 'info'">{{ row.deviceStatus === 'online' ? '已开机' : '已关机' }}</el-tag></template></el-table-column>
-            <el-table-column prop="agentStatus" label="适配器状态" width="110"><template #default="{ row }"><el-tag :type="row.agentStatus === 'online' ? 'success' : 'danger'">{{ row.agentStatus === 'online' ? '在线' : (row.agentStatus || '离线') }}</el-tag></template></el-table-column>
+            <el-table-column prop="agentStatus" label="适配器状态" width="110"><template #default="{ row }"><el-tag :type="row.agentStatus === 'online' ? 'success' : row.agentStatus === 'offline' ? 'danger' : 'info'">{{ row.agentStatus === 'online' ? '在线' : row.agentStatus === 'offline' ? '离线' : '未知' }}</el-tag></template></el-table-column>
             <el-table-column prop="webStatus" label="网页状态" width="100"><template #default="{ row }"><el-tag :type="row.webStatus === 'linked' ? 'success' : 'info'">{{ row.webStatus === 'linked' ? '已关联' : '未关联' }}</el-tag></template></el-table-column>
             <el-table-column prop="wsRegisteredAt" label="WS注册时间" min-width="170"><template #default="{ row }">{{ formatDateTime(row.wsRegisteredAt) }}</template></el-table-column>
             <el-table-column prop="mutedAt" label="禁言时间" min-width="170"><template #default="{ row }">{{ formatDateTime(row.mutedAt) }}</template></el-table-column>
@@ -153,7 +156,7 @@ const details = ref([]); const detailVisible = ref(false); const createDeviceVis
 const matchVisible = ref(false); const matchLoading = ref(false); const matchDevice = ref(null); const matchRecords = ref([]); const matchPage = ref(1); const matchPageSize = ref(20); const matchTotal = ref(0); const matchTotalMatches = ref(0); const matchUniquePartners = ref(0)
 const collapsedProviders = ref(new Set())
 const messageVisible = ref(false); const messageLoading = ref(false); const messageReceiptCountdown = ref(0); const messageDevice = ref(null); const messageForm = reactive({ receiverNumber: '', content: '' })
-const deviceFilters = reactive({ serialNumber: '', containerNumber: '', country: '', wsNumber: '', wsStatus: '', deviceStatus: '', webStatus: '', environmentStatus: '' })
+const deviceFilters = reactive({ serialNumber: '', containerNumber: '', country: '', wsNumber: '', wsStatus: '', deviceStatus: '', agentStatus: '', webStatus: '', environmentStatus: '' })
 const createDeviceForm = reactive({ containerNumber: '', availableSlots: 0, createLimit: 0, count: 1 })
 const editForm = reactive({ proxyGroup: '' })
 const containerGroups = computed(() => {
