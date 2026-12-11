@@ -102,7 +102,6 @@ const fetchProtocolStatus = async () => {
 
 
 // ============ 统计卡片 ============
-const recentMessages = ref([])
 const registrationStats = ref([])
 const registrationSuccessTotal = ref(0)
 const selectedRegistrationCountry = ref('')
@@ -175,19 +174,8 @@ const fetchData = async () => {
       deviceChatStats.value = { ...deviceChatStats.value, ...(statsRes.data.deviceChat || {}) }
     }
 
-    // 2. 获取最近消息
-    const msgRes = await api.get('/whatsapp/messages/get', {
-      params: { page: 1, page_size: 10 }
-    })
-    if (msgRes.code === 0) {
-      let msgs = msgRes.data
-      if (msgs && msgs.data && Array.isArray(msgs.data)) {
-        msgs = msgs.data
-      }
-      recentMessages.value = msgs || []
-    }
   } catch (error) {
-    console.error('获取数据失败:', error)
+    console.error('获取仪表盘数据失败:', error)
   } finally {
     dashboardLoading.value = false
   }
