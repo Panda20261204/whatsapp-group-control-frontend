@@ -790,10 +790,10 @@ const createForm = reactive({
     firstRoundWaitInterval: 10,
     maxNurtureMatches: 0,
 })
-// ✅ 判断账号是否未登录（封禁）
+// ✅ 使用账号 status 判断账号连接状态
 const isAccountBanned = (acc) => {
-    // 如果后端明确返回了 false，说明掉线/封禁
-    return accountStatuses.value[acc] === false
+    const status = accountStatuses.value[acc]
+    return status !== 'online' && status !== 'normal'
 }
 // 详情
 const showDetailDialog = ref(false)
@@ -952,9 +952,8 @@ const runningPairs = computed(() => {
 
 const bannedCount = computed(() => {
     let count = 0
-    // 遍历所有账号的登录状态
-    Object.values(accountStatuses.value).forEach(isLogin => {
-        if (!isLogin) count++
+    Object.values(accountStatuses.value).forEach(status => {
+        if (status !== 'online' && status !== 'normal') count++
     })
     return count
 })

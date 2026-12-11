@@ -20,6 +20,10 @@
           <el-option label="请求配对码" value="requesting_pair_code" />
           <el-option label="等待配对码" value="waiting_pair_code" />
         </el-select>
+        <el-select v-model="filterContainerNumber" placeholder="全部容器" clearable filterable @change="handleContainerFilterChange" style="width:140px">
+          <el-option label="未关联容器" value="__unassigned__" />
+          <el-option v-for="item in containerOptions" :key="item.containerNumber" :label="item.containerNumber" :value="item.containerNumber" />
+        </el-select>
         <div class="toolbar-groups">
           <div class="toolbar-group">
             <span class="toolbar-group-label">账号状态</span>
@@ -139,7 +143,7 @@
           <template v-else-if="column.key === 'type'"><el-tag :type="row.isBusiness ? 'warning' : 'info'" size="small">{{ row.isBusiness ? '商业' : '个人' }}</el-tag></template>
           <template v-else-if="column.key === 'contactCount'"><el-tag size="small" type="info">{{ row.contactCount || 0 }}</el-tag></template>
           <template v-else-if="column.key === 'status'"><el-tag :type="getStatusType(row.status)" size="small">{{ getStatusText(row.status) }}</el-tag><el-tag v-if="row.status === 'banned' && row.errCode" :type="getErrCodeType(row.errCode)" size="small">{{ row.errCode }}</el-tag></template>
-          <template v-else-if="column.key === 'isLogin'"><el-tag :type="row.isLogin ? 'success' : 'danger'" size="small">{{ row.isLogin ? '已登录' : '未登录' }}</el-tag></template>
+          <template v-else-if="column.key === 'containerNumber'"><el-tag size="small" :type="row.containerNumber ? 'primary' : 'info'">{{ row.containerNumber || '未关联' }}</el-tag></template>
           <template v-else-if="column.key === 'pairs'"><div class="account-cell-action"><el-tag size="small" type="info">{{ row.chatPairs || 0 }} ({{ (row.chatPairedWith || []).length }})</el-tag><el-button link type="primary" size="small" @click="openPairsDialog(row)">查看</el-button></div></template>
           <template v-else-if="column.key === 'proxyGroup'"><el-tag size="small" :type="row.proxyGroup ? 'primary' : 'info'">{{ row.proxyGroup || '未分配' }}</el-tag></template>
           <template v-else-if="column.key === 'proxy'"><span class="mono">{{ row.proxy || '未分配' }}</span></template>
@@ -193,10 +197,10 @@
                 <Delete />
               </el-icon> 手动删除
             </el-button>
-            <el-select v-model="pairFilterLogin" placeholder="筛选登录状态" clearable size="small" style="width: 130px;">
+            <el-select v-model="pairFilterStatus" placeholder="筛选状态" clearable size="small" style="width: 130px;">
               <el-option label="全部" value="" />
-              <el-option label="已登录" value="true" />
-              <el-option label="未登录" value="false" />
+              <el-option label="在线" value="online" />
+              <el-option label="离线" value="offline" />
             </el-select>
           </div>
         </div>
@@ -210,10 +214,10 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="登录状态" width="100" align="center">
+          <el-table-column label="状态" width="100" align="center">
             <template #default="{ row }">
-              <el-tag :type="row.isLogin ? 'success' : 'danger'" size="small" effect="plain">
-                {{ row.isLogin ? '已登录' : '未登录' }}
+              <el-tag :type="row.status === 'online' || row.status === 'normal' ? 'success' : 'danger'" size="small" effect="plain">
+                {{ row.status === 'online' || row.status === 'normal' ? '在线' : '离线' }}
               </el-tag>
             </template>
           </el-table-column>
@@ -483,7 +487,7 @@
       <el-form label-width="100px">
         <el-form-item label="账号分组" required>
           <el-select v-model="groupProxyForm.accountGroup" placeholder="请选择账号分组" style="width:100%">
-            <el-option v-for="item in accountGroups" :key="item.name" :label="item.name + ' (' + item.count + '个)'"
+            <el-option v-for="item in accountGroups" :key="item.name" :label="item.name + ' (' + (item.count - (item.onlineCount || 0)) + '个离线)'"
               :value="item.name" />
           </el-select>
         </el-form-item>
@@ -532,7 +536,7 @@
       <el-form label-width="100px">
         <el-form-item label="选择账号分组" required>
           <el-select v-model="onlineGroup" placeholder="请选择要上线的账号分组" style="width:100%">
-            <el-option v-for="item in accountGroups" :key="item.name" :label="item.name + ' (' + item.count + '个)'"
+            <el-option v-for="item in accountGroups" :key="item.name" :label="item.name + ' (' + (item.onlineCount || 0) + '个在线)'"
               :value="item.name" />
           </el-select>
         </el-form-item>
@@ -761,6 +765,8 @@ const page = ref(1)
 const pageSize = ref(20)
 const searchKeyword = ref('')
 const filterStatus = ref('')
+const filterContainerNumber = ref('')
+const containerOptions = ref([])
 const clearQueueLoading = ref(false)
 const filterGroup = ref('')
 const qrCode = ref('')
@@ -777,13 +783,13 @@ const defaultAccountColumns = [
   { key: 'selection', label: '选择', width: 55, visible: true },
   { key: 'account', label: '账号', prop: 'account', width: 140, visible: true },
   { key: 'group', label: '账号分组', prop: 'group', width: 130, visible: true },
+  { key: 'containerNumber', label: '容器编号', prop: 'containerNumber', width: 120, visible: true },
   { key: 'remark', label: '备注', prop: 'remark', width: 200, visible: true },
   { key: 'tag', label: '标记', prop: 'phoneTag', width: 120, sortable: true, visible: true },
   { key: 'banCount', label: '封禁次数', prop: 'banCount', width: 130, align: 'center', sortable: true, visible: true },
   { key: 'type', label: '类型', prop: 'isBusiness', width: 80, align: 'center', sortable: true, visible: true },
   { key: 'contactCount', label: '联系人', prop: 'contactCount', width: 90, align: 'center', sortable: true, visible: true },
   { key: 'status', label: '状态', prop: 'status', width: 130, visible: true },
-  { key: 'isLogin', label: '登录', prop: 'isLogin', width: 80, visible: true },
   { key: 'pairs', label: '配对', prop: 'chatPairs', width: 140, align: 'center', sortable: true, visible: true },
   { key: 'proxyGroup', label: '代理分组', prop: 'proxyGroup', width: 100, visible: true },
   { key: 'proxy', label: '代理IP', prop: 'proxy', minWidth: 180, overflow: true, visible: true },
@@ -805,6 +811,7 @@ const persistTableState = () => {
     pageSize: pageSize.value,
     searchKeyword: searchKeyword.value,
     filterStatus: filterStatus.value,
+    filterContainerNumber: filterContainerNumber.value,
     filterGroup: filterGroup.value,
     sortField: sortField.value,
     sortOrder: sortOrder.value,
@@ -820,9 +827,9 @@ const restoreTableState = () => {
       .concat(accountColumns.value.filter(column => !cachedColumns.some(item => item.key === column.key)))
     if (Number.isInteger(cached.page) && cached.page > 0) page.value = cached.page
     if (Number.isInteger(cached.pageSize) && cached.pageSize > 0) pageSize.value = cached.pageSize
-    ;['searchKeyword', 'filterStatus', 'filterGroup', 'sortField', 'sortOrder'].forEach(key => {
+    ;['searchKeyword', 'filterStatus', 'filterContainerNumber', 'filterGroup', 'sortField', 'sortOrder'].forEach(key => {
       if (typeof cached[key] === 'string') {
-        const target = { searchKeyword, filterStatus, filterGroup, sortField, sortOrder }[key]
+        const target = { searchKeyword, filterStatus, filterContainerNumber, filterGroup, sortField, sortOrder }[key]
         target.value = cached[key]
       }
     })
@@ -851,7 +858,7 @@ const resetTableState = () => {
   sortOrder.value = ''
   persistTableState()
 }
-watch([page, pageSize, searchKeyword, filterStatus, filterGroup, sortField, sortOrder], persistTableState)
+watch([page, pageSize, searchKeyword, filterStatus, filterContainerNumber, filterGroup, sortField, sortOrder], persistTableState)
 // 弹窗状态
 const showBatchGroupDialog = ref(false)
 const showBatchProxyDialog = ref(false)
@@ -1013,6 +1020,13 @@ const fetchAvatarGroups = async () => {
   } catch (e) { }
 }
 
+const fetchContainerOptions = async () => {
+  try {
+    const res = await api.get('/containers/list')
+    if (res.code === 0) containerOptions.value = res.data || []
+  } catch (e) { }
+}
+
 // ✅ 修改：获取账号列表，支持排序参数
 const fetchAccounts = async () => {
   loading.value = true
@@ -1020,6 +1034,7 @@ const fetchAccounts = async () => {
     const params = { page: page.value, page_size: pageSize.value }
     if (filterGroup.value) params.group = filterGroup.value
     if (filterStatus.value) params.status = filterStatus.value
+    if (filterContainerNumber.value) params.container_number = filterContainerNumber.value
     if (searchKeyword.value) params.keyword = searchKeyword.value
 
     if (sortField.value && sortOrder.value) {
@@ -1045,6 +1060,11 @@ const fetchAccounts = async () => {
   }
 }
 
+const handleContainerFilterChange = () => {
+  page.value = 1
+  fetchAccounts()
+}
+
 // ✅ 新增：处理表头排序
 const handleSortChange = ({ prop, order }) => {
   if (order) {
@@ -1058,7 +1078,7 @@ const handleSortChange = ({ prop, order }) => {
 }
 
 // ============ 配对详情相关 ============
-const pairFilterLogin = ref('')
+const pairFilterStatus = ref('')
 const showPairsDialog = ref(false)
 const pairsLoading = ref(false)
 const pairInfo = reactive({
@@ -1071,9 +1091,11 @@ const pairInfo = reactive({
 
 const filteredPairs = computed(() => {
   if (!pairInfo.pairedList) return []
-  if (pairFilterLogin.value === '') return pairInfo.pairedList
-  const targetVal = pairFilterLogin.value === 'true'
-  return pairInfo.pairedList.filter(item => item.isLogin === targetVal)
+  if (pairFilterStatus.value === '') return pairInfo.pairedList
+  if (pairFilterStatus.value === 'online') {
+    return pairInfo.pairedList.filter(item => item.status === 'online' || item.status === 'normal')
+  }
+  return pairInfo.pairedList.filter(item => item.status !== 'online' && item.status !== 'normal')
 })
 
 const openPairsDialog = async (row) => {
@@ -1967,6 +1989,7 @@ onMounted(() => {
   fetchAccountGroups()
   fetchProxyGroups()
   fetchAvatarGroups()
+  fetchContainerOptions()
   fetchAccounts()
 })
 </script>
