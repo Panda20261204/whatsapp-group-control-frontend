@@ -85,9 +85,10 @@ const updateButtonPosition = () => {
 
 const storageKey = (table) => `table-columns:${userKey.value}:${table.key}`
 
-const readSaved = (table, defaults) => {
+const readSaved = (table, defaults, legacyKey = '') => {
   try {
-    const saved = JSON.parse(localStorage.getItem(storageKey(table)) || 'null')
+    const savedText = localStorage.getItem(storageKey(table)) || (legacyKey ? localStorage.getItem(`table-columns:${userKey.value}:${legacyKey}`) : '')
+    const saved = JSON.parse(savedText || 'null')
     if (!saved || !Array.isArray(saved.order)) return defaults
     const byKey = new Map(defaults.map(column => [column.key, column]))
     const order = saved.order.filter(key => byKey.has(key))
@@ -130,6 +131,7 @@ const hasPagination = (tableElement) => {
 
 const scanTables = () => {
   if (!document.body) return
+  const signatureIndexes = new Map()
   const next = [...document.querySelectorAll('.el-table')]
     .filter(table => table.querySelector('.el-table__header-wrapper th, .el-table__fixed-header-wrapper th'))
     .filter(hasPagination)
@@ -137,7 +139,11 @@ const scanTables = () => {
       const headers = getHeaders(element)
       const labels = headers.map(getLabel)
       const pageKey = route.path || 'page'
-      const key = `${pageKey}:table-${index}`
+      const tableSignature = labels.join('¦') || `table-${index}`
+      const signatureIndex = signatureIndexes.get(tableSignature) || 0
+      signatureIndexes.set(tableSignature, signatureIndex + 1)
+      const key = `${pageKey}:table:${tableSignature}:${signatureIndex}`
+      const legacyKey = `${pageKey}:table-${index}`
       const labelIndexes = new Map()
       const currentDefaults = headers.map((header, headerIndex) => {
         const label = labels[headerIndex] || '字段'
@@ -166,7 +172,7 @@ const scanTables = () => {
         }),
         ...currentDefaults.filter(column => !knownKeys.has(column.key))
       ]
-      const table = { key, label: labels.filter(Boolean).slice(0, 3).join(' / ') || `表格${index + 1}`, element, columns: readSaved({ key }, defaults) }
+      const table = { key, label: labels.filter(Boolean).slice(0, 3).join(' / ') || `表格${index + 1}`, element, columns: readSaved({ key }, defaults, legacyKey) }
       // 数据刷新只会改变单元格内容，不需要再次改写表格 DOM。
       // 只有列顺序或显示状态变化时才应用，避免 Element Plus 重新计算行高和列宽。
       const signature = table.columns.map(column => `${column.key}:${column.visible ? 1 : 0}`).join('|')
