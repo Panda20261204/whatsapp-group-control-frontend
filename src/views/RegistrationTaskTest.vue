@@ -158,7 +158,7 @@ const fetchUnregisteredDevices = async (silent = false) => {
   devicesLoading.value = true
   try {
     const res = await api.get('/devices/list', { params: { containerNumber: form.containerNumber, wsStatus: form.taskType === 'account_recovery' ? 'logout' : 'unregistered', environmentStatus: 'valid', page: 1, page_size: 100 } })
-    unregisteredDevices.value = res.data?.data || []
+    unregisteredDevices.value = (res.data?.data || []).filter(item => item.agentStatus === 'online')
     if (form.serialNumber && !unregisteredDevices.value.some(item => item.serialNumber === form.serialNumber)) form.serialNumber = ''
   } catch (e) { if (!silent) ElMessage.error(e.message || '获取未注册设备失败') } finally { devicesLoading.value = false }
 }

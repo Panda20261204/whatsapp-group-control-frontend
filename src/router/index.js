@@ -88,7 +88,7 @@ const routes = [
         path: "registration-tasks",
         name: "RegistrationTasks",
         component: () => import("@/views/RegistrationTasks.vue"),
-        meta: { title: "真机注册任务", icon: Document, roles: [1], group: "tasks" },
+        meta: { title: "注册任务-真机", icon: Document, roles: [1], group: "tasks" },
       },
       {
         path: "registration-records",
@@ -124,13 +124,13 @@ const routes = [
         path: "chat/web",
         name: "ChatWeb",
         component: () => import("@/views/Chat.vue"),
-        meta: { title: "网页互聊任务", icon: ChatLineSquare, roles: [1, 2], group: "tasks", chatMode: "web" },
+        meta: { title: "互聊任务-网页", icon: ChatLineSquare, roles: [1, 2], group: "tasks", chatMode: "web" },
       },
       {
         path: "chat/device",
         name: "ChatDevice",
         component: () => import("@/views/Chat.vue"),
-        meta: { title: "真机互聊任务", icon: Monitor, roles: [1, 2], group: "tasks", chatMode: "device" },
+        meta: { title: "互聊任务-真机", icon: Monitor, roles: [1, 2], group: "tasks", chatMode: "device" },
       },
       {
         path: "chat",
@@ -243,6 +243,12 @@ const routes = [
         name: "Permissions",
         component: () => import("@/views/Permissions.vue"),
         meta: { title: "系统权限", icon: Lock, roles: [1], group: "system" },
+      },
+      {
+        path: "system-parameters",
+        name: "SystemParameters",
+        component: () => import("@/views/SystemParameters.vue"),
+        meta: { title: "参数配置", icon: Setting, roles: [1], group: "system" },
       },
       {
         path: "api-docs",
