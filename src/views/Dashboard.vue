@@ -26,21 +26,13 @@
     </el-row>
 
     <el-row :gutter="20" style="margin-top:20px">
-      <el-col :span="16">
-        <el-card class="dashboard-card registration-chart-card">
-          <div class="card-heading"><div><h3>注册成功统计</h3><p>按国家、号段查看真机注册成功数量</p></div><div class="chart-actions"><el-tag type="success" effect="plain">动态排名</el-tag><el-select v-model="selectedRegistrationCountry" clearable placeholder="全部国家" style="width:140px"><el-option v-for="country in registrationCountries" :key="country" :label="country" :value="country" /></el-select></div></div>
-          <div class="chart-total">成功注册总数 <strong>{{ registrationSuccessTotal }}</strong></div>
-          <div v-if="filteredRegistrationStats.length" class="bar-chart">
-            <div v-for="(item, index) in registrationChartItems" :key="`${item.country}-${item.ddd || 'all'}`" class="bar-item"><div class="bar-label"><span><i>{{ index + 1 }}</i>{{ item.country }}<template v-if="item.ddd"> · {{ item.ddd }}号段</template></span><strong>{{ item.count }}</strong></div><div class="bar-track"><div class="bar-fill" :style="{ width: `${barWidth(item.count)}%`, transitionDelay: `${index * 35}ms` }"></div></div></div>
-          </div>
-          <el-empty v-else description="暂无注册成功数据" :image-size="70" />
-        </el-card>
-      </el-col>
-      <el-col :span="8">
+      <el-col :span="24">
         <el-card class="dashboard-card">
           <div class="card-heading"><div><h3>云手机容量</h3><p>容器容量与可用配额</p></div><el-icon class="card-icon cloud-icon"><Platform /></el-icon></div>
-          <div class="capacity-highlight"><strong>{{ cloudPhoneStats.onlineCapacity }}/{{ cloudPhoneStats.capacityLimit }}</strong><span>在线容量</span><el-progress :percentage="capacityPercent" :show-text="false" status="success" /></div>
-          <div class="capacity-row"><span>可用容量</span><strong>{{ cloudPhoneStats.availableSlots }}</strong></div>
+          <div class="capacity-grid">
+            <div class="capacity-highlight"><strong>{{ cloudPhoneStats.onlineCapacity }}/{{ cloudPhoneStats.capacityLimit }}</strong><span>在线容量</span><el-progress :percentage="capacityPercent" :show-text="false" status="success" /></div>
+            <div class="capacity-highlight available-capacity"><strong>{{ cloudPhoneStats.availableSlots }}</strong><span>可用容量</span><el-progress :percentage="availableCapacityPercent" :show-text="false" status="success" /></div>
+          </div>
         </el-card>
       </el-col>
     </el-row>
@@ -50,6 +42,19 @@
         <el-card class="dashboard-card device-chat-card">
           <div class="card-heading"><div><h3>真机互聊统计</h3><p>当前真机互聊任务执行概况</p></div><el-tag :type="deviceChatStats.status === 'running' ? 'success' : 'info'">{{ deviceChatStatusLabel }}</el-tag></div>
           <div class="chat-metrics"><div><span>任务数</span><strong>{{ deviceChatStats.tasks }}</strong></div><div><span>参与号码</span><strong>{{ deviceChatStats.participants }}</strong></div><div><span>互聊配对</span><strong>{{ deviceChatStats.pairs }}</strong></div><div><span>发送消息</span><strong>{{ deviceChatStats.messages }}</strong></div><div><span>进行中会话</span><strong>{{ deviceChatStats.activeSessions }}</strong></div></div>
+        </el-card>
+      </el-col>
+    </el-row>
+
+    <el-row :gutter="20" style="margin-top:20px">
+      <el-col :span="24">
+        <el-card class="dashboard-card registration-chart-card">
+          <div class="card-heading"><div><h3>注册成功统计</h3><p>按国家、号段查看真机注册成功数量</p></div><div class="chart-actions"><el-tag type="success" effect="plain">动态排名</el-tag><el-select v-model="selectedRegistrationCountry" clearable placeholder="全部国家" style="width:140px"><el-option v-for="country in registrationCountries" :key="country" :label="country" :value="country" /></el-select></div></div>
+          <div class="chart-total">成功注册总数 <strong>{{ registrationSuccessTotal }}</strong></div>
+          <div v-if="filteredRegistrationStats.length" class="bar-chart">
+            <div v-for="(item, index) in registrationChartItems" :key="`${item.country}-${item.ddd || 'all'}`" class="bar-item"><div class="bar-label"><span><i>{{ index + 1 }}</i>{{ item.country }}<template v-if="item.ddd"> · {{ item.ddd }}号段</template></span><strong>{{ item.count }}</strong></div><div class="bar-track"><div class="bar-fill" :style="{ width: `${barWidth(item.count)}%`, transitionDelay: `${index * 35}ms` }"></div></div></div>
+          </div>
+          <el-empty v-else description="暂无注册成功数据" :image-size="70" />
         </el-card>
       </el-col>
     </el-row>
@@ -81,7 +86,6 @@
 <script setup>
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import { DataLine, Platform, Refresh, SwitchButton, Warning } from '@element-plus/icons-vue'
-import dayjs from 'dayjs'
 import api from '@/api'
 
 const protocolStatus = ref({ is_alive: false })
@@ -126,6 +130,11 @@ const registrationChartItems = computed(() => {
 const maxRegistrationCount = computed(() => Math.max(1, ...registrationChartItems.value.map(item => Number(item.count || 0))))
 const barWidth = count => Math.max(4, Math.round(Number(count || 0) / maxRegistrationCount.value * 100))
 const capacityPercent = computed(() => cloudPhoneStats.value.capacityLimit ? Math.min(100, Math.round(cloudPhoneStats.value.onlineCapacity / cloudPhoneStats.value.capacityLimit * 100)) : 0)
+const availableCapacityPercent = computed(() => {
+  const total = Number(cloudPhoneStats.value.capacityLimit || 0)
+  const available = Number(cloudPhoneStats.value.availableSlots || 0)
+  return total ? Math.min(100, Math.round(available / total * 100)) : 0
+})
 const deviceChatStatusLabel = computed(() => ({ running: '运行中', paused: '已暂停', stopped: '已停止', pending: '待启动', completed: '已完成' }[deviceChatStats.value.status] || deviceChatStats.value.status || '未创建'))
 let intervalId = null
 let intervalProtocol = null
@@ -271,6 +280,7 @@ onBeforeUnmount(() => {
 .capacity-highlight { padding:14px 16px; border-radius:10px; background:linear-gradient(135deg,#f0f6ff,#f4fffb); }
 .capacity-highlight strong { display:block; font-size:28px; color:#303133; }
 .capacity-highlight span { display:block; margin:4px 0 12px; color:#909399; font-size:12px; }
+.capacity-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
 .capacity-row { display:flex; justify-content:space-between; margin-top:17px; color:#909399; font-size:13px; }
 .capacity-row strong { color:#303133; font-size:18px; }
 .chat-metrics span { color:#909399; font-size:12px; }
@@ -279,4 +289,12 @@ onBeforeUnmount(() => {
 .chat-metrics strong { font-size:24px; color:#303133; }
 @media (max-width: 900px) { .metric-grid { grid-template-columns:repeat(2,1fr); }.chat-metrics { grid-template-columns:repeat(2,1fr); } }
 @keyframes rise-in { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+:global(.dark) .dashboard-toolbar h2, :global(.dark) .card-heading h3, :global(.dark) .stat-value, :global(.dark) .chart-total strong, :global(.dark) .bar-label strong, :global(.dark) .capacity-highlight strong, :global(.dark) .chat-metrics strong { color:#f1f5ff; }
+:global(.dark) .dashboard-toolbar p, :global(.dark) .card-heading p, :global(.dark) .stat-title, :global(.dark) .chart-total, :global(.dark) .bar-label, :global(.dark) .capacity-highlight span, :global(.dark) .chat-metrics span { color:#aeb7c6; }
+:global(.dark) .dashboard-card, :global(.dark) .stat-card { background:#202329; border-color:#353a45; box-shadow:0 8px 24px rgba(0,0,0,.18); }
+:global(.dark) .bar-track { background:#353a45; }
+:global(.dark) .bar-label i { background:#303b63; color:#b7c5ff; }
+:global(.dark) .capacity-highlight { background:linear-gradient(135deg,#26324a,#203936); }
+:global(.dark) .chat-metrics div { background:#292e37; }
+@media (max-width: 650px) { .capacity-grid { grid-template-columns:1fr; } }
 </style>

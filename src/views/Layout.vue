@@ -69,8 +69,24 @@
         </div>
       </el-header>
 
+      <div class="tabs-bar">
+        <div class="tabs-scroll">
+          <button v-for="tab in tabs" :key="tab.path" class="page-tab" :class="{ active: tab.path === route.fullPath }" type="button" @click="router.push(tab.path)">
+            <el-icon v-if="tab.icon"><component :is="tab.icon" /></el-icon><span>{{ tab.title }}</span><el-icon v-if="tabs.length > 1" class="tab-close" title="关闭" @click.stop="closeTab(tab.path)"><Close /></el-icon>
+          </button>
+        </div>
+        <el-dropdown class="tabs-actions" @command="handleTabCommand">
+          <el-button text title="标签页操作"><el-icon><MoreFilled /></el-icon></el-button>
+          <template #dropdown><el-dropdown-menu><el-dropdown-item command="refresh">刷新当前页</el-dropdown-item><el-dropdown-item command="other">关闭其他标签</el-dropdown-item><el-dropdown-item command="all">关闭全部标签</el-dropdown-item></el-dropdown-menu></template>
+        </el-dropdown>
+      </div>
+
       <el-main class="main-content">
-        <router-view />
+        <router-view v-slot="{ Component }">
+          <transition name="page-fade-slide" mode="out-in">
+            <keep-alive :include="cachedNames"><component :is="Component" :key="route.name" /></keep-alive>
+          </transition>
+        </router-view>
       </el-main>
     </el-container>
   </el-container>
@@ -78,10 +94,10 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { UserFilled, ArrowDown, User, SwitchButton, DataLine, Iphone, ChatDotRound, Promotion, Connection, Setting, FullScreen, Monitor } from '@element-plus/icons-vue'
+import { UserFilled, ArrowDown, User, SwitchButton, DataLine, Iphone, ChatDotRound, Promotion, Connection, Setting, FullScreen, Monitor, Close, MoreFilled } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import MenuIcon from '@/components/MenuIcon.vue'
 import SystemSettings from '@/components/SystemSettings.vue'
@@ -95,6 +111,31 @@ const settingsVisible = ref(false)
 
 const currentTitle = computed(() => route.meta?.title || '管理后台')
 const username = computed(() => authStore.userInfo?.username || 'Admin')
+const tabs = ref([])
+const cachedNames = computed(() => tabs.value.map(tab => tab.name).filter(Boolean))
+
+const addTab = currentRoute => {
+  if (!currentRoute.name || currentRoute.meta?.hidden && !currentRoute.meta?.title) return
+  const path = currentRoute.fullPath
+  if (!tabs.value.some(tab => tab.path === path)) tabs.value.push({ path, name: currentRoute.name, title: currentRoute.meta?.title || '未命名页面', icon: currentRoute.meta?.icon })
+}
+watch(() => route.fullPath, () => addTab(route), { immediate: true })
+const closeTab = path => {
+  if (tabs.value.length <= 1) return
+  const index = tabs.value.findIndex(tab => tab.path === path)
+  tabs.value = tabs.value.filter(tab => tab.path !== path)
+  if (path === route.fullPath) router.push(tabs.value[Math.max(0, index - 1)]?.path || '/dashboard')
+}
+const handleTabCommand = command => {
+  if (command === 'refresh') {
+    window.location.reload()
+  } else if (command === 'other') {
+    tabs.value = tabs.value.filter(tab => tab.path === route.fullPath)
+  } else if (command === 'all') {
+    tabs.value = [{ path: '/dashboard', name: 'Dashboard', title: '仪表盘', icon: DataLine }]
+    router.push('/dashboard')
+  }
+}
 
 // ✅ 获取当前用户的角色 (默认给 3 操作员)
 const userRole = computed(() => authStore.userInfo?.role || 3)
@@ -274,7 +315,7 @@ const handleCommand = async (command) => {
 .menu :deep(.el-sub-menu__title) { color:#687083 !important; margin:3px 0; }
 .menu :deep(.el-sub-menu__title), .menu :deep(.el-menu-item) { transition:background-color .22s ease, color .22s ease, transform .22s ease, box-shadow .22s ease; }
 .menu :deep(.el-sub-menu__title:hover), .menu :deep(.el-menu-item:hover) { transform:translateX(3px); }
-.menu :deep(.el-menu-item.is-active) .el-icon, .menu :deep(.el-sub-menu.is-opened > .el-sub-menu__title .el-icon) { color:var(--primary); transform:scale(1.08); }
+.menu :deep(.el-menu-item.is-active) .el-icon, .menu :deep(.el-sub-menu.is-opened > .el-sub-menu__title .el-icon) { color:var(--brand); transform:scale(1.08); }
 .menu :deep(.el-sub-menu__title:hover), .menu :deep(.el-sub-menu.is-opened > .el-sub-menu__title) { background:#f7f8fb; color:#4f6ff2 !important; }
 .menu :deep(.el-sub-menu .el-menu-item) { padding-left:32px !important; color:#687083; }
 .menu :deep(.nested-menu-item > .el-sub-menu__title) { padding-left:32px !important; margin:3px 0 !important; }
@@ -301,6 +342,20 @@ const handleCommand = async (command) => {
 .avatar { background:linear-gradient(145deg,#dfe5ff,#c9d4ff); color:#506de1; }
 .username { color:#343946; font-size:13px; font-weight:600; }
 .main-content { background:#f5f6f8; padding:0 36px 36px; }
+.tabs-bar { height:48px; display:flex; align-items:flex-end; gap:8px; padding:0 36px; background:#f5f6f8; border-bottom:1px solid #e8eaf0; }
+.tabs-scroll { display:flex; align-items:flex-end; gap:4px; min-width:0; overflow-x:auto; scrollbar-width:none; }
+.tabs-scroll::-webkit-scrollbar { display:none; }
+.page-tab { display:inline-flex; align-items:center; gap:7px; height:36px; max-width:190px; padding:0 10px 0 13px; border:1px solid transparent; border-bottom:0; border-radius:9px 9px 0 0; background:transparent; color:#8b93a3; cursor:pointer; white-space:nowrap; transition:color .2s ease, background .2s ease, transform .2s ease; }
+.page-tab:hover { color:#4f6ff2; background:#fff; transform:translateY(-2px); }
+.page-tab.active { color:#4f6ff2; background:#fff; border-color:#e8eaf0; font-weight:600; box-shadow:0 -3px 12px rgba(45,65,110,.05); }
+.page-tab span { overflow:hidden; text-overflow:ellipsis; }
+.page-tab .tab-close { margin-left:2px; padding:2px; border-radius:50%; font-size:13px; transition:background .2s ease, color .2s ease; }
+.page-tab .tab-close:hover { color:#f56c6c; background:#fff0f0; }
+.tabs-actions { margin-left:auto; padding-bottom:3px; }
+.tabs-actions .el-button { color:#687083; }
+.page-fade-slide-enter-active, .page-fade-slide-leave-active { transition:opacity .2s ease, transform .2s ease; }
+.page-fade-slide-enter-from { opacity:0; transform:translateY(6px); }
+.page-fade-slide-leave-to { opacity:0; transform:translateY(-4px); }
 :global(.dark) .sidebar { background:#202329; border-color:#353a45; }
 :global(.dark) .logo b { color:#7ea4ff; }
 :global(.dark) .logo small, :global(.dark) .header-title p { color:#9aa3b2; }
@@ -310,6 +365,8 @@ const handleCommand = async (command) => {
 :global(.dark) .side-user { border-color:#353a45; color:#d5dbe5; }
 :global(.dark) .side-user small { color:#9aa3b2; }
 :global(.dark) .header, :global(.dark) .main-content { background:#16181d; }
+:global(.dark) .tabs-bar { background:#16181d; border-bottom-color:#353a45; }
+:global(.dark) .page-tab.active, :global(.dark) .page-tab:hover { background:#202329; border-color:#353a45; }
 :global(.dark) .user-info { color:#d5dbe5; }
 :global(.dark) .user-info:hover { background:#2a303a; }
 </style>

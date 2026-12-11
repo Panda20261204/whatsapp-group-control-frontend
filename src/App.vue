@@ -136,6 +136,8 @@ body,
 .dark .el-dropdown-menu__item { color:#d5dbe5; }
 .dark .el-dropdown-menu__item:hover { background:#2a303a; color:#fff; }
 .dark .el-overlay { background-color:rgba(0,0,0,.68); }
+.dark .el-loading-mask { background:rgba(22,24,29,.8) !important; }
+.dark .el-loading-spinner .el-loading-text { color:#a9bbff; }
 .dark .settings-drawer.el-drawer { background:#202329 !important; color:#e5e7eb; }
 .dark .settings-drawer .el-drawer__header, .dark .settings-drawer .el-drawer__body, .dark .settings-drawer .el-drawer__footer { background:#202329; color:#e5e7eb; border-color:#353a45; }
 .dark .settings-drawer .settings-card { background:#202329 !important; border-color:#353a45 !important; color:#e5e7eb; }
