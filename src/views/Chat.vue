@@ -155,12 +155,15 @@
         </div>
         <el-empty v-else description="暂无参与号码" :image-size="70" />
         <div class="daily-chat-content-title">聊天内容</div>
-        <el-table :data="dailyChatMessages" border size="small" max-height="360">
-          <el-table-column prop="fromAccount" label="发送方" width="150" />
-          <el-table-column prop="toAccount" label="接收方" width="150" />
-          <el-table-column prop="content" label="消息内容" min-width="260" show-overflow-tooltip />
-          <el-table-column prop="status" label="状态" width="90" />
-        </el-table>
+        <div v-if="dailyChatMessages.length" class="daily-whatsapp-chat">
+          <div v-for="message in dailyChatMessages" :key="message.id" class="daily-chat-message" :class="isDailyChatOutgoing(message) ? 'is-outgoing' : 'is-incoming'">
+            <div class="daily-chat-bubble">
+              <div class="daily-chat-sender">{{ message.fromAccount }}</div>
+              <div class="daily-chat-text">{{ message.content }}</div>
+              <div class="daily-chat-meta"><span>{{ formatTime(message.sentAt || message.createdAt) }}</span><span v-if="isDailyChatOutgoing(message)" class="daily-chat-status" :class="`status-${message.status}`">{{ getDailyChatStatusIcon(message.status) }} {{ getDailyChatStatusLabel(message.status) }}</span></div>
+            </div>
+          </div>
+        </div>
         <el-empty v-if="!dailyChatMessages.length && !dailyAccountsLoading" description="暂无聊天内容" />
       </div>
       <template #footer><el-button @click="dailyAccountsVisible = false">关闭</el-button></template>
@@ -1005,6 +1008,9 @@ const showDailyAccounts = async row => {
     dailyAccountsLoading.value = false
   }
 }
+const isDailyChatOutgoing = message => message.fromAccount === dailyAccountsRow.value?.accounts?.[0]
+const getDailyChatStatusIcon = status => ({ failed: '!', sent: '✓', delivered: '✓✓', read: '✓✓', received: '✓✓' }[status] || '✓')
+const getDailyChatStatusLabel = status => ({ failed: '发送失败', sent: '发送成功', delivered: '送达成功', read: '已读', received: '已读' }[status] || '发送成功')
 const openDailyEdit = row => {
   Object.assign(dailyEditForm, {
     taskId: row.id,
@@ -2160,6 +2166,66 @@ onBeforeUnmount(() => {
 .message-list::-webkit-scrollbar-thumb:hover {
   background: #a0a4ac;
 }
+
+.daily-whatsapp-chat {
+  background: #efeae2;
+  border-radius: 8px;
+  padding: 14px 12px;
+  max-height: 380px;
+  overflow-y: auto;
+}
+
+.daily-chat-message {
+  display: flex;
+  margin: 6px 0;
+}
+
+.daily-chat-message.is-outgoing {
+  justify-content: flex-end;
+}
+
+.daily-chat-message.is-incoming {
+  justify-content: flex-start;
+}
+
+.daily-chat-bubble {
+  max-width: 72%;
+  padding: 7px 10px 5px;
+  border-radius: 8px;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, .08);
+  background: #fff;
+}
+
+.is-outgoing .daily-chat-bubble {
+  background: #d9fdd3;
+}
+
+.daily-chat-sender {
+  color: #667781;
+  font-size: 11px;
+  margin-bottom: 3px;
+}
+
+.daily-chat-text {
+  color: #111b21;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.45;
+}
+
+.daily-chat-meta {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  color: #667781;
+  font-size: 10px;
+  margin-top: 3px;
+}
+
+.daily-chat-status.status-failed { color: #d93025; }
+.daily-chat-status.status-sent { color: #667781; }
+.daily-chat-status.status-delivered,
+.daily-chat-status.status-read { color: #53bdeb; }
 
 @media (max-width: 768px) {
   .create-chat-dialog :deep(.el-dialog) {
