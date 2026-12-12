@@ -58,7 +58,7 @@
               </template>
             </el-dropdown>
           </div>
-          <el-table ref="devicesTableRef" class="devices-table" :data="devices" v-loading="loading" @selection-change="selectedDevices = $event">
+          <el-table ref="devicesTableRef" class="devices-table" :data="devices" v-loading="loading" :row-class-name="deviceRowClassName" @selection-change="selectedDevices = $event">
             <el-table-column type="selection" width="48" />
             <el-table-column prop="serialNumber" label="序列号" min-width="210"><template #default="{ row }"><span class="copy-cell"><span>{{ row.serialNumber || '-' }}</span><el-button link size="small" title="复制序列号" :disabled="!row.serialNumber" @click="copyToClipboard(row.serialNumber, '已复制序列号')"><el-icon><DocumentCopy /></el-icon></el-button></span></template></el-table-column>
             <el-table-column prop="matchCount" label="互聊配对" width="100" align="center"><template #default="{ row }"><el-button link type="primary" :disabled="!row.matchCount" @click="openMatchRecords(row)">{{ row.matchCount || 0 }}</el-button></template></el-table-column>
@@ -206,6 +206,7 @@ const formatDateTime = value => value ? new Date(value).toLocaleString('zh-CN', 
 const environmentStatusLabel = status => ({ not_started: '未开始', checking: '检测中', valid: '有效', invalid: '无效' }[status] || '未开始')
 const environmentStatusType = status => ({ not_started: 'info', checking: 'warning', valid: 'success', invalid: 'danger' }[status] || 'info')
 const wsStatusLabel = status => ({ unregistered: '未注册', normal: '正常', registered: '正常', logout: '登出', banned: '封禁', muted: '禁言', appealing: '申诉中' }[status] || status || '-')
+const deviceRowClassName = ({ row }) => `ws-row-${row?.wsStatus || 'unknown'}`
 
 const updateOperationColumnWidth = () => {
   const cells = devicesTableRef.value?.$el?.querySelectorAll('.device-operation-column .cell') || []
@@ -337,5 +338,13 @@ onBeforeUnmount(() => { if (silentRefreshTimer) window.clearInterval(silentRefre
  :global(.dark) .all-containers-item { background:linear-gradient(135deg,#273453,#202a43); border-color:#4d68a7; }
  :global(.dark) .provider-title { background:#292e37; }
  :global(.dark) .container-item.active { background:#303b63; border-color:#6f8fe8; }
+ .devices-table :deep(.ws-row-normal > td:not(.device-operation-column)), .devices-table :deep(.ws-row-registered > td:not(.device-operation-column)) { background:#f0f9eb !important; }
+ .devices-table :deep(.ws-row-unregistered > td:not(.device-operation-column)) { background:#f4f4f5 !important; }
+ .devices-table :deep(.ws-row-logout > td:not(.device-operation-column)), .devices-table :deep(.ws-row-muted > td:not(.device-operation-column)), .devices-table :deep(.ws-row-appealing > td:not(.device-operation-column)) { background:#fdf6ec !important; }
+ .devices-table :deep(.ws-row-banned > td:not(.device-operation-column)) { background:#fef0f0 !important; }
+ :global(.dark) .devices-table :deep(.ws-row-normal > td:not(.device-operation-column)), :global(.dark) .devices-table :deep(.ws-row-registered > td:not(.device-operation-column)) { background:#22352a !important; }
+ :global(.dark) .devices-table :deep(.ws-row-unregistered > td:not(.device-operation-column)) { background:#2b2f35 !important; }
+ :global(.dark) .devices-table :deep(.ws-row-logout > td:not(.device-operation-column)), :global(.dark) .devices-table :deep(.ws-row-muted > td:not(.device-operation-column)), :global(.dark) .devices-table :deep(.ws-row-appealing > td:not(.device-operation-column)) { background:#42351f !important; }
+ :global(.dark) .devices-table :deep(.ws-row-banned > td:not(.device-operation-column)) { background:#42262b !important; }
  @media(max-width:900px){ .group-panel { width:auto; flex:none; padding:0 0 14px; background:transparent; } }
 </style>
