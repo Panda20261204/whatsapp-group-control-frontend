@@ -7,12 +7,12 @@ const icon = computed(() => props.icon || Document)
 </script>
 
 <template>
-  <span class="menu-flat-icon" :style="{ backgroundColor: color }" aria-hidden="true">
-    <el-icon><component :is="icon" /></el-icon>
-  </span>
+  <el-icon class="menu-flat-icon" :style="{ backgroundColor: color }" aria-hidden="true">
+    <component :is="icon" />
+  </el-icon>
 </template>
 
 <style scoped>
-.menu-flat-icon { display:inline-grid; place-items:center; width:25px; height:25px; flex-shrink:0; margin-right:9px; border-radius:7px; color:#fff; font-size:15px; vertical-align:middle; }
-.menu-flat-icon .el-icon { width:1em; margin:0; font-size:inherit; }
+.menu-flat-icon { display:inline-flex; align-items:center; justify-content:center; width:25px; height:25px; flex:0 0 25px; margin-right:9px; border-radius:7px; color:#fff; font-size:15px; vertical-align:middle; }
+.menu-flat-icon svg { display:block; }
 </style>

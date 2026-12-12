@@ -183,6 +183,11 @@ html.gray-mode.color-weak-mode { filter: grayscale(1) saturate(.78); }
 .dark .layout-container .menu .el-sub-menu .el-menu-item { color:#aeb7c6 !important; }
 .dark .layout-container .menu .el-sub-menu .el-menu-item:hover { background:#292e37 !important; color:#f1f5ff !important; }
 .dark .layout-container .menu .el-menu-item.is-active { background:#303b63 !important; color:#b7c5ff !important; box-shadow:0 5px 14px rgba(40,70,150,.25) !important; }
+.layout-container.menu-position-left.menu-collapsed .menu.el-menu--collapse .menu-flat-icon,
+.layout-container.menu-position-left.menu-collapsed .menu.el-menu--collapse .el-sub-menu__title .menu-flat-icon { display:inline-grid !important; visibility:visible !important; position:relative !important; width:25px !important; height:25px !important; min-width:25px !important; flex:0 0 25px !important; margin:0 !important; padding:0 !important; overflow:visible !important; opacity:1 !important; }
+.layout-container.menu-position-left.menu-collapsed .menu.el-menu--collapse .menu-flat-icon .el-icon { display:inline-flex !important; visibility:visible !important; width:1em !important; height:1em !important; }
+.layout-container.menu-position-left.menu-collapsed .menu.el-menu--collapse > .el-menu-item,
+.layout-container.menu-position-left.menu-collapsed .menu.el-menu--collapse > .el-sub-menu > .el-sub-menu__title { display:flex !important; align-items:center; justify-content:center; }
 .dark .layout-container .menu .el-menu-item.is-active .menu-flat-icon,
 .dark .layout-container .menu .el-sub-menu.is-opened > .el-sub-menu__title .menu-flat-icon { filter:saturate(1.15) brightness(1.08); }
 .dark .layout-container .menu-wrapper { scrollbar-color:#3a414d transparent; }

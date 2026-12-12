@@ -30,11 +30,6 @@
 
         </el-menu>
       </div>
-      <div class="side-user">
-        <el-avatar>{{ username.slice(0, 1).toUpperCase() }}</el-avatar>
-        <div><b>{{ username }}</b><small>超级管理员</small></div>
-        <el-button text circle @click="handleCommand('logout')"><el-icon><SwitchButton /></el-icon></el-button>
-      </div>
     </el-aside>
 
     <el-container>
@@ -363,10 +358,6 @@ const handleCommand = async (command) => {
 .menu :deep(.menu-flat-icon) { display:inline-grid; place-items:center; flex:0 0 25px; margin-right:9px; line-height:1; }
 .menu :deep(.menu-flat-icon .el-icon) { display:inline-flex; align-items:center; justify-content:center; width:1em; height:1em; margin:0; line-height:1; }
 .menu :deep(.menu-flat-icon svg) { display:block; }
-.side-user { margin-top:auto; padding:14px 8px 0; border-top:1px solid var(--line); display:flex; align-items:center; gap:10px; }
-.side-user .el-avatar { background:#dfe5ff; color:#506de1; }
-.side-user div { display:flex; flex-direction:column; min-width:0; flex:1; font-size:13px; }
-.side-user small { color:#999fab; margin-top:3px; }
 .header { height:92px; padding:0 36px; background:#f5f6f8; border-bottom:0; }
 .header-title h2 { color:#202535; font-size:15px; margin:0 0 5px; }
 .header-title p { color:#9298a5; font-size:12px; margin:0; }
@@ -397,8 +388,6 @@ const handleCommand = async (command) => {
 :global(.dark) .menu :deep(.el-sub-menu__title), :global(.dark) .menu :deep(.el-menu-item) { color:#c7ccd6 !important; }
 :global(.dark) .menu :deep(.el-sub-menu__title:hover), :global(.dark) .menu :deep(.el-sub-menu.is-opened > .el-sub-menu__title), :global(.dark) .menu :deep(.el-menu-item:hover) { background:#2a303a; color:#fff !important; }
 :global(.dark) .menu :deep(.el-menu-item.is-active) { background:#303b63; color:#9bb2ff; }
-:global(.dark) .side-user { border-color:#353a45; color:#d5dbe5; }
-:global(.dark) .side-user small { color:#9aa3b2; }
 :global(.dark) .header, :global(.dark) .main-content { background:#16181d; }
 :global(.dark) .tabs-bar { background:#16181d; border-bottom-color:#353a45; }
 :global(.dark) .page-tab.active, :global(.dark) .page-tab:hover { background:#202329; border-color:#353a45; }
@@ -410,7 +399,6 @@ const handleCommand = async (command) => {
 .layout-container.menu-position-top .menu-wrapper { overflow-x:auto; overflow-y:hidden; }
 .layout-container.menu-position-top .menu { display:flex; min-width:max-content; }
 .layout-container.menu-position-top .menu > .el-sub-menu { flex:0 0 auto; }
-.layout-container.menu-position-top .side-user { display:none; }
 .layout-container.menu-position-top > .el-container { width:100% !important; height:calc(100vh - 92px); margin-left:0 !important; }
 :global(.dark) .layout-container.menu-position-top .sidebar { border-bottom-color:#353a45; }
 .sidebar-tools { display:flex; justify-content:flex-end; gap:2px; padding:0 8px 8px; }
@@ -422,9 +410,6 @@ const handleCommand = async (command) => {
 .layout-container.menu-position-left .sidebar.is-collapsed .logo b { display:none; }
 .layout-container.menu-position-left .sidebar.is-collapsed .sidebar-tools { justify-content:center; flex-wrap:wrap; padding-left:4px; padding-right:4px; }
 .layout-container.menu-position-left .sidebar.is-collapsed .menu-wrapper { overflow:visible; }
-.layout-container.menu-position-left .sidebar.is-collapsed .side-user { padding-left:4px; padding-right:4px; justify-content:center; }
-.layout-container.menu-position-left .sidebar.is-collapsed .side-user > div { display:none; }
-.layout-container.menu-position-left .sidebar.is-collapsed .side-user .el-button { display:none; }
 .layout-container.menu-position-left > .el-container { transition:margin .24s ease, width .24s ease; }
 .layout-container.menu-position-left.menu-collapsed > .el-container { margin-left:64px; width:calc(100% - 64px); }
 .layout-container.menu-position-left.menu-collapsed .menu { width:64px; border-right:0; }
