@@ -405,7 +405,10 @@ const handleCommand = async (command) => {
 .sidebar-tools .el-button { color:#7b879d; }
 .sidebar-tools .el-button:hover { color:var(--primary); background:#f0f3fa; }
 .layout-container.menu-position-left .sidebar { transition:width .24s ease, box-shadow .24s ease; }
-.layout-container.menu-position-left .sidebar.is-collapsed { width:64px !important; }
+.layout-container.menu-position-left .sidebar.is-collapsed { width:64px !important; padding-left:0; padding-right:0; align-items:center; }
+.layout-container.menu-position-left .sidebar.is-collapsed .logo,
+.layout-container.menu-position-left .sidebar.is-collapsed .sidebar-tools,
+.layout-container.menu-position-left .sidebar.is-collapsed .menu-wrapper { width:64px; flex:0 0 64px; box-sizing:border-box; }
 .layout-container.menu-position-left .sidebar.is-collapsed .logo { justify-content:center; padding-left:0; padding-right:0; }
 .layout-container.menu-position-left .sidebar.is-collapsed .logo b { display:none; }
 .layout-container.menu-position-left .sidebar.is-collapsed .sidebar-tools { justify-content:center; flex-wrap:wrap; padding-left:4px; padding-right:4px; }
