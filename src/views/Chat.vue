@@ -149,10 +149,20 @@
     </el-dialog>
 
     <el-dialog v-model="dailyAccountsVisible" :title="`参与WS号码（${dailyAccountsRow?.accounts?.length || 0}个）`" width="620px">
-      <div v-if="dailyAccountsRow?.accounts?.length" class="daily-accounts-list">
-        <el-tag v-for="account in dailyAccountsRow.accounts" :key="account" size="small" effect="plain">{{ account }}</el-tag>
+      <div v-loading="dailyAccountsLoading">
+        <div v-if="dailyAccountsRow?.accounts?.length" class="daily-accounts-list">
+          <el-tag v-for="account in dailyAccountsRow.accounts" :key="account" size="small" effect="plain">{{ account }}</el-tag>
+        </div>
+        <el-empty v-else description="暂无参与号码" :image-size="70" />
+        <div class="daily-chat-content-title">聊天内容</div>
+        <el-table :data="dailyChatMessages" border size="small" max-height="360">
+          <el-table-column prop="fromAccount" label="发送方" width="150" />
+          <el-table-column prop="toAccount" label="接收方" width="150" />
+          <el-table-column prop="content" label="消息内容" min-width="260" show-overflow-tooltip />
+          <el-table-column prop="status" label="状态" width="90" />
+        </el-table>
+        <el-empty v-if="!dailyChatMessages.length && !dailyAccountsLoading" description="暂无聊天内容" />
       </div>
-      <el-empty v-else description="暂无参与号码" :image-size="70" />
       <template #footer><el-button @click="dailyAccountsVisible = false">关闭</el-button></template>
     </el-dialog>
 
@@ -952,6 +962,8 @@ const filterStatus = ref('')
 const creating = ref(false)
 const dailyAccountsVisible = ref(false)
 const dailyAccountsRow = ref(null)
+const dailyAccountsLoading = ref(false)
+const dailyChatMessages = ref([])
 const dailyEditVisible = ref(false)
 const dailySaving = ref(false)
 const dailyEditForm = reactive({ taskId: '', day: 0, maxPairsPerAccount: 0, maxRepeatPairs: 0, minDelay: 3, maxDelay: 60 })
@@ -979,9 +991,19 @@ const normalDeviceCountByContainer = computed(() => allAccounts.value.reduce((re
 
 const containerNormalCount = item => normalDeviceCountByContainer.value[item?.containerNumber] || 0
 
-const showDailyAccounts = row => {
+const showDailyAccounts = async row => {
   dailyAccountsRow.value = row
+  dailyChatMessages.value = []
   dailyAccountsVisible.value = true
+  dailyAccountsLoading.value = true
+  try {
+    const res = await api.get(`/chat/tasks/${row.id}`, { params: { page: 1, page_size: 1000 } })
+    if (res.code === 0) dailyChatMessages.value = res.data?.messages || []
+  } catch (error) {
+    ElMessage.error(error.message || '获取聊天内容失败')
+  } finally {
+    dailyAccountsLoading.value = false
+  }
 }
 const openDailyEdit = row => {
   Object.assign(dailyEditForm, {
