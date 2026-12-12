@@ -487,9 +487,15 @@
           <el-descriptions-item label="国家限制">
             <el-tag type="success" size="small">仅允许同国家配对</el-tag>
           </el-descriptions-item>
-          <el-descriptions-item label="发起概率">{{ detailTask.initiateRate }}%</el-descriptions-item>
-          <el-descriptions-item label="回复概率">{{ detailTask.replyRate }}%</el-descriptions-item>
+          <el-descriptions-item v-if="chatMode !== 'device'" label="发起概率">{{ detailTask.initiateRate }}%</el-descriptions-item>
+          <el-descriptions-item v-if="chatMode !== 'device'" label="回复概率">{{ detailTask.replyRate }}%</el-descriptions-item>
           <el-descriptions-item label="消息间隔">{{ detailTask.minDelay }}~{{ detailTask.maxDelay }}s</el-descriptions-item>
+          <el-descriptions-item v-if="chatMode === 'device'" label="注册天数">
+            {{ detailRegistrationDay ? `第 ${detailRegistrationDay} 天` : '按每日配置' }}
+          </el-descriptions-item>
+          <el-descriptions-item v-if="chatMode === 'device'" label="符合当前账号">
+            {{ detailRegistrationCandidates.length }} 个
+          </el-descriptions-item>
         </el-descriptions>
 
         <!-- ✅ 账号状态统计 -->
@@ -497,15 +503,24 @@
           style="margin-top:12px; display:flex; gap:16px; align-items:center; flex-wrap:wrap; padding: 8px 12px; background: #f8f9fa; border-radius: 4px; border: 1px solid #ebeef5; font-size: 13px;">
           <span style="font-weight:bold; color:#606266;">{{ chatMode === 'device' ? '任务账号状态:' : '账号统计:' }}</span>
           <span style="color:#606266;">总数: <strong>{{ detailTask.accounts?.length || 0 }}</strong></span>
-          <span style="color:#67c23a;">🟢 在线: <strong>{{ onlineCount }}</strong></span>
-          <span style="color:#f56c6c;">🚫 封禁: <strong>{{ bannedCount }}</strong></span>
-          <span style="color:#e6a23c;">⏳ 冷却中: <strong>{{ cooldownCount }}</strong></span>
-          <span style="color:#909399;">⚪ 离线: <strong>{{ offlineCount }}</strong></span>
-          <span style="color:#409eff;">🟡 登录中: <strong>{{ loggingCount }}</strong></span>
-          <span style="color:#909399;">❓ 未知: <strong>{{ unknownCount }}</strong></span>
+          <template v-if="chatMode === 'device'">
+            <span style="color:#67c23a;">🟢 正常: <strong>{{ normalCount }}</strong></span>
+            <span style="color:#f56c6c;">🚫 封禁: <strong>{{ bannedCount }}</strong></span>
+            <span style="color:#e6a23c;">🔇 禁言: <strong>{{ mutedCount }}</strong></span>
+            <span style="color:#909399;">⚪ 登出: <strong>{{ logoutCount }}</strong></span>
+            <span style="color:#909399;">⚪ 未注册: <strong>{{ unregisteredCount }}</strong></span>
+          </template>
+          <template v-else>
+            <span style="color:#67c23a;">🟢 在线: <strong>{{ onlineCount }}</strong></span>
+            <span style="color:#f56c6c;">🚫 封禁: <strong>{{ bannedCount }}</strong></span>
+            <span style="color:#e6a23c;">⏳ 冷却中: <strong>{{ cooldownCount }}</strong></span>
+            <span style="color:#909399;">⚪ 离线: <strong>{{ offlineCount }}</strong></span>
+            <span style="color:#409eff;">🟡 登录中: <strong>{{ loggingCount }}</strong></span>
+            <span style="color:#909399;">❓ 未知: <strong>{{ unknownCount }}</strong></span>
+          </template>
         </div>
         <!-- ✅ 新增：分组冷却配置展示 -->
-        <div
+        <div v-if="chatMode !== 'device'"
           style="margin-top: 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; padding: 0 12px;">
           <span style="font-weight: bold; color: #606266;">冷却配置:</span>
           <template v-if="detailTask.groupCooldowns && Object.keys(detailTask.groupCooldowns).length > 0">
@@ -560,14 +575,14 @@
 
         <!-- 参数和统计 -->
         <el-descriptions :column="4" border size="small" style="margin-top:12px;">
-          <el-descriptions-item label="发起概率">{{ detailTask.initiateRate }}%</el-descriptions-item>
-          <el-descriptions-item label="回复概率">{{ detailTask.replyRate }}%</el-descriptions-item>
+          <el-descriptions-item v-if="chatMode !== 'device'" label="发起概率">{{ detailTask.initiateRate }}%</el-descriptions-item>
+          <el-descriptions-item v-if="chatMode !== 'device'" label="回复概率">{{ detailTask.replyRate }}%</el-descriptions-item>
           <el-descriptions-item label="消息间隔">{{ detailTask.minDelay }}~{{ detailTask.maxDelay }}s</el-descriptions-item>
           <el-descriptions-item label="轮数">{{ detailTask.minRounds }}~{{ detailTask.maxRounds }}</el-descriptions-item>
           <el-descriptions-item label="配对间隔">{{ detailTask.pairIntervalMin || 30 }}~{{ detailTask.pairIntervalMax || 45
           }}分钟</el-descriptions-item>
-          <el-descriptions-item v-if="detailTask.executionMode === 'device'" label="最少注册天数">
-            {{ detailTask.minRegistrationDays > 0 ? `${detailTask.minRegistrationDays} 天` : '不限' }}
+          <el-descriptions-item v-if="detailTask.executionMode === 'device'" label="当前注册天数">
+            {{ detailRegistrationDay ? `第 ${detailRegistrationDay} 天` : '按每日配置' }}
           </el-descriptions-item>
           <el-descriptions-item label="总配对数">{{ detailTask.totalPairs || 0 }}</el-descriptions-item>
           <el-descriptions-item label="总消息">{{ detailTask.totalMessages || 0 }}</el-descriptions-item>
@@ -755,7 +770,7 @@
             </div>
           </div>
           <!-- ============ 右侧：微信风气泡 ============ -->
-          <div style="flex:1; display:flex; flex-direction:column; background:#f5f5f5;">
+          <div style="flex:1; display:flex; flex-direction:column; background:#efeae2;">
 
             <!-- 顶部工具栏 -->
             <div
@@ -782,7 +797,7 @@
             </div>
 
             <!-- 消息气泡列表 -->
-            <div class="message-list" ref="messageListRef" style="flex:1; overflow-y:auto; padding:15px;"
+            <div class="message-list daily-whatsapp-chat detail-whatsapp-chat" ref="messageListRef" style="flex:1; overflow-y:auto;"
               v-loading="!!currentChatSessionId && detailMessages.length === 0">
               <div v-if="detailMessages.length === 0"
                 style="text-align:center; color:#999; padding:20px; font-size:13px;">
@@ -796,10 +811,11 @@
                 </div>
 
                 <!-- ✅ 核心修改：通过 fromAccount 和 accountA 对比来决定靠左还是靠右 -->
-                <div v-else :style="{
+                <div v-else class="daily-chat-message" :class="(currentChatSessionInfo && msg.fromAccount === currentChatSessionInfo.accountA) ? 'is-outgoing' : 'is-incoming'" :style="{
                   display: 'flex',
                   flexDirection: 'column',
-                  alignItems: (currentChatSessionInfo && msg.fromAccount === currentChatSessionInfo.accountA) ? 'flex-end' : 'flex-start'
+                  alignItems: (currentChatSessionInfo && msg.fromAccount === currentChatSessionInfo.accountA) ? 'flex-end' : 'flex-start',
+                  margin: '6px 0'
                 }">
 
                   <!-- 头部信息 -->
@@ -830,14 +846,7 @@
                   </div>
 
                   <!-- 气泡本体 -->
-                  <div :style="{
-                    maxWidth: '70%', padding: '10px 14px', borderRadius: '8px', fontSize: '14px', lineHeight: '1.5', wordBreak: 'break-word',
-                    // 如果是 A 发的（靠右），用绿色；如果是 B 发的（靠左），用白色
-                    background: (currentChatSessionInfo && msg.fromAccount === currentChatSessionInfo.accountA) ? '#95ec69' : '#ffffff',
-                    color: '#333',
-                    boxShadow: '0 1px 2px rgba(0,0,0,0.1)',
-                    border: (currentChatSessionInfo && msg.fromAccount === currentChatSessionInfo.accountA) ? 'none' : '1px solid #ebeef5'
-                  }">
+                  <div class="daily-chat-bubble detail-chat-bubble" :class="(currentChatSessionInfo && msg.fromAccount === currentChatSessionInfo.accountA) ? 'is-outgoing' : 'is-incoming'">
                     {{ msg.content }}
                   </div>
                 </div>
@@ -1355,12 +1364,16 @@ const displaySessions = computed(() => activeSessions.value.length > 10 && !show
 const onlineCount = computed(() =>
   detailTask.value?.accounts.filter(a => getAccountStatusShort(a) === '🟢').length || 0
 )
+const normalCount = computed(() => detailTask.value?.accounts.filter(a => getAccountStatus(a).status === 'normal').length || 0)
 const offlineCount = computed(() =>
   detailTask.value?.accounts.filter(a => getAccountStatusShort(a) === '⚪').length || 0
 )
 const bannedCount = computed(() =>
   detailTask.value?.accounts.filter(a => getAccountStatusShort(a) === '🚫').length || 0
 )
+const mutedCount = computed(() => detailTask.value?.accounts.filter(a => getAccountStatus(a).status === 'muted').length || 0)
+const logoutCount = computed(() => detailTask.value?.accounts.filter(a => getAccountStatus(a).status === 'logout').length || 0)
+const unregisteredCount = computed(() => detailTask.value?.accounts.filter(a => getAccountStatus(a).status === 'unregistered').length || 0)
 const cooldownCount = computed(() =>
   detailTask.value?.accounts.filter(a => getAccountStatusShort(a) === '⏳').length || 0
 )
@@ -1416,6 +1429,20 @@ const formatAccount = (acc) => {
 const getAccountStatus = (account) => {
   const found = allAccounts.value.find(a => a.account === account)
   if (!found) return { status: 'unknown', label: '未知', type: 'info' }
+  if (chatMode.value === 'device') {
+    const wsStatus = String(found.wsStatus || '').trim().toLowerCase()
+    const wsStatusMap = {
+      normal: { status: 'normal', label: '正常', type: 'success' },
+      registered: { status: 'normal', label: '正常', type: 'success' },
+      unregistered: { status: 'unregistered', label: '未注册', type: 'info' },
+      banned: { status: 'banned', label: '封禁', type: 'danger' },
+      muted: { status: 'muted', label: '禁言', type: 'warning' },
+      logout: { status: 'logout', label: '登出', type: 'info' },
+      logged_out: { status: 'logout', label: '登出', type: 'info' },
+      appealing: { status: 'appealing', label: '申诉中', type: 'warning' }
+    }
+    return wsStatusMap[wsStatus] || { status: 'unknown', label: '未同步', type: 'info' }
+  }
   const statusMap = {
     'online': { status: 'online', label: '在线', type: 'success' },
     'normal': { status: 'online', label: '在线', type: 'success' },
@@ -1438,7 +1465,8 @@ const getAccountStatusType = (account) => {
   const status = getAccountStatus(account)
   if (status.status === 'banned') return 'danger'
   if (isAccountCooling(account)) return 'warning'
-  if (status.status === 'online') return 'success'
+  if (status.status === 'online' || status.status === 'normal') return 'success'
+  if (status.status === 'muted' || status.status === 'appealing') return 'warning'
   if (status.status === 'logging') return 'warning'
   return 'info'
 }
@@ -1447,7 +1475,9 @@ const getAccountStatusShort = (account) => {
   const status = getAccountStatus(account)
   if (status.status === 'banned') return '🚫'
   if (isAccountCooling(account)) return '⏳'
-  if (status.status === 'online') return '🟢'
+  if (status.status === 'online' || status.status === 'normal') return '🟢'
+  if (status.status === 'muted') return '🔇'
+  if (status.status === 'logout' || status.status === 'unregistered') return '⚪'
   if (status.status === 'logging') return '🟡'
   if (status.status === 'offline') return '⚪'
   return '❓'
@@ -1711,8 +1741,8 @@ const fetchAccounts = async () => {
         const data = Array.isArray(res.data) ? res.data : (res.data?.data || [])
         allAccounts.value = data.map(device => ({
           account: device.wsNumber,
-          status: device.deviceStatus === 'online' ? 'online' : 'offline',
-          isLogin: device.deviceStatus === 'online',
+          status: device.wsStatus,
+          isLogin: false,
           containerNumber: device.containerNumber,
           wsStatus: device.wsStatus,
           environmentStatus: device.environmentStatus
@@ -2273,6 +2303,35 @@ onBeforeUnmount(() => {
   padding: 14px 12px;
   max-height: 380px;
   overflow-y: auto;
+}
+
+.detail-whatsapp-chat {
+  max-height: none;
+  min-height: 0;
+  border-radius: 0;
+  background-color: #efeae2;
+  background-image: radial-gradient(#d7d0c7 0.8px, transparent 0.8px);
+  background-size: 16px 16px;
+}
+
+.detail-chat-bubble {
+  max-width: min(70%, 520px);
+  padding: 8px 11px 6px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+  word-break: break-word;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, .12);
+  color: #111b21;
+}
+
+.detail-chat-bubble.is-outgoing {
+  background: #d9fdd3 !important;
+}
+
+.detail-chat-bubble.is-incoming {
+  background: #fff !important;
+  border: 0 !important;
 }
 
 .daily-chat-layout {
