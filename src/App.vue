@@ -91,7 +91,7 @@ html.gray-mode.color-weak-mode { filter: grayscale(1) saturate(.78); }
 .el-card { border: 1px solid var(--line) !important; border-radius: 16px !important; box-shadow: 0 5px 18px rgba(29, 43, 73, .04) !important; }
 .el-button--primary { --el-button-bg-color: var(--brand); --el-button-border-color: var(--brand); --el-button-hover-bg-color: #6d89fb; --el-button-hover-border-color: #6d89fb; border-radius:9px; }
 .el-button { border-radius:9px; transition:transform .2s ease, box-shadow .2s ease, background-color .2s ease; }
-.el-button:not(.is-disabled):hover { transform:translateY(-1px); box-shadow:0 6px 14px rgba(91,124,250,.14); animation:jelly-hover .55s ease both; }
+.el-button:not(.is-disabled):hover { transform:translateY(-1px) scale(1.04); box-shadow:0 6px 14px rgba(91,124,250,.14); animation:jelly-hover .55s ease both; }
 .el-button:not(.is-disabled):active { transform:translateY(0) scale(.98); animation:jelly-press .28s ease both; }
 .el-button .el-icon { transition:color .2s ease, transform .2s ease; }
 .el-button:not(.is-disabled):hover .el-icon { transform:scale(1.12) rotate(-3deg); }
@@ -162,7 +162,7 @@ html.gray-mode.color-weak-mode { filter: grayscale(1) saturate(.78); }
 .dark .layout-container .header { background:#16181d !important; border-bottom-color:#353a45 !important; }
 @keyframes dialog-pop { from { opacity:0; transform:translateY(10px) scale(.98); } to { opacity:1; transform:translateY(0) scale(1); } }
 @keyframes loading-spin { to { transform:rotate(360deg); } }
-@keyframes jelly-hover { 0%,100% { transform:translateY(-1px) scale(1); } 35% { transform:translateY(-1px) scale(1.035,.97); } 65% { transform:translateY(-1px) scale(.985,1.02); } }
+@keyframes jelly-hover { 0% { transform:translateY(-1px) scale(1); } 35% { transform:translateY(-1px) scale(1.06,.97); } 65% { transform:translateY(-1px) scale(1.015,1.02); } 100% { transform:translateY(-1px) scale(1.04); } }
 @keyframes jelly-press { 0% { transform:scale(1); } 45% { transform:scale(.94,1.06); } 100% { transform:scale(.98); } }
 .menu :is(.el-menu-item, .el-sub-menu__title) { transform-origin:center left; }
 .menu :is(.el-menu-item:hover, .el-sub-menu__title:hover) { animation:menu-jelly .48s ease both; }
