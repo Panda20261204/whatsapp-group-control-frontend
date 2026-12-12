@@ -176,4 +176,33 @@ body,
 .dark .dashboard .bar-label i { background:#303b63 !important; color:#b7c5ff !important; }
 .dark .dashboard .capacity-highlight { background:linear-gradient(135deg,#26324a,#203936) !important; }
 .dark .dashboard .chat-metrics div { background:#292e37 !important; }
+
+/* 云手机管理深色主题补齐：页面局部样式不能覆盖为浅色 */
+.dark .devices-page .page-card,
+.dark .devices-page .page-tabs { background:#202329 !important; border-color:#353a45 !important; color:#e5e7eb !important; }
+.dark .devices-page .page-toolbar h3,
+.dark .devices-page .page-toolbar p,
+.dark .devices-page .group-panel-title,
+.dark .devices-page .match-header,
+.dark .devices-page .match-stats { color:#e5e7eb !important; }
+.dark .devices-page .group-panel { background:#1a1d23 !important; border-color:#353a45 !important; }
+.dark .devices-page .group-panel-title,
+.dark .devices-page .provider-group,
+.dark .devices-page .container-item { background:#202329 !important; border-color:#353a45 !important; color:#e5e7eb !important; }
+.dark .devices-page .provider-title { background:#292e37 !important; color:#d5dbe5 !important; }
+.dark .devices-page .provider-title b { background:#353a45 !important; color:#d5dbe5 !important; }
+.dark .devices-page .all-containers-item { background:linear-gradient(135deg,#273453,#202a43) !important; border-color:#4d68a7 !important; color:#e5e7eb !important; }
+.dark .devices-page .container-item:hover { background:#2a303a !important; }
+.dark .devices-page .container-item.active { background:#303b63 !important; border-color:#6f8fe8 !important; color:#f1f5ff !important; }
+.dark .devices-page .container-capacity,
+.dark .devices-page .container-capacity b { color:#aeb7c6 !important; }
+.dark .devices-page .filters .el-input__inner,
+.dark .devices-page .filters .el-select__selected-item,
+.dark .devices-page .filters .el-select__placeholder { color:#e5e7eb !important; }
+.dark .devices-page .el-table__fixed,
+.dark .devices-page .el-table__fixed-right,
+.dark .devices-page .el-table__fixed::before,
+.dark .devices-page .el-table__fixed-right::before { background:#202329 !important; }
+.dark .devices-page .el-table .cell { color:#e5e7eb; }
+.dark .devices-page .el-table th .cell { color:#c7ccd6; }
 </style>
