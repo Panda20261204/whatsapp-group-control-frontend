@@ -1968,6 +1968,8 @@ const fetchTaskMessages = async () => {
 
     if (currentChatSessionId.value) {
       params.session_id = currentChatSessionId.value
+      const relatedIds = currentChatSessionInfo.value?.relatedSessionIds || []
+      if (relatedIds.length > 0) params.session_ids = relatedIds.join(',')
     }
 
     const res = await api.get(`/chat/tasks/${detailTask.value.id}`, { params })
@@ -2089,6 +2091,8 @@ const fetchChatMessagesOnly = async () => {
       page_size: messagePageSize.value
     }
     if (messageFilterStatus.value) params.status = messageFilterStatus.value
+    const relatedIds = currentChatSessionInfo.value?.relatedSessionIds || []
+    if (relatedIds.length > 0) params.session_ids = relatedIds.join(',')
 
     const res = await api.get(`/chat/tasks/${detailTask.value.id}/messages`, { params })
     if (res.code === 0) {
