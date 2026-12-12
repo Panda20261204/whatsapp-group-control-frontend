@@ -42,9 +42,6 @@
             <el-button type="danger" plain @click="showGroupOfflineDialog = true" size="default">
               <el-icon><SwitchButton /></el-icon>分组下线
             </el-button>
-            <el-button type="primary" plain @click="showGroupPairingDialog = true" size="default">
-              <el-icon><Connection /></el-icon>分组配对码登录
-            </el-button>
           </div>
 
           <div class="toolbar-group">
@@ -101,7 +98,7 @@
           <span><el-icon><Folder /></el-icon>全部账号</span><b>{{ total }}</b>
         </button>
         <button v-for="item in accountGroups" :key="item.name" class="group-item" :class="{ active: filterGroup === item.name }" @click="selectAccountGroup(item.name)">
-          <span><el-icon><Folder /></el-icon>{{ item.name || '未分组' }}</span><span class="group-item-actions"><b>{{ item.onlineCount || 0 }}/{{ item.count || 0 }}</b><el-icon title="扫码登录" @click.stop="openGroupQRCode(item)"><Picture /></el-icon><el-icon title="编辑分组" @click.stop="openAccountGroupDialog(item)"><Edit /></el-icon></span>
+          <span><el-icon><Folder /></el-icon>{{ item.name || '未分组' }}</span><span class="group-item-actions"><b>{{ item.onlineCount || 0 }}/{{ item.count || 0 }}</b><el-icon title="扫码登录" @click.stop="openGroupQRCode(item)"><Picture /></el-icon><el-icon title="配对码登录" @click.stop="openGroupPairingDialog(item)"><Connection /></el-icon><el-icon title="编辑分组" @click.stop="openAccountGroupDialog(item)"><Edit /></el-icon></span>
         </button>
       </aside>
       <main class="management-main">
@@ -1032,6 +1029,14 @@ const saveAccountGroup = async () => {
 
 const openGroupQRCode = async (group) => {
   showQRCode({ account: '', group: group.name, proxy: '' })
+}
+
+const openGroupPairingDialog = (group) => {
+  groupPairingForm.group = group?.name || ''
+  groupPairingForm.phone = ''
+  groupPairingCode.value = ''
+  groupPairingCountdown.value = 0
+  showGroupPairingDialog.value = true
 }
 
 const fetchProxyGroups = async () => {
