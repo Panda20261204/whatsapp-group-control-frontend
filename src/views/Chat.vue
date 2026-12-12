@@ -426,9 +426,35 @@
     <!-- ========================================== -->
     <!-- 任务详情对话框 -->
     <!-- ========================================== -->
-    <el-dialog v-model="showDetailDialog" :title="chatMode === 'device' ? '任务详情' : `任务详情 - ${detailTask?.name || ''}`" width="1000px"
+    <el-dialog v-model="showDetailDialog" class="chat-detail-dialog" :title="chatMode === 'device' ? '任务详情' : `任务详情 - ${detailTask?.name || ''}`" width="1000px"
       :close-on-click-modal="false" @close="closeDetail">
       <div v-if="detailTask">
+        <div class="chat-detail-hero">
+          <div class="chat-detail-hero-main">
+            <span class="chat-detail-kicker">{{ chatMode === 'device' ? '真机互聊任务' : '网页互聊任务' }}</span>
+            <h3>{{ chatMode === 'device' ? '按注册天数自动执行' : (detailTask.name || '互聊任务') }}</h3>
+            <p>{{ chatMode === 'device' ? '实时查看账号状态、配对进度与对话结果' : '查看任务配对、会话和消息执行情况' }}</p>
+          </div>
+          <div class="chat-detail-hero-status">
+            <el-tag :type="getStatusType(detailTask.status)" effect="dark">{{ getStatusLabel(detailTask.status) }}</el-tag>
+            <span>更新于 {{ formatTime(detailTask.updatedAt || detailTask.createdAt) }}</span>
+          </div>
+        </div>
+        <div class="chat-detail-metrics">
+          <div><span>参与号码</span><strong>{{ detailTask.accounts?.length || 0 }}</strong></div>
+          <div><span>互聊配对</span><strong>{{ detailTask.totalPairs || 0 }}</strong></div>
+          <div><span>发送消息</span><strong>{{ detailTask.totalMessages || 0 }}</strong></div>
+          <div><span>进行中会话</span><strong class="is-active">{{ activeSessions.length }}</strong></div>
+        </div>
+        <div class="chat-detail-flow" aria-label="互聊执行流程">
+          <div class="chat-flow-step is-done"><i>1</i><span>账号同步</span></div>
+          <b class="chat-flow-line"></b>
+          <div class="chat-flow-step" :class="{ 'is-active': detailTask.status === 'running', 'is-done': (detailTask.totalPairs || 0) > 0 }"><i>2</i><span>配对账号</span></div>
+          <b class="chat-flow-line"></b>
+          <div class="chat-flow-step" :class="{ 'is-active': activeSessions.length > 0, 'is-done': (detailTask.totalMessages || 0) > 0 }"><i>3</i><span>发送消息</span></div>
+          <b class="chat-flow-line"></b>
+          <div class="chat-flow-step" :class="{ 'is-active': detailTask.status === 'completed' || detailTask.status === 'stopped' }"><i>4</i><span>执行结果</span></div>
+        </div>
         <!-- 基本信息 - 4列 -->
         <el-descriptions :column="4" border size="small">
           <el-descriptions-item v-if="chatMode !== 'device'" label="任务名称">{{ detailTask.name }}</el-descriptions-item>
@@ -2273,9 +2299,56 @@ onBeforeUnmount(() => {
 .daily-chat-status.status-delivered,
 .daily-chat-status.status-read { color: #53bdeb; }
 
+.chat-detail-dialog :deep(.el-dialog__body) {
+  padding: 0 22px 22px;
+  max-height: 78vh;
+  overflow-y: auto;
+}
+.chat-detail-hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin: -2px -22px 16px;
+  padding: 20px 22px 18px;
+  color: #fff;
+  background: linear-gradient(135deg, #2563eb 0%, #4f46e5 55%, #7c3aed 100%);
+  border-radius: 0 0 16px 16px;
+}
+.chat-detail-kicker { display: block; font-size: 12px; opacity: .78; margin-bottom: 6px; }
+.chat-detail-hero h3 { margin: 0 0 6px; font-size: 20px; letter-spacing: .2px; }
+.chat-detail-hero p { margin: 0; font-size: 12px; opacity: .82; }
+.chat-detail-hero-status { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; font-size: 11px; opacity: .9; white-space: nowrap; }
+.chat-detail-hero-status .el-tag { border: 0; }
+.chat-detail-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+.chat-detail-metrics > div { padding: 13px 15px; border: 1px solid var(--el-border-color-lighter, #ebeef5); border-radius: 10px; background: var(--el-fill-color-light, #f8fafc); }
+.chat-detail-metrics span { display: block; color: var(--el-text-color-secondary, #909399); font-size: 12px; margin-bottom: 6px; }
+.chat-detail-metrics strong { color: var(--el-text-color-primary, #303133); font-size: 22px; line-height: 1; }
+.chat-detail-metrics strong.is-active { color: var(--el-color-success, #67c23a); }
+.chat-detail-flow { display: flex; align-items: center; padding: 13px 16px; margin-bottom: 16px; border: 1px solid var(--el-border-color-lighter, #ebeef5); border-radius: 12px; background: var(--el-fill-color-blank, #fff); }
+.chat-flow-step { display: flex; align-items: center; gap: 7px; color: var(--el-text-color-secondary, #909399); font-size: 12px; white-space: nowrap; }
+.chat-flow-step i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: #fff; background: #94a3b8; font-style: normal; font-size: 11px; font-weight: 700; box-shadow: 0 0 0 4px rgba(148,163,184,.12); }
+.chat-flow-step.is-done { color: var(--el-color-primary, #409eff); font-weight: 600; }
+.chat-flow-step.is-done i { background: var(--el-color-primary, #409eff); box-shadow: 0 0 0 4px rgba(64,158,255,.13); }
+.chat-flow-step.is-active i { background: var(--el-color-success, #67c23a); animation: chat-flow-pulse 1.5s ease-in-out infinite; }
+.chat-flow-line { flex: 1; height: 2px; min-width: 20px; margin: 0 10px; background: repeating-linear-gradient(90deg, #b8c3d3 0 7px, transparent 7px 13px); }
+@keyframes chat-flow-pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.13); } }
+
+@media (prefers-color-scheme: dark) {
+  .chat-detail-hero { color: #f8fafc; }
+  .chat-detail-metrics > div, .chat-detail-flow { background: var(--el-bg-color-overlay, #20242c); }
+}
+
 @media (max-width: 700px) {
   .daily-chat-layout { flex-direction: column; }
   .daily-chat-participants { width: auto; flex-basis: auto; max-height: 150px; overflow-y: auto; }
+}
+
+@media (max-width: 700px) {
+  .chat-detail-hero { flex-direction: column; }
+  .chat-detail-hero-status { align-items: flex-start; }
+  .chat-detail-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .chat-detail-flow { overflow-x: auto; }
 }
 
 @media (max-width: 768px) {
