@@ -751,7 +751,7 @@
               style="height: 45px; border-top: 1px solid #ebeef5; background: #fff; display: flex; justify-content: center; align-items: center;">
               <el-pagination v-model:current-page="sessionListPage" v-model:page-size="sessionListPageSize"
                 :page-sizes="[10, 20, 50]" :total="sessionListTotal" layout="total, sizes, prev, pager, next"
-                small background @size-change="handleChatSessionPageChange" @current-change="handleChatSessionPageChange" />
+                size="small" background @size-change="handleChatSessionPageChange" @current-change="handleChatSessionPageChange" />
             </div>
           </div>
           <!-- ============ 右侧：微信风气泡 ============ -->
@@ -848,7 +848,7 @@
             <div
               style="padding:10px; background:#fff; border-top:1px solid #ebeef5; display:flex; justify-content:flex-end;">
               <el-pagination v-model:current-page="messagePage" v-model:page-size="messagePageSize"
-                :page-sizes="[20, 50, 100]" :total="messageTotal" layout="total, prev, pager, next" small
+                :page-sizes="[20, 50, 100]" :total="messageTotal" layout="total, prev, pager, next" size="small"
                 @size-change="fetchTaskMessages" @current-change="fetchTaskMessages" />
             </div>
           </div>
@@ -1896,12 +1896,16 @@ const handleDelete = async (row) => {
 
 // ============ 任务详情 ============
 const refreshAccountsStatus = async () => {
+  if (chatMode.value === 'device') {
+    await fetchAccounts()
+    return
+  }
   try {
     const res = await api.get('/whatsapp/accounts/list', { params: { page: 1, page_size: 1000 } })
     if (res.code === 0) {
       let data = res.data
       if (data && data.data && Array.isArray(data.data)) data = data.data
-      allAccounts.value = data || []
+      allAccounts.value = Array.isArray(data) ? data : []
     }
   } catch (error) { }
 }
