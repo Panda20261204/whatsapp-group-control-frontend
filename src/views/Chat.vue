@@ -37,7 +37,10 @@
         <template #default="{ row }">第 {{ row.day }} 天</template>
       </el-table-column>
       <el-table-column label="参与WS号码" min-width="130" align="center">
-        <template #default="{ row }"><el-button link type="primary" @click="showDailyAccounts(row)">{{ dailyAccountCount(row) }} 个</el-button></template>
+        <template #default="{ row }"><el-button link type="primary" @click="showDailyAccounts(row)">{{ dailyParticipantCount(row) }} 个</el-button></template>
+      </el-table-column>
+      <el-table-column label="注册时间账号数" min-width="140" align="center">
+        <template #default="{ row }"><el-button link type="info" @click="showDailyAccounts(row)">{{ dailyAccountCount(row) }} 个</el-button></template>
       </el-table-column>
       <el-table-column label="状态" min-width="100" align="center">
         <template #default="{ row }"><el-tag :type="row.daily.enabled ? 'success' : 'info'" size="small">{{ row.daily.enabled ? '开启' : '关闭' }}</el-tag></template>
@@ -1018,6 +1021,7 @@ const dailyTaskRows = computed(() => {
 })
 
 const dailyAccountCount = row => Number(row.registrationDayCounts?.[row.day] ?? row.registrationDayCounts?.[String(row.day)] ?? row.accounts?.length ?? 0)
+const dailyParticipantCount = row => Number(row.registrationDayParticipantCounts?.[row.day] ?? row.registrationDayParticipantCounts?.[String(row.day)] ?? 0)
 
 const normalDeviceCountByContainer = computed(() => allAccounts.value.reduce((result, item) => {
   if (item.wsStatus === 'normal' && item.environmentStatus === 'valid' && item.containerNumber) {
@@ -1037,8 +1041,14 @@ const showDailyAccounts = async row => {
   try {
     const res = await api.get(`/chat/tasks/${row.id}`, { params: { page: 1, page_size: 1000 } })
     if (res.code === 0) {
-      dailyChatMessages.value = res.data?.messages || []
-      dailyChatPairs.value = res.data?.sessions || []
+      const dayAccounts = new Set(row.accounts || [])
+      const sessions = (res.data?.sessions || []).filter(session => dayAccounts.has(session.accountA) || dayAccounts.has(session.accountB))
+      const sessionIds = new Set(sessions.map(session => session.id))
+      const participants = new Set()
+      sessions.forEach(session => { participants.add(session.accountA); participants.add(session.accountB) })
+      dailyAccountsRow.value = { ...row, accounts: [...participants] }
+      dailyChatMessages.value = (res.data?.messages || []).filter(message => !message.sessionId || sessionIds.has(message.sessionId))
+      dailyChatPairs.value = sessions
     }
   } catch (error) {
     ElMessage.error(error.message || '获取聊天内容失败')

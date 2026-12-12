@@ -35,7 +35,8 @@
 
         <el-table v-if="executionMode === 'device'" :data="dailyTaskRows" v-loading="loading" border>
             <el-table-column prop="day" label="注册第几天" min-width="120" align="center"><template #default="{ row }">第 {{ row.day }} 天</template></el-table-column>
-            <el-table-column label="注册账号数" min-width="120" align="center"><template #default="{ row }"><el-button link type="primary" @click="openDailyParticipants(row)">{{ dailyAccountCount(row) }}</el-button></template></el-table-column>
+            <el-table-column label="参与账号数" min-width="120" align="center"><template #default="{ row }"><el-button link type="primary" @click="openDailyParticipants(row)">{{ dailyParticipantCount(row) }}</el-button></template></el-table-column>
+            <el-table-column label="注册时间账号数" min-width="140" align="center"><template #default="{ row }"><el-button link type="info" @click="openDailyParticipants(row)">{{ dailyAccountCount(row) }}</el-button></template></el-table-column>
             <el-table-column label="状态" min-width="100" align="center"><template #default="{ row }"><el-tag :type="row.daily.enabled ? 'success' : 'info'" size="small">{{ row.daily.enabled ? '开启' : '关闭' }}</el-tag></template></el-table-column>
             <el-table-column label="每账号最多匹配" min-width="150" align="center"><template #default="{ row }">{{ row.daily.maxPairsPerAccount || '不限' }}</template></el-table-column>
             <el-table-column label="发送间隔（秒）" min-width="150" align="center"><template #default="{ row }">{{ row.daily.sendMinDelay || row.daily.minDelay }}~{{ row.daily.sendMaxDelay || row.daily.maxDelay }}</template></el-table-column>
@@ -140,7 +141,7 @@
 
         <el-dialog v-model="dailyParticipantsVisible" title="参与账号与聊天内容" width="980px">
             <div v-loading="dailyParticipantsLoading" class="daily-participant-layout">
-                <aside class="daily-participant-accounts"><div class="participant-title">参与配对</div><div class="participant-count">共 {{ dailyParticipants.sessions?.length || 0 }} 对</div><div class="participant-pairs"><div v-for="session in dailyParticipants.sessions" :key="session.id" class="participant-pair"><el-tag size="small">{{ session.nurtureAcc }}</el-tag><span>↔</span><el-tag type="warning" size="small">{{ session.newAcc }}</el-tag></div><span v-if="!dailyParticipants.sessions?.length">暂无配对</span></div></aside>
+                <aside class="daily-participant-accounts"><div class="participant-title">实际参与账号</div><div class="participant-count">{{ dailyParticipants.participants?.length || 0 }} 个账号 · {{ dailyParticipants.sessions?.length || 0 }} 对</div><div class="participant-tags"><el-tag v-for="account in dailyParticipants.participants" :key="account" size="small">{{ account }}</el-tag><span v-if="!dailyParticipants.participants?.length">暂无实际参与账号</span></div><div class="participant-title participant-subtitle">参与配对</div><div class="participant-pairs"><div v-for="session in dailyParticipants.sessions" :key="session.id" class="participant-pair"><el-tag size="small">{{ session.nurtureAcc }}</el-tag><span>↔</span><el-tag type="warning" size="small">{{ session.newAcc }}</el-tag></div><span v-if="!dailyParticipants.sessions?.length">暂无配对</span></div></aside>
                 <section class="daily-participant-chat"><div class="participant-title">WhatsApp 聊天</div><div v-if="dailyParticipantMessages.length" class="daily-participant-whatsapp"><div v-for="message in dailyParticipantMessages" :key="message.id" class="daily-participant-message" :class="isDailyParticipantOutgoing(message) ? 'is-outgoing' : 'is-incoming'"><div class="daily-participant-bubble"><div class="participant-sender">{{ message.fromAccount }}</div><div>{{ message.content }}</div><div class="participant-meta"><span>{{ formatTime(message.sentAt || message.createdAt) }}</span><span v-if="isDailyParticipantOutgoing(message)" :class="`participant-status status-${message.status}`">{{ getDailyParticipantStatusIcon(message.status) }} {{ getDailyParticipantStatusLabel(message.status) }}</span></div></div></div></div><el-empty v-if="!dailyParticipantMessages.length && !dailyParticipantsLoading" description="暂无聊天内容" /></section>
             </div>
         </el-dialog>
@@ -840,21 +841,25 @@ const makeDefaultDailyConfigs = () => Array.from({ length: 30 }, (_, index) => (
 }))
 const getParticipantCount = row => new Set([...(row.nurtureAccounts || []), ...(row.newAccounts || [])]).size
 const dailyAccountCount = row => Number(row.registrationDayCounts?.[row.day] ?? row.registrationDayCounts?.[String(row.day)] ?? row.newAccounts?.length ?? 0)
+const dailyParticipantCount = row => Number(row.registrationDayParticipantCounts?.[row.day] ?? row.registrationDayParticipantCounts?.[String(row.day)] ?? 0)
 const isDailyParticipantOutgoing = message => message.fromAccount === dailyParticipants.value?.nurtureAccounts?.[0]
 const getDailyParticipantStatusIcon = status => ({ failed: '!', sent: '✓', delivered: '✓✓', read: '✓✓' }[status] || '✓')
 const getDailyParticipantStatusLabel = status => ({ failed: '发送失败', sent: '发送成功', delivered: '送达成功', read: '已读' }[status] || '发送成功')
 const openDailyParticipants = async row => {
     dailyParticipantsVisible.value = true
     dailyParticipantsLoading.value = true
-    dailyParticipants.value = { nurtureAccounts: row.nurtureAccounts || [], newAccounts: row.newAccounts || [], sessions: [] }
+    dailyParticipants.value = { nurtureAccounts: row.nurtureAccounts || [], newAccounts: row.newAccounts || [], participants: [], sessions: [] }
     dailyParticipantMessages.value = []
     try {
         const res = await api.get(`/nurture/tasks/${row.id}/daily/${row.day}/participants`)
         if (res.code === 0) {
+            const sessions = res.data?.sessions || []
+            const participants = [...new Set(sessions.flatMap(session => [session.nurtureAcc, session.newAcc].filter(Boolean)))]
             dailyParticipants.value = {
                 nurtureAccounts: res.data?.task?.nurtureAccounts || row.nurtureAccounts || [],
                 newAccounts: res.data?.task?.newAccounts || row.newAccounts || [],
-                sessions: res.data?.sessions || []
+                participants,
+                sessions
             }
             dailyParticipantMessages.value = res.data?.messages || []
         }
