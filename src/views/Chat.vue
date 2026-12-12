@@ -1067,7 +1067,8 @@ const showDailyAccounts = async row => {
       const participants = new Set()
       sessions.forEach(session => { participants.add(session.accountA); participants.add(session.accountB) })
       dailyAccountsRow.value = { ...row, accounts: [...participants] }
-      dailyChatMessages.value = (res.data?.messages || []).filter(message => !message.sessionId || sessionIds.has(message.sessionId))
+      // 详情只展示实际参与会话的消息；没有 sessionId 的任务级消息不能混入参与账号详情。
+      dailyChatMessages.value = (res.data?.messages || []).filter(message => sessionIds.has(message.sessionId))
       dailyChatPairs.value = sessions
     }
   } catch (error) {
