@@ -188,8 +188,6 @@ html.gray-mode.color-weak-mode { filter: grayscale(1) saturate(.78); }
 .layout-container.menu-position-left.menu-collapsed .menu.el-menu--collapse .menu-flat-icon .el-icon { display:inline-flex !important; visibility:visible !important; width:1em !important; height:1em !important; }
 .layout-container.menu-position-left.menu-collapsed .menu.el-menu--collapse > .el-menu-item,
 .layout-container.menu-position-left.menu-collapsed .menu.el-menu--collapse > .el-sub-menu > .el-sub-menu__title { display:flex !important; align-items:center; justify-content:center; }
-.layout-container.menu-position-top .menu > .el-sub-menu > .el-sub-menu__title .el-sub-menu__icon-arrow { display:inline-flex !important; visibility:visible !important; opacity:1 !important; position:absolute !important; top:50%; right:9px; width:14px; height:14px; margin-top:-7px; align-items:center; justify-content:center; color:currentColor !important; }
-.layout-container.menu-position-top .menu > .el-sub-menu.is-opened > .el-sub-menu__title .el-sub-menu__icon-arrow { transform:rotateZ(180deg) !important; }
 .dark .layout-container .menu .el-menu-item.is-active .menu-flat-icon,
 .dark .layout-container .menu .el-sub-menu.is-opened > .el-sub-menu__title .menu-flat-icon { filter:saturate(1.15) brightness(1.08); }
 .dark .layout-container .menu-wrapper { scrollbar-color:#3a414d transparent; }
