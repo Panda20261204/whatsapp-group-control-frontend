@@ -38,7 +38,7 @@
             <el-table-column label="状态" min-width="100" align="center"><template #default="{ row }"><el-tag :type="row.daily.enabled ? 'success' : 'info'" size="small">{{ row.daily.enabled ? '开启' : '关闭' }}</el-tag></template></el-table-column>
             <el-table-column label="每账号最多匹配" min-width="150" align="center"><template #default="{ row }">{{ row.daily.maxPairsPerAccount || '不限' }}</template></el-table-column>
             <el-table-column label="消息间隔（秒）" min-width="150" align="center"><template #default="{ row }">{{ row.daily.minDelay }}~{{ row.daily.maxDelay }}</template></el-table-column>
-            <el-table-column label="操作" min-width="160" fixed="right"><template #default="{ row }"><el-button size="small" :type="row.daily.enabled ? 'warning' : 'success'" @click="toggleDailyConfig(row)">{{ row.daily.enabled ? '关闭' : '开启' }}</el-button></template></el-table-column>
+            <el-table-column label="操作" min-width="220" fixed="right"><template #default="{ row }"><el-button size="small" :type="row.daily.enabled ? 'warning' : 'success'" @click="toggleDailyConfig(row)">{{ row.daily.enabled ? '关闭' : '开启' }}</el-button><el-button v-if="!row.daily.enabled" size="small" type="primary" plain @click="openDailyEdit(row)">编辑</el-button></template></el-table-column>
         </el-table>
         <el-table v-else :data="tasks" v-loading="loading" border>
             <el-table-column prop="name" label="任务名称" width="100" />
@@ -116,19 +116,23 @@
             </el-table-column>
         </el-table>
 
-        <el-dialog v-model="dailyGlobalVisible" title="编辑养号每日配置" width="900px">
+        <el-dialog v-model="dailyGlobalVisible" title="编辑养号全局配置" width="520px">
             <el-form label-width="130px">
+                <el-form-item label="养号分组" required><el-select v-model="dailyGlobalForm.nurtureGroups" multiple collapse-tags collapse-tags-tooltip placeholder="选择网页管理账号分组" style="width:100%"><el-option v-for="item in accountGroups" :key="item.name" :label="item.name + ' (' + item.count + '个)'" :value="item.name" /></el-select></el-form-item>
                 <el-form-item label="消息语言"><el-radio-group v-model="dailyGlobalForm.language"><el-radio-button value="zh">中文</el-radio-button><el-radio-button value="en">English</el-radio-button><el-radio-button value="pt">Português</el-radio-button></el-radio-group></el-form-item>
                 <el-form-item label="全局对话轮数"><div class="daily-range"><el-input-number v-model="dailyGlobalForm.minRounds" :min="1" :max="999" /><span>~</span><el-input-number v-model="dailyGlobalForm.maxRounds" :min="1" :max="999" /></div></el-form-item>
                 <el-form-item label="全局最大并发"><el-input-number v-model="dailyGlobalForm.maxConcurrent" :min="1" :max="999" /></el-form-item>
             </el-form>
-            <el-table :data="dailyGlobalForm.dailyConfigs" border height="390" size="small">
-                <el-table-column prop="day" label="注册第几天" width="100" fixed />
-                <el-table-column label="状态" width="105"><template #default="{ row }"><el-switch v-model="row.enabled" /></template></el-table-column>
-                <el-table-column label="每账号最多匹配" min-width="150"><template #default="{ row }"><el-input-number v-model="row.maxPairsPerAccount" :min="0" :max="999" controls-position="right" size="small" /></template></el-table-column>
-                <el-table-column label="消息间隔（秒）" min-width="220"><template #default="{ row }"><div class="daily-range"><el-input-number v-model="row.minDelay" :min="1" :max="999" controls-position="right" size="small" /><span>~</span><el-input-number v-model="row.maxDelay" :min="1" :max="999" controls-position="right" size="small" /></div></template></el-table-column>
-            </el-table>
             <template #footer><el-button @click="dailyGlobalVisible = false">取消</el-button><el-button type="primary" :loading="dailySaving" @click="saveDailyGlobal">保存</el-button></template>
+        </el-dialog>
+
+        <el-dialog v-model="dailyEditVisible" :title="`编辑第 ${dailyEditForm.day} 天配置`" width="520px">
+            <el-form label-width="130px">
+                <el-form-item label="注册第几天"><el-tag>第 {{ dailyEditForm.day }} 天</el-tag></el-form-item>
+                <el-form-item label="每账号最多匹配"><el-input-number v-model="dailyEditForm.maxPairsPerAccount" :min="0" :max="999" /><span class="form-tip inline-tip">0 表示不限制</span></el-form-item>
+                <el-form-item label="消息间隔（秒）"><div class="daily-range"><el-input-number v-model="dailyEditForm.minDelay" :min="1" :max="999" /><span>~</span><el-input-number v-model="dailyEditForm.maxDelay" :min="1" :max="999" /></div></el-form-item>
+            </el-form>
+            <template #footer><el-button @click="dailyEditVisible = false">取消</el-button><el-button type="primary" :loading="dailySaving" @click="saveDailyEdit">保存</el-button></template>
         </el-dialog>
 
         <!-- 分页 -->
@@ -793,8 +797,10 @@ const filterStatus = ref('')
 const creating = ref(false)
 const pairStats = ref({})
 const dailyGlobalVisible = ref(false)
+const dailyEditVisible = ref(false)
 const dailySaving = ref(false)
-const dailyGlobalForm = reactive({ taskId: '', language: 'zh', minRounds: 2, maxRounds: 6, maxConcurrent: 2, dailyConfigs: [] })
+const dailyGlobalForm = reactive({ taskId: '', nurtureGroups: [], language: 'zh', minRounds: 2, maxRounds: 6, maxConcurrent: 2 })
+const dailyEditForm = reactive({ taskId: '', day: 1, maxPairsPerAccount: 0, minDelay: 3, maxDelay: 60 })
 const dailyTaskRows = computed(() => {
     const task = tasks.value[0]
     const configs = task && Array.isArray(task.dailyConfigs) && task.dailyConfigs.length
@@ -845,24 +851,54 @@ const openDailyGlobalEdit = () => {
     if (!task) return
     Object.assign(dailyGlobalForm, {
         taskId: task.id,
+        nurtureGroups: task.nurtureGroup === '全部网页账号分组'
+            ? accountGroups.value.map(item => item.name)
+            : String(task.nurtureGroup || '').split(',').map(item => item.trim()).filter(Boolean),
         language: task.language || 'zh',
         minRounds: task.minRounds || 2,
         maxRounds: task.maxRounds || 6,
-        maxConcurrent: task.maxConcurrent || 2,
-        dailyConfigs: Array.isArray(task.dailyConfigs) ? task.dailyConfigs.map(item => ({ ...item })) : makeDefaultDailyConfigs()
+        maxConcurrent: task.maxConcurrent || 2
     })
     dailyGlobalVisible.value = true
 }
 const saveDailyGlobal = async () => {
     const task = tasks.value.find(item => item.id === dailyGlobalForm.taskId)
-    const invalidDaily = dailyGlobalForm.dailyConfigs.find(item => item.minDelay > item.maxDelay)
-    if (!task || dailyGlobalForm.minRounds > dailyGlobalForm.maxRounds) { ElMessage.warning('全局轮数范围无效'); return }
-    if (invalidDaily) { ElMessage.warning(`第 ${invalidDaily.day} 天的消息间隔范围无效`); return }
+    if (!task || dailyGlobalForm.nurtureGroups.length === 0 || dailyGlobalForm.minRounds > dailyGlobalForm.maxRounds) { ElMessage.warning(dailyGlobalForm.nurtureGroups.length === 0 ? '请选择养号分组' : '全局轮数范围无效'); return }
     dailySaving.value = true
     try {
         const { taskId, ...payload } = dailyGlobalForm
+        payload.nurtureGroup = payload.nurtureGroups.join(',')
+        delete payload.nurtureGroups
+        payload.dailyConfigs = Array.isArray(task.dailyConfigs) && task.dailyConfigs.length === 30
+            ? task.dailyConfigs.map(item => ({ ...item }))
+            : makeDefaultDailyConfigs()
         await api.put(`/nurture/tasks/${task.id}/daily-configs`, payload)
         ElMessage.success('每日全局配置已保存'); dailyGlobalVisible.value = false; await fetchTasks()
+    } catch (error) { ElMessage.error(error.message || '保存失败') } finally { dailySaving.value = false }
+}
+const openDailyEdit = row => {
+    if (row.daily.enabled) return
+    Object.assign(dailyEditForm, {
+        taskId: row.id,
+        day: row.day,
+        maxPairsPerAccount: row.daily.maxPairsPerAccount || 0,
+        minDelay: row.daily.minDelay || 3,
+        maxDelay: row.daily.maxDelay || 60
+    })
+    dailyEditVisible.value = true
+}
+const saveDailyEdit = async () => {
+    const task = tasks.value.find(item => item.id === dailyEditForm.taskId)
+    if (!task || dailyEditForm.minDelay > dailyEditForm.maxDelay) { ElMessage.warning('消息间隔范围无效'); return }
+    dailySaving.value = true
+    try {
+        const dailyConfigs = (Array.isArray(task.dailyConfigs) && task.dailyConfigs.length === 30 ? task.dailyConfigs : makeDefaultDailyConfigs()).map(item => item.day === dailyEditForm.day
+            ? { ...item, enabled: false, maxPairsPerAccount: dailyEditForm.maxPairsPerAccount, minDelay: dailyEditForm.minDelay, maxDelay: dailyEditForm.maxDelay }
+            : { ...item })
+        await api.put(`/nurture/tasks/${task.id}/daily-configs`, { dailyConfigs, language: task.language, minRounds: task.minRounds, maxRounds: task.maxRounds, maxConcurrent: task.maxConcurrent })
+        ElMessage.success(`第 ${dailyEditForm.day} 天配置已保存`)
+        dailyEditVisible.value = false
+        await fetchTasks()
     } catch (error) { ElMessage.error(error.message || '保存失败') } finally { dailySaving.value = false }
 }
 const toggleDailyConfig = async row => {
