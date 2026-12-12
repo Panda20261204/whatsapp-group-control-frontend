@@ -176,7 +176,11 @@
               <div class="daily-chat-bubble">
                 <div class="daily-chat-sender">{{ message.fromAccount }}</div>
                 <div class="daily-chat-text">{{ message.content }}</div>
-                <div class="daily-chat-meta"><span>{{ formatTime(message.sentAt || message.createdAt) }}</span><span v-if="isDailyChatOutgoing(message)" class="daily-chat-status" :class="`status-${message.status}`">{{ getDailyChatStatusIcon(message.status) }} {{ getDailyChatStatusLabel(message.status) }}</span></div>
+                <div class="daily-chat-meta">
+                  <span>{{ formatTime(message.sentAt || message.createdAt) }}</span>
+                  <span class="daily-chat-status" :class="`status-${message.status}`">{{ getDailyChatStatusIcon(message.status) }} {{ getDailyChatStatusLabel(message.status) }}</span>
+                  <span v-if="message.status === 'failed'" class="daily-chat-error">{{ message.errorMsg || message.errorMessage || '未知失败原因' }}</span>
+                </div>
               </div>
             </div>
           </div>
@@ -832,12 +836,11 @@
                       }}{{ msg.fromAccount }}
                     </span>
 
-                    <span style="margin-right: 8px;">{{ formatTime(msg.sentAt).slice(11, 16) }}</span>
+                    <span class="detail-message-meta">{{ formatTime(msg.sentAt || msg.createdAt) }}</span>
 
-                    <el-tag size="small" style="margin-right: 4px; padding: 0 4px; height: 18px; line-height: 16px;"
-                      :type="getMessageStatusType(msg.status)">
-                      {{ getMessageStatusLabel(msg.status) }}
-                    </el-tag>
+                    <span class="daily-chat-status detail-message-status" :class="`status-${msg.status}`">
+                      {{ getMessageStatusIcon(msg.status) }} {{ getMessageStatusLabel(msg.status) }}
+                    </span>
 
                     <el-tag size="small" style="padding: 0 4px; height: 18px; line-height: 16px;"
                       :style="{ background: msg.round % 2 === 0 ? '#ecf5ff' : '#f0f9eb', color: msg.round % 2 === 0 ? '#409eff' : '#67c23a' }">
@@ -848,6 +851,9 @@
                   <!-- 气泡本体 -->
                   <div class="daily-chat-bubble detail-chat-bubble" :class="(currentChatSessionInfo && msg.fromAccount === currentChatSessionInfo.accountA) ? 'is-outgoing' : 'is-incoming'">
                     {{ msg.content }}
+                  </div>
+                  <div v-if="msg.status === 'failed'" class="detail-message-error">
+                    {{ msg.errorMsg || msg.errorMessage || '未知失败原因' }}
                   </div>
                 </div>
               </div>
@@ -1405,9 +1411,10 @@ const getMessageStatusType = (status) => {
   return map[status] || 'info'
 }
 
+const getMessageStatusIcon = (status) => ({ failed: '!', sent: '✓', delivered: '✓✓', read: '✓✓', received: '✓✓' }[status] || '✓')
 const getMessageStatusLabel = (status) => {
-  const map = { sent: '已发送', delivered: '已送达', read: '已读', failed: '失败', received: '已接收' }
-  return map[status] || status
+  const map = { sent: '发送成功', delivered: '送达成功', read: '已读', failed: '发送失败', received: '已读' }
+  return map[status] || '发送成功'
 }
 
 const formatTime = (time) => {
