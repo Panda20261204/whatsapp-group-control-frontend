@@ -148,23 +148,28 @@
       <template #footer><el-button @click="dailyEditVisible = false">取消</el-button><el-button type="primary" :loading="dailySaving" @click="saveDailyConfig">保存</el-button></template>
     </el-dialog>
 
-    <el-dialog v-model="dailyAccountsVisible" :title="`参与WS号码（${dailyAccountsRow?.accounts?.length || 0}个）`" width="620px">
-      <div v-loading="dailyAccountsLoading">
-        <div v-if="dailyAccountsRow?.accounts?.length" class="daily-accounts-list">
-          <el-tag v-for="account in dailyAccountsRow.accounts" :key="account" size="small" effect="plain">{{ account }}</el-tag>
-        </div>
-        <el-empty v-else description="暂无参与号码" :image-size="70" />
-        <div class="daily-chat-content-title">聊天内容</div>
-        <div v-if="dailyChatMessages.length" class="daily-whatsapp-chat">
-          <div v-for="message in dailyChatMessages" :key="message.id" class="daily-chat-message" :class="isDailyChatOutgoing(message) ? 'is-outgoing' : 'is-incoming'">
-            <div class="daily-chat-bubble">
-              <div class="daily-chat-sender">{{ message.fromAccount }}</div>
-              <div class="daily-chat-text">{{ message.content }}</div>
-              <div class="daily-chat-meta"><span>{{ formatTime(message.sentAt || message.createdAt) }}</span><span v-if="isDailyChatOutgoing(message)" class="daily-chat-status" :class="`status-${message.status}`">{{ getDailyChatStatusIcon(message.status) }} {{ getDailyChatStatusLabel(message.status) }}</span></div>
+    <el-dialog v-model="dailyAccountsVisible" :title="`互聊详情（${dailyAccountsRow?.accounts?.length || 0}个参与号码）`" width="980px">
+      <div v-loading="dailyAccountsLoading" class="daily-chat-layout">
+        <aside class="daily-chat-participants">
+          <div class="daily-chat-panel-title">参与号码</div>
+          <div v-if="dailyAccountsRow?.accounts?.length" class="daily-accounts-list">
+            <el-tag v-for="account in dailyAccountsRow.accounts" :key="account" size="small" effect="plain">{{ account }}</el-tag>
+          </div>
+          <el-empty v-else description="暂无参与号码" :image-size="70" />
+        </aside>
+        <section class="daily-chat-panel">
+          <div class="daily-chat-panel-title">WhatsApp 聊天</div>
+          <div v-if="dailyChatMessages.length" class="daily-whatsapp-chat">
+            <div v-for="message in dailyChatMessages" :key="message.id" class="daily-chat-message" :class="isDailyChatOutgoing(message) ? 'is-outgoing' : 'is-incoming'">
+              <div class="daily-chat-bubble">
+                <div class="daily-chat-sender">{{ message.fromAccount }}</div>
+                <div class="daily-chat-text">{{ message.content }}</div>
+                <div class="daily-chat-meta"><span>{{ formatTime(message.sentAt || message.createdAt) }}</span><span v-if="isDailyChatOutgoing(message)" class="daily-chat-status" :class="`status-${message.status}`">{{ getDailyChatStatusIcon(message.status) }} {{ getDailyChatStatusLabel(message.status) }}</span></div>
+              </div>
             </div>
           </div>
-        </div>
-        <el-empty v-if="!dailyChatMessages.length && !dailyAccountsLoading" description="暂无聊天内容" />
+          <el-empty v-if="!dailyChatMessages.length && !dailyAccountsLoading" description="暂无聊天内容" />
+        </section>
       </div>
       <template #footer><el-button @click="dailyAccountsVisible = false">关闭</el-button></template>
     </el-dialog>
@@ -2175,6 +2180,37 @@ onBeforeUnmount(() => {
   overflow-y: auto;
 }
 
+.daily-chat-layout {
+  display: flex;
+  gap: 14px;
+  min-height: 430px;
+}
+
+.daily-chat-participants {
+  width: 240px;
+  flex: 0 0 240px;
+  border: 1px solid #e5e6eb;
+  border-radius: 8px;
+  padding: 12px;
+  background: #fff;
+}
+
+.daily-chat-panel {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #dfe3e8;
+  border-radius: 8px;
+  padding: 12px;
+  background: #f7f9fa;
+}
+
+.daily-chat-panel-title {
+  color: #1f2329;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+
 .daily-chat-message {
   display: flex;
   margin: 6px 0;
@@ -2226,6 +2262,11 @@ onBeforeUnmount(() => {
 .daily-chat-status.status-sent { color: #667781; }
 .daily-chat-status.status-delivered,
 .daily-chat-status.status-read { color: #53bdeb; }
+
+@media (max-width: 700px) {
+  .daily-chat-layout { flex-direction: column; }
+  .daily-chat-participants { width: auto; flex-basis: auto; max-height: 150px; overflow-y: auto; }
+}
 
 @media (max-width: 768px) {
   .create-chat-dialog :deep(.el-dialog) {
