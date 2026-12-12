@@ -62,6 +62,15 @@
         </template>
       </el-table-column>
     </el-table>
+    <el-card v-if="chatMode === 'device'" class="registration-age-card" shadow="never">
+      <template #header><div class="registration-age-title"><span>符合注册天数账号统计</span><small>仅统计符合该注册天数的候选账号，不代表已经参与互聊</small></div></template>
+      <el-table :data="registrationAgeRows" border size="small">
+        <el-table-column label="注册第几天" width="130" align="center"><template #default="{ row }">第 {{ row.day }} 天</template></el-table-column>
+        <el-table-column label="符合注册天数账号数" min-width="180" align="center"><template #default="{ row }"><el-button link type="primary" @click="showDailyAccounts(row)">{{ dailyAccountCount(row) }} 个</el-button></template></el-table-column>
+        <el-table-column label="实际参与互聊账号数" min-width="180" align="center"><template #default="{ row }">{{ dailyParticipantCount(row) }} 个</template></el-table-column>
+        <el-table-column label="执行提示" min-width="260"><template #default="{ row }"><span :class="dailyExecutionHint(row).type">{{ dailyExecutionHint(row).text }}</span></template></el-table-column>
+      </el-table>
+    </el-card>
 
     <!-- 网页互聊：保持原有任务列表 -->
     <el-table v-else class="chat-task-table" :data="tasks" v-loading="loading" border>
@@ -449,6 +458,11 @@
           <div><span>发送消息</span><strong>{{ detailTask.totalMessages || 0 }}</strong></div>
           <div><span>进行中会话</span><strong class="is-active">{{ activeSessions.length }}</strong></div>
         </div>
+        <div v-if="chatMode === 'device'" class="detail-account-summary">
+          <span>符合注册天数账号：<b>{{ detailRegistrationCandidates.length }}</b></span>
+          <span>实际参与互聊账号：<b class="is-success">{{ detailParticipantAccounts.length }}</b></span>
+          <span v-if="detailRegistrationCandidates.length < 2" class="is-warning">当前不足 2 个账号，无法配对</span>
+        </div>
         <div class="chat-detail-flow" aria-label="互聊执行流程">
           <div class="chat-flow-step is-done"><i>1</i><span>账号同步</span></div>
           <b class="chat-flow-line"></b>
@@ -481,7 +495,7 @@
         <!-- ✅ 账号状态统计 -->
         <div
           style="margin-top:12px; display:flex; gap:16px; align-items:center; flex-wrap:wrap; padding: 8px 12px; background: #f8f9fa; border-radius: 4px; border: 1px solid #ebeef5; font-size: 13px;">
-          <span style="font-weight:bold; color:#606266;">{{ chatMode === 'device' ? 'WS号码统计:' : '账号统计:' }}</span>
+          <span style="font-weight:bold; color:#606266;">{{ chatMode === 'device' ? '任务账号状态:' : '账号统计:' }}</span>
           <span style="color:#606266;">总数: <strong>{{ detailTask.accounts?.length || 0 }}</strong></span>
           <span style="color:#67c23a;">🟢 在线: <strong>{{ onlineCount }}</strong></span>
           <span style="color:#f56c6c;">🚫 封禁: <strong>{{ bannedCount }}</strong></span>
@@ -1022,6 +1036,12 @@ const dailyTaskRows = computed(() => {
 
 const dailyAccountCount = row => Number(row.registrationDayCounts?.[row.day] ?? row.registrationDayCounts?.[String(row.day)] ?? row.accounts?.length ?? 0)
 const dailyParticipantCount = row => Number(row.registrationDayParticipantCounts?.[row.day] ?? row.registrationDayParticipantCounts?.[String(row.day)] ?? 0)
+const registrationAgeRows = computed(() => dailyTaskRows.value)
+const dailyExecutionHint = row => dailyAccountCount(row) < 2
+  ? { text: '符合账号不足 2 个，暂时无法配对', type: 'is-warning' }
+  : dailyParticipantCount(row) > 0
+    ? { text: '已产生实际互聊记录', type: 'is-success' }
+    : row.daily?.enabled ? { text: '已开启，等待可用账号配对', type: 'is-info' } : { text: '任务未开启', type: 'is-info' }
 
 const normalDeviceCountByContainer = computed(() => allAccounts.value.reduce((result, item) => {
   if (item.wsStatus === 'normal' && item.environmentStatus === 'valid' && item.containerNumber) {
@@ -1127,6 +1147,8 @@ const showCreateDialog = ref(false)
 const showDetailDialog = ref(false)
 const detailLoading = ref(false)
 const detailTask = ref(null)
+const detailRegistrationDay = ref(null)
+const detailRegistrationDayAccounts = ref({})
 const sessions = ref([])
 const detailMessages = ref([])
 const messageListRef = ref(null)
@@ -1138,6 +1160,14 @@ const showAllSessions = ref(false)
 const messageFilterStatus = ref('')
 const messageFilterAccount = ref('')
 const messageTotal = ref(0)
+const detailRegistrationCandidates = computed(() => {
+  if (!detailTask.value) return []
+  if (!detailRegistrationDay.value) return detailTask.value.accounts || []
+  return detailRegistrationDayAccounts.value?.[detailRegistrationDay.value]
+    || detailRegistrationDayAccounts.value?.[String(detailRegistrationDay.value)]
+    || []
+})
+const detailParticipantAccounts = computed(() => [...new Set(sessions.value.flatMap(session => [session.accountA, session.accountB].filter(Boolean)))])
 
 // ============ 配对记录查询 ============
 const pairSearchAccount = ref('')
@@ -1915,6 +1945,8 @@ const showTaskDetail = async (row) => {
   showDetailDialog.value = true
   detailLoading.value = true
   detailTask.value = row
+  detailRegistrationDay.value = chatMode.value === 'device' && row.day ? row.day : null
+  detailRegistrationDayAccounts.value = row.registrationDayAccounts || {}
   sessions.value = []
   detailMessages.value = []
   messageFilterStatus.value = ''
@@ -1938,8 +1970,11 @@ const showTaskDetail = async (row) => {
     })
     
     if (res.code === 0) {
-      detailTask.value = res.data.task
-      sessions.value = res.data.sessions || []
+      detailTask.value = { ...res.data.task, registrationDayAccounts: detailRegistrationDayAccounts.value }
+      const candidateSet = new Set(detailRegistrationCandidates.value)
+      sessions.value = detailRegistrationDay.value
+        ? (res.data.sessions || []).filter(session => candidateSet.has(session.accountA) || candidateSet.has(session.accountB))
+        : (res.data.sessions || [])
       accountPairs.value = res.data.account_pairs || {}
       groupedAccounts.value = res.data.grouped_accounts || []
       accountUniquePairs.value = res.data.account_unique_pairs || {}
@@ -1970,8 +2005,11 @@ const showTaskDetail = async (row) => {
         params: { page: 1, page_size: 20 }
       })
       if (res.code === 0) {
-        sessions.value = res.data.sessions || []
-        detailTask.value = res.data.task
+        const candidateSet = new Set(detailRegistrationCandidates.value)
+        sessions.value = detailRegistrationDay.value
+          ? (res.data.sessions || []).filter(session => candidateSet.has(session.accountA) || candidateSet.has(session.accountB))
+          : (res.data.sessions || [])
+        detailTask.value = { ...res.data.task, registrationDayAccounts: detailRegistrationDayAccounts.value }
         accountPairs.value = res.data.account_pairs || {}
         accountUniquePairs.value = res.data.account_unique_pairs || {}
         // ✅ 修改 2：定时刷新时也要更新 taskTotalPairs
@@ -2050,6 +2088,15 @@ onBeforeUnmount(() => {
 .chat-task-table :deep(.el-table__inner-wrapper),
 .chat-task-table :deep(.el-table__header-wrapper),
 .chat-task-table :deep(.el-table__body-wrapper) { width: 100%; }
+.registration-age-card { margin-top: 16px; }
+.registration-age-title { display: flex; align-items: baseline; gap: 12px; }
+.registration-age-title small { color: var(--el-text-color-secondary, #909399); font-size: 12px; font-weight: 400; }
+.detail-account-summary { display: flex; flex-wrap: wrap; gap: 18px; margin: 12px 0; padding: 11px 14px; border: 1px solid var(--el-border-color-lighter, #ebeef5); border-radius: 8px; background: var(--el-fill-color-light, #f8fafc); color: var(--el-text-color-secondary, #606266); font-size: 13px; }
+.detail-account-summary b { color: var(--el-text-color-primary, #303133); font-size: 15px; }
+.detail-account-summary .is-success { color: var(--el-color-success, #67c23a); }
+.detail-account-summary .is-warning, .is-warning { color: var(--el-color-warning, #e6a23c); }
+.is-success { color: var(--el-color-success, #67c23a); }
+.is-info { color: var(--el-text-color-secondary, #909399); }
 .toolbar {
   display: flex;
   align-items: center;

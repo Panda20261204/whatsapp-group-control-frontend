@@ -43,6 +43,15 @@
             <el-table-column label="回复间隔（秒）" min-width="150" align="center"><template #default="{ row }">{{ row.daily.replyMinDelay || row.daily.minDelay }}~{{ row.daily.replyMaxDelay || row.daily.maxDelay }}</template></el-table-column>
             <el-table-column label="操作" min-width="220" fixed="right"><template #default="{ row }"><el-button size="small" :type="row.daily.enabled ? 'warning' : 'success'" @click="toggleDailyConfig(row)">{{ row.daily.enabled ? '关闭' : '开启' }}</el-button><el-button v-if="!row.daily.enabled" size="small" type="primary" plain @click="openDailyEdit(row)">编辑</el-button></template></el-table-column>
         </el-table>
+        <el-card v-if="executionMode === 'device'" class="registration-age-card" shadow="never">
+            <template #header><div class="registration-age-title"><span>符合注册天数账号统计</span><small>仅统计符合该注册天数的新号账号，不代表已经参与养号</small></div></template>
+            <el-table :data="registrationAgeRows" border size="small">
+                <el-table-column label="注册第几天" width="130" align="center"><template #default="{ row }">第 {{ row.day }} 天</template></el-table-column>
+                <el-table-column label="符合注册天数账号数" min-width="180" align="center"><template #default="{ row }"><el-button link type="primary" @click="openDailyParticipants(row)">{{ dailyAccountCount(row) }} 个</el-button></template></el-table-column>
+                <el-table-column label="实际参与养号账号数" min-width="180" align="center"><template #default="{ row }">{{ dailyParticipantCount(row) }} 个</template></el-table-column>
+                <el-table-column label="执行提示" min-width="260"><template #default="{ row }"><span :class="dailyExecutionHint(row).type">{{ dailyExecutionHint(row).text }}</span></template></el-table-column>
+            </el-table>
+        </el-card>
         <el-table v-else :data="tasks" v-loading="loading" border>
             <el-table-column prop="name" label="任务名称" width="100" />
             <el-table-column :label="executionMode === 'device' ? '容器' : '分组'" width="160">
@@ -842,6 +851,12 @@ const makeDefaultDailyConfigs = () => Array.from({ length: 30 }, (_, index) => (
 const getParticipantCount = row => new Set([...(row.nurtureAccounts || []), ...(row.newAccounts || [])]).size
 const dailyAccountCount = row => Number(row.registrationDayCounts?.[row.day] ?? row.registrationDayCounts?.[String(row.day)] ?? row.newAccounts?.length ?? 0)
 const dailyParticipantCount = row => Number(row.registrationDayParticipantCounts?.[row.day] ?? row.registrationDayParticipantCounts?.[String(row.day)] ?? 0)
+const registrationAgeRows = computed(() => dailyTaskRows.value)
+const dailyExecutionHint = row => dailyAccountCount(row) < 2
+    ? { text: '符合账号不足 2 个，暂时无法配对', type: 'is-warning' }
+    : dailyParticipantCount(row) > 0
+        ? { text: '已产生实际养号记录', type: 'is-success' }
+        : row.daily?.enabled ? { text: '已开启，等待可用账号配对', type: 'is-info' } : { text: '任务未开启', type: 'is-info' }
 const isDailyParticipantOutgoing = message => message.fromAccount === dailyParticipants.value?.nurtureAccounts?.[0]
 const getDailyParticipantStatusIcon = status => ({ failed: '!', sent: '✓', delivered: '✓✓', read: '✓✓' }[status] || '✓')
 const getDailyParticipantStatusLabel = status => ({ failed: '发送失败', sent: '发送成功', delivered: '送达成功', read: '已读' }[status] || '发送成功')
@@ -1623,6 +1638,12 @@ onBeforeUnmount(() => {
 }
 
 .daily-participant-layout { display:flex; gap:14px; min-height:430px; }
+.registration-age-card { margin-top: 16px; }
+.registration-age-title { display:flex; align-items:baseline; gap:12px; }
+.registration-age-title small { color:var(--el-text-color-secondary,#909399); font-size:12px; font-weight:400; }
+.is-warning { color:var(--el-color-warning,#e6a23c); }
+.is-success { color:var(--el-color-success,#67c23a); }
+.is-info { color:var(--el-text-color-secondary,#909399); }
 .daily-participant-accounts { width:240px; flex:0 0 240px; border:1px solid #e5e6eb; border-radius:8px; padding:12px; background:#fff; }
 .daily-participant-chat { flex:1; min-width:0; border:1px solid #dfe3e8; border-radius:8px; padding:12px; background:#f7f9fa; }
 .participant-title { font-size:14px; font-weight:600; color:#1f2329; margin-bottom:10px; }
