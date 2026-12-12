@@ -288,6 +288,15 @@
               </el-table-column>
             </el-table>
             <div class="global-chat-config">
+              <el-form-item label="全局配对间隔">
+                <div class="range-wrapper">
+                  <el-input-number v-model="createForm.pairIntervalMin" :min="1" :max="9999" size="large" />
+                  <span class="range-sep">~</span>
+                  <el-input-number v-model="createForm.pairIntervalMax" :min="1" :max="9999" size="large" />
+                  <span class="range-unit">分钟</span>
+                </div>
+                <div class="form-tip">所有注册天数共用此配对间隔，不能按天单独设置。</div>
+              </el-form-item>
               <el-form-item label="全局对话轮数">
                 <div class="range-wrapper">
                   <el-input-number v-model="createForm.minRounds" :min="1" :max="999" size="large" />
@@ -493,7 +502,7 @@
           </el-descriptions-item>
           <el-descriptions-item v-if="chatMode !== 'device'" label="发起概率">{{ detailTask.initiateRate }}%</el-descriptions-item>
           <el-descriptions-item v-if="chatMode !== 'device'" label="回复概率">{{ detailTask.replyRate }}%</el-descriptions-item>
-          <el-descriptions-item label="消息间隔">{{ detailTask.minDelay }}~{{ detailTask.maxDelay }}s</el-descriptions-item>
+          <el-descriptions-item v-if="chatMode !== 'device'" label="消息间隔">{{ detailTask.minDelay }}~{{ detailTask.maxDelay }}s</el-descriptions-item>
           <el-descriptions-item v-if="chatMode === 'device'" label="注册天数">
             {{ detailRegistrationDay ? `第 ${detailRegistrationDay} 天` : '按每日配置' }}
           </el-descriptions-item>
@@ -583,23 +592,22 @@
           <el-descriptions-item v-if="chatMode !== 'device'" label="回复概率">{{ detailTask.replyRate }}%</el-descriptions-item>
           <el-descriptions-item v-if="chatMode !== 'device'" label="消息间隔">{{ detailTask.minDelay }}~{{ detailTask.maxDelay }}s</el-descriptions-item>
           <el-descriptions-item v-if="chatMode !== 'device'" label="轮数">{{ detailTask.minRounds }}~{{ detailTask.maxRounds }}</el-descriptions-item>
-          <el-descriptions-item label="配对间隔">{{ detailTask.pairIntervalMin || 30 }}~{{ detailTask.pairIntervalMax || 45
-          }}分钟</el-descriptions-item>
-          <el-descriptions-item label="轮数">{{ detailTask.minRounds }}~{{ detailTask.maxRounds }}</el-descriptions-item>
+          <el-descriptions-item label="全局配对间隔">{{ detailTask.pairIntervalMin || 30 }}~{{ detailTask.pairIntervalMax || 45 }}分钟</el-descriptions-item>
+          <el-descriptions-item label="全局对话轮数">{{ detailTask.minRounds }}~{{ detailTask.maxRounds }}</el-descriptions-item>
           <el-descriptions-item label="总配对数">{{ detailTask.totalPairs || 0 }}</el-descriptions-item>
           <el-descriptions-item label="总消息">{{ detailTask.totalMessages || 0 }}</el-descriptions-item>
           <el-descriptions-item label="活跃会话">{{ detailTask.activeSessions || 0 }}</el-descriptions-item>
-          <el-descriptions-item label="会话上限">
+          <el-descriptions-item v-if="chatMode !== 'device'" label="会话上限">
             <span>{{ detailTask.maxPairsPerAccount > 0 ? detailTask.maxPairsPerAccount : '不限' }}</span>
             <el-button size="small" type="primary" link style="margin-left:8px;"
               @click="openEditMaxPairs">修改</el-button>
           </el-descriptions-item>
-          <el-descriptions-item label="单对重复上限">
+          <el-descriptions-item v-if="chatMode !== 'device'" label="单对重复上限">
             <span>{{ detailTask.maxRepeatPairs > 0 ? detailTask.maxRepeatPairs + ' 次' : '不限' }}</span>
             <el-button size="small" type="primary" link style="margin-left:8px;"
               @click="openEditMaxRepeat">修改</el-button>
           </el-descriptions-item>
-          <el-descriptions-item label="最大并发">
+          <el-descriptions-item label="全局最大并发">
             <span>{{ detailTask.maxConcurrent || 2 }}</span>
             <el-button size="small" type="primary" link style="margin-left:8px;"
               @click="openEditMaxConcurrent">修改</el-button>
@@ -1160,7 +1168,7 @@ const detailRegistrationCandidates = computed(() => {
 })
 const detailParticipantAccounts = computed(() => [...new Set(sessions.value.flatMap(session => [session.accountA, session.accountB].filter(Boolean)))])
 const detailStatusAccounts = computed(() => chatMode.value === 'device'
-  ? detailRegistrationCandidates.value
+  ? (detailTask.value?.accounts || [])
   : (detailTask.value?.accounts || []))
 const displayGroupedAccounts = computed(() => {
   if (groupedAccounts.value.length > 0) return groupedAccounts.value
@@ -1718,6 +1726,8 @@ const openEditDialog = (task) => {
   createForm.minRounds = task.minRounds || 4
   createForm.maxRounds = task.maxRounds || 6
   createForm.maxConcurrent = task.maxConcurrent || 2
+  createForm.pairIntervalMin = task.pairIntervalMin || 30
+  createForm.pairIntervalMax = task.pairIntervalMax || 45
   createForm.dailyConfigs = (task.dailyConfigs && task.dailyConfigs.length === 30)
     ? task.dailyConfigs.map(item => ({ ...item }))
     : makeDefaultDailyConfigs()
@@ -1779,9 +1789,13 @@ const handleSaveDailyConfigs = async () => {
     ElMessage.warning(`第 ${invalidDaily.day} 天的范围配置无效`)
     return
   }
+  if (createForm.pairIntervalMin < 1 || createForm.pairIntervalMax < createForm.pairIntervalMin) {
+    ElMessage.warning('全局配对间隔范围无效')
+    return
+  }
   creating.value = true
   try {
-    const res = await api.put(`/chat/tasks/${editingTaskId.value}/daily-configs`, { dailyConfigs: createForm.dailyConfigs, language: createForm.language, minRounds: createForm.minRounds, maxRounds: createForm.maxRounds, maxConcurrent: createForm.maxConcurrent })
+    const res = await api.put(`/chat/tasks/${editingTaskId.value}/daily-configs`, { dailyConfigs: createForm.dailyConfigs, language: createForm.language, minRounds: createForm.minRounds, maxRounds: createForm.maxRounds, maxConcurrent: createForm.maxConcurrent, pairIntervalMin: createForm.pairIntervalMin, pairIntervalMax: createForm.pairIntervalMax })
     if (res.code === 0) {
       ElMessage.success('每日配置已保存')
       showCreateDialog.value = false
