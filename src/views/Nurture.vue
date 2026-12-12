@@ -37,7 +37,8 @@
             <el-table-column prop="day" label="注册第几天" min-width="120" align="center"><template #default="{ row }">第 {{ row.day }} 天</template></el-table-column>
             <el-table-column label="状态" min-width="100" align="center"><template #default="{ row }"><el-tag :type="row.daily.enabled ? 'success' : 'info'" size="small">{{ row.daily.enabled ? '开启' : '关闭' }}</el-tag></template></el-table-column>
             <el-table-column label="每账号最多匹配" min-width="150" align="center"><template #default="{ row }">{{ row.daily.maxPairsPerAccount || '不限' }}</template></el-table-column>
-            <el-table-column label="消息间隔（秒）" min-width="150" align="center"><template #default="{ row }">{{ row.daily.minDelay }}~{{ row.daily.maxDelay }}</template></el-table-column>
+            <el-table-column label="发送间隔（秒）" min-width="150" align="center"><template #default="{ row }">{{ row.daily.sendMinDelay || row.daily.minDelay }}~{{ row.daily.sendMaxDelay || row.daily.maxDelay }}</template></el-table-column>
+            <el-table-column label="回复间隔（秒）" min-width="150" align="center"><template #default="{ row }">{{ row.daily.replyMinDelay || row.daily.minDelay }}~{{ row.daily.replyMaxDelay || row.daily.maxDelay }}</template></el-table-column>
             <el-table-column label="操作" min-width="220" fixed="right"><template #default="{ row }"><el-button size="small" :type="row.daily.enabled ? 'warning' : 'success'" @click="toggleDailyConfig(row)">{{ row.daily.enabled ? '关闭' : '开启' }}</el-button><el-button v-if="!row.daily.enabled" size="small" type="primary" plain @click="openDailyEdit(row)">编辑</el-button></template></el-table-column>
         </el-table>
         <el-table v-else :data="tasks" v-loading="loading" border>
@@ -130,7 +131,8 @@
             <el-form label-width="130px">
                 <el-form-item label="注册第几天"><el-tag>第 {{ dailyEditForm.day }} 天</el-tag></el-form-item>
                 <el-form-item label="每账号最多匹配"><el-input-number v-model="dailyEditForm.maxPairsPerAccount" :min="0" :max="999" /><span class="form-tip inline-tip">0 表示不限制</span></el-form-item>
-                <el-form-item label="消息间隔（秒）"><div class="daily-range"><el-input-number v-model="dailyEditForm.minDelay" :min="1" :max="999" /><span>~</span><el-input-number v-model="dailyEditForm.maxDelay" :min="1" :max="999" /></div></el-form-item>
+                <el-form-item label="发送间隔（秒）"><div class="daily-range"><el-input-number v-model="dailyEditForm.sendMinDelay" :min="1" :max="999" /><span>~</span><el-input-number v-model="dailyEditForm.sendMaxDelay" :min="1" :max="999" /></div></el-form-item>
+                <el-form-item label="回复间隔（秒）"><div class="daily-range"><el-input-number v-model="dailyEditForm.replyMinDelay" :min="1" :max="999" /><span>~</span><el-input-number v-model="dailyEditForm.replyMaxDelay" :min="1" :max="999" /></div></el-form-item>
             </el-form>
             <template #footer><el-button @click="dailyEditVisible = false">取消</el-button><el-button type="primary" :loading="dailySaving" @click="saveDailyEdit">保存</el-button></template>
         </el-dialog>
@@ -800,7 +802,7 @@ const dailyGlobalVisible = ref(false)
 const dailyEditVisible = ref(false)
 const dailySaving = ref(false)
 const dailyGlobalForm = reactive({ taskId: '', nurtureGroups: [], language: 'zh', minRounds: 2, maxRounds: 6, maxConcurrent: 2 })
-const dailyEditForm = reactive({ taskId: '', day: 1, maxPairsPerAccount: 0, minDelay: 3, maxDelay: 60 })
+const dailyEditForm = reactive({ taskId: '', day: 1, maxPairsPerAccount: 0, sendMinDelay: 3, sendMaxDelay: 60, replyMinDelay: 3, replyMaxDelay: 60 })
 const dailyTaskRows = computed(() => {
     const task = tasks.value[0]
     const configs = task && Array.isArray(task.dailyConfigs) && task.dailyConfigs.length
@@ -818,7 +820,11 @@ const makeDefaultDailyConfigs = () => Array.from({ length: 30 }, (_, index) => (
     enabled: false,
     maxPairsPerAccount: 0,
     minDelay: 3,
-    maxDelay: 60
+    maxDelay: 60,
+    sendMinDelay: 3,
+    sendMaxDelay: 60,
+    replyMinDelay: 3,
+    replyMaxDelay: 60
 }))
 
 const showCreateDialog = ref(false)
@@ -882,18 +888,20 @@ const openDailyEdit = row => {
         taskId: row.id,
         day: row.day,
         maxPairsPerAccount: row.daily.maxPairsPerAccount || 0,
-        minDelay: row.daily.minDelay || 3,
-        maxDelay: row.daily.maxDelay || 60
+        sendMinDelay: row.daily.sendMinDelay || row.daily.minDelay || 3,
+        sendMaxDelay: row.daily.sendMaxDelay || row.daily.maxDelay || 60,
+        replyMinDelay: row.daily.replyMinDelay || row.daily.minDelay || 3,
+        replyMaxDelay: row.daily.replyMaxDelay || row.daily.maxDelay || 60
     })
     dailyEditVisible.value = true
 }
 const saveDailyEdit = async () => {
     const task = tasks.value.find(item => item.id === dailyEditForm.taskId)
-    if (!task || dailyEditForm.minDelay > dailyEditForm.maxDelay) { ElMessage.warning('消息间隔范围无效'); return }
+    if (!task || dailyEditForm.sendMinDelay > dailyEditForm.sendMaxDelay || dailyEditForm.replyMinDelay > dailyEditForm.replyMaxDelay) { ElMessage.warning('发送或回复间隔范围无效'); return }
     dailySaving.value = true
     try {
         const dailyConfigs = (Array.isArray(task.dailyConfigs) && task.dailyConfigs.length === 30 ? task.dailyConfigs : makeDefaultDailyConfigs()).map(item => item.day === dailyEditForm.day
-            ? { ...item, enabled: false, maxPairsPerAccount: dailyEditForm.maxPairsPerAccount, minDelay: dailyEditForm.minDelay, maxDelay: dailyEditForm.maxDelay }
+            ? { ...item, enabled: false, maxPairsPerAccount: dailyEditForm.maxPairsPerAccount, minDelay: dailyEditForm.sendMinDelay, maxDelay: dailyEditForm.sendMaxDelay, sendMinDelay: dailyEditForm.sendMinDelay, sendMaxDelay: dailyEditForm.sendMaxDelay, replyMinDelay: dailyEditForm.replyMinDelay, replyMaxDelay: dailyEditForm.replyMaxDelay }
             : { ...item })
         await api.put(`/nurture/tasks/${task.id}/daily-configs`, { dailyConfigs, language: task.language, minRounds: task.minRounds, maxRounds: task.maxRounds, maxConcurrent: task.maxConcurrent })
         ElMessage.success(`第 ${dailyEditForm.day} 天配置已保存`)
