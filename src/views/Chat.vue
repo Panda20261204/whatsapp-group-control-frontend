@@ -836,12 +836,6 @@
                       }}{{ msg.fromAccount }}
                     </span>
 
-                    <span class="detail-message-meta">{{ formatTime(msg.sentAt || msg.createdAt) }}</span>
-
-                    <span class="daily-chat-status detail-message-status" :class="`status-${msg.status}`">
-                      {{ getMessageStatusIcon(msg.status) }} {{ getMessageStatusLabel(msg.status) }}
-                    </span>
-
                     <el-tag size="small" style="padding: 0 4px; height: 18px; line-height: 16px;"
                       :style="{ background: msg.round % 2 === 0 ? '#ecf5ff' : '#f0f9eb', color: msg.round % 2 === 0 ? '#409eff' : '#67c23a' }">
                       {{ msg.round }}轮{{ msg.roundIndex }}句
@@ -851,6 +845,12 @@
                   <!-- 气泡本体 -->
                   <div class="daily-chat-bubble detail-chat-bubble" :class="(currentChatSessionInfo && msg.fromAccount === currentChatSessionInfo.accountA) ? 'is-outgoing' : 'is-incoming'">
                     {{ msg.content }}
+                    <div class="detail-bubble-meta">
+                      <span>{{ formatTime(msg.sentAt || msg.createdAt) }}</span>
+                      <span class="daily-chat-status" :class="`status-${msg.status}`">
+                        {{ getMessageStatusIcon(msg.status) }} {{ getMessageStatusLabel(msg.status) }}
+                      </span>
+                    </div>
                   </div>
                   <div v-if="msg.status === 'failed'" class="detail-message-error">
                     {{ msg.errorMsg || msg.errorMessage || '未知失败原因' }}
@@ -2339,6 +2339,36 @@ onBeforeUnmount(() => {
 .detail-chat-bubble.is-incoming {
   background: #fff !important;
   border: 0 !important;
+}
+
+.detail-bubble-meta {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  color: #667781;
+  font-size: 10px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.detail-bubble-meta .status-delivered,
+.detail-bubble-meta .status-read {
+  color: #53bdeb;
+}
+
+.detail-bubble-meta .status-failed {
+  color: #d93025;
+}
+
+.detail-message-error {
+  max-width: min(70%, 520px);
+  margin-top: 3px;
+  color: #d93025;
+  font-size: 11px;
+  text-align: right;
+  word-break: break-word;
 }
 
 .daily-chat-layout {
