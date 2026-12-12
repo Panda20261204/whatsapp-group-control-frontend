@@ -254,6 +254,9 @@ html.gray-mode.color-weak-mode { filter: grayscale(1) saturate(.78); }
 .dark .devices-page .el-table__fixed-right,
 .dark .devices-page .el-table__fixed::before,
 .dark .devices-page .el-table__fixed-right::before { background:#202329 !important; }
+.dark .devices-page .el-table--enable-row-hover .el-table__body tr:hover > td.el-table__cell,
+.dark .devices-page .el-table--enable-row-hover .el-table__fixed-body-wrapper tr:hover > td.el-table__cell,
+.dark .devices-page .el-table--enable-row-hover .el-table__fixed-right tr:hover > td.el-table__cell { background:#252a32 !important; }
 .dark .devices-page .el-table .cell { color:#e5e7eb; }
 .dark .devices-page .el-table th .cell { color:#c7ccd6; }
 
