@@ -457,7 +457,7 @@
           </div>
         </div>
         <div class="chat-detail-metrics">
-          <div><span>参与号码</span><strong>{{ detailTask.accounts?.length || 0 }}</strong></div>
+          <div><span>参与号码</span><strong>{{ detailParticipantAccounts.length }}</strong></div>
           <div><span>互聊配对</span><strong>{{ detailTask.totalPairs || 0 }}</strong></div>
           <div><span>发送消息</span><strong>{{ detailTask.totalMessages || 0 }}</strong></div>
           <div><span>进行中会话</span><strong class="is-active">{{ activeSessions.length }}</strong></div>
@@ -506,7 +506,7 @@
         <div
           style="margin-top:12px; display:flex; gap:16px; align-items:center; flex-wrap:wrap; padding: 8px 12px; background: #f8f9fa; border-radius: 4px; border: 1px solid #ebeef5; font-size: 13px;">
           <span style="font-weight:bold; color:#606266;">{{ chatMode === 'device' ? '任务账号状态:' : '账号统计:' }}</span>
-          <span style="color:#606266;">总数: <strong>{{ detailTask.accounts?.length || 0 }}</strong></span>
+          <span style="color:#606266;">总数: <strong>{{ detailStatusAccounts.length }}</strong></span>
           <template v-if="chatMode === 'device'">
             <span style="color:#67c23a;">🟢 正常: <strong>{{ normalCount }}</strong></span>
             <span style="color:#f56c6c;">🚫 封禁: <strong>{{ bannedCount }}</strong></span>
@@ -539,7 +539,7 @@
         </div>
         <div
           style="margin-top:12px; display:flex;flex-direction:column;gap:8px; padding:10px; background:#f5f7fa; border-radius:4px; max-height:200px; overflow-y:auto;">
-          <div v-for="group in groupedAccounts" :key="group.groupName">
+          <div v-for="group in displayGroupedAccounts" :key="group.groupName">
             <!-- 分组标题 -->
             <div
               style="font-size:12px; color:#409eff; font-weight:bold; margin-bottom:6px; border-bottom:1px dashed #dcdfe6; padding-bottom:2px;">
@@ -581,13 +581,11 @@
         <el-descriptions :column="4" border size="small" style="margin-top:12px;">
           <el-descriptions-item v-if="chatMode !== 'device'" label="发起概率">{{ detailTask.initiateRate }}%</el-descriptions-item>
           <el-descriptions-item v-if="chatMode !== 'device'" label="回复概率">{{ detailTask.replyRate }}%</el-descriptions-item>
-          <el-descriptions-item label="消息间隔">{{ detailTask.minDelay }}~{{ detailTask.maxDelay }}s</el-descriptions-item>
-          <el-descriptions-item label="轮数">{{ detailTask.minRounds }}~{{ detailTask.maxRounds }}</el-descriptions-item>
+          <el-descriptions-item v-if="chatMode !== 'device'" label="消息间隔">{{ detailTask.minDelay }}~{{ detailTask.maxDelay }}s</el-descriptions-item>
+          <el-descriptions-item v-if="chatMode !== 'device'" label="轮数">{{ detailTask.minRounds }}~{{ detailTask.maxRounds }}</el-descriptions-item>
           <el-descriptions-item label="配对间隔">{{ detailTask.pairIntervalMin || 30 }}~{{ detailTask.pairIntervalMax || 45
           }}分钟</el-descriptions-item>
-          <el-descriptions-item v-if="detailTask.executionMode === 'device'" label="当前注册天数">
-            {{ detailRegistrationDay ? `第 ${detailRegistrationDay} 天` : '按每日配置' }}
-          </el-descriptions-item>
+          <el-descriptions-item label="轮数">{{ detailTask.minRounds }}~{{ detailTask.maxRounds }}</el-descriptions-item>
           <el-descriptions-item label="总配对数">{{ detailTask.totalPairs || 0 }}</el-descriptions-item>
           <el-descriptions-item label="总消息">{{ detailTask.totalMessages || 0 }}</el-descriptions-item>
           <el-descriptions-item label="活跃会话">{{ detailTask.activeSessions || 0 }}</el-descriptions-item>
@@ -1184,6 +1182,15 @@ const detailRegistrationCandidates = computed(() => {
     || []
 })
 const detailParticipantAccounts = computed(() => [...new Set(sessions.value.flatMap(session => [session.accountA, session.accountB].filter(Boolean)))])
+const detailStatusAccounts = computed(() => chatMode.value === 'device'
+  ? detailRegistrationCandidates.value
+  : (detailTask.value?.accounts || []))
+const displayGroupedAccounts = computed(() => {
+  if (groupedAccounts.value.length > 0) return groupedAccounts.value
+  return detailStatusAccounts.value.length > 0
+    ? [{ groupName: chatMode.value === 'device' ? '符合当前注册天数' : '任务账号', accounts: detailStatusAccounts.value }]
+    : []
+})
 
 // ============ 配对记录查询 ============
 const pairSearchAccount = ref('')
@@ -1370,24 +1377,24 @@ const displaySessions = computed(() => activeSessions.value.length > 10 && !show
 const onlineCount = computed(() =>
   detailTask.value?.accounts.filter(a => getAccountStatusShort(a) === '🟢').length || 0
 )
-const normalCount = computed(() => detailTask.value?.accounts.filter(a => getAccountStatus(a).status === 'normal').length || 0)
+const normalCount = computed(() => detailStatusAccounts.value.filter(a => getAccountStatus(a).status === 'normal').length)
 const offlineCount = computed(() =>
-  detailTask.value?.accounts.filter(a => getAccountStatusShort(a) === '⚪').length || 0
+  detailStatusAccounts.value.filter(a => getAccountStatusShort(a) === '⚪').length
 )
 const bannedCount = computed(() =>
-  detailTask.value?.accounts.filter(a => getAccountStatusShort(a) === '🚫').length || 0
+  detailStatusAccounts.value.filter(a => getAccountStatusShort(a) === '🚫').length
 )
-const mutedCount = computed(() => detailTask.value?.accounts.filter(a => getAccountStatus(a).status === 'muted').length || 0)
-const logoutCount = computed(() => detailTask.value?.accounts.filter(a => getAccountStatus(a).status === 'logout').length || 0)
-const unregisteredCount = computed(() => detailTask.value?.accounts.filter(a => getAccountStatus(a).status === 'unregistered').length || 0)
+const mutedCount = computed(() => detailStatusAccounts.value.filter(a => getAccountStatus(a).status === 'muted').length)
+const logoutCount = computed(() => detailStatusAccounts.value.filter(a => getAccountStatus(a).status === 'logout').length)
+const unregisteredCount = computed(() => detailStatusAccounts.value.filter(a => getAccountStatus(a).status === 'unregistered').length)
 const cooldownCount = computed(() =>
-  detailTask.value?.accounts.filter(a => getAccountStatusShort(a) === '⏳').length || 0
+  detailStatusAccounts.value.filter(a => getAccountStatusShort(a) === '⏳').length
 )
 const loggingCount = computed(() =>
-  detailTask.value?.accounts.filter(a => getAccountStatusShort(a) === '🟡').length || 0
+  detailStatusAccounts.value.filter(a => getAccountStatusShort(a) === '🟡').length
 )
 const unknownCount = computed(() =>
-  detailTask.value?.accounts.filter(a => getAccountStatusShort(a) === '❓').length || 0
+  detailStatusAccounts.value.filter(a => getAccountStatusShort(a) === '❓').length
 )
 
 // ============ 工具函数 ============
