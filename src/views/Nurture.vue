@@ -39,6 +39,7 @@
             <el-table-column label="每账号最多匹配" min-width="150" align="center"><template #default="{ row }">{{ row.daily.maxPairsPerAccount || '不限' }}</template></el-table-column>
             <el-table-column label="发送间隔（秒）" min-width="150" align="center"><template #default="{ row }">{{ row.daily.sendMinDelay || row.daily.minDelay }}~{{ row.daily.sendMaxDelay || row.daily.maxDelay }}</template></el-table-column>
             <el-table-column label="回复间隔（秒）" min-width="150" align="center"><template #default="{ row }">{{ row.daily.replyMinDelay || row.daily.minDelay }}~{{ row.daily.replyMaxDelay || row.daily.maxDelay }}</template></el-table-column>
+            <el-table-column label="参与账号" min-width="110" align="center"><template #default="{ row }"><el-button link type="primary" @click="openDailyParticipants(row)">{{ getParticipantCount(row) }}</el-button></template></el-table-column>
             <el-table-column label="操作" min-width="220" fixed="right"><template #default="{ row }"><el-button size="small" :type="row.daily.enabled ? 'warning' : 'success'" @click="toggleDailyConfig(row)">{{ row.daily.enabled ? '关闭' : '开启' }}</el-button><el-button v-if="!row.daily.enabled" size="small" type="primary" plain @click="openDailyEdit(row)">编辑</el-button></template></el-table-column>
         </el-table>
         <el-table v-else :data="tasks" v-loading="loading" border>
@@ -135,6 +136,18 @@
                 <el-form-item label="回复间隔（秒）"><div class="daily-range"><el-input-number v-model="dailyEditForm.replyMinDelay" :min="1" :max="999" /><span>~</span><el-input-number v-model="dailyEditForm.replyMaxDelay" :min="1" :max="999" /></div></el-form-item>
             </el-form>
             <template #footer><el-button @click="dailyEditVisible = false">取消</el-button><el-button type="primary" :loading="dailySaving" @click="saveDailyEdit">保存</el-button></template>
+        </el-dialog>
+
+        <el-dialog v-model="dailyParticipantsVisible" title="参与账号与聊天内容" width="900px">
+            <div v-loading="dailyParticipantsLoading">
+                <el-descriptions :column="2" border size="small">
+                    <el-descriptions-item label="养号账号">{{ dailyParticipants.nurtureAccounts?.length || 0 }} 个</el-descriptions-item>
+                    <el-descriptions-item label="新号账号">{{ dailyParticipants.newAccounts?.length || 0 }} 个</el-descriptions-item>
+                </el-descriptions>
+                <div class="participant-section"><div class="participant-title">养号账号</div><div class="participant-tags"><el-tag v-for="account in dailyParticipants.nurtureAccounts" :key="`n-${account}`" size="small">{{ account }}</el-tag><span v-if="!dailyParticipants.nurtureAccounts?.length">暂无</span></div></div>
+                <div class="participant-section"><div class="participant-title">新号账号</div><div class="participant-tags"><el-tag v-for="account in dailyParticipants.newAccounts" :key="`n-${account}`" type="warning" size="small">{{ account }}</el-tag><span v-if="!dailyParticipants.newAccounts?.length">暂无</span></div></div>
+                <div class="participant-section"><div class="participant-title">聊天内容</div><el-table :data="dailyParticipantMessages" border size="small" max-height="360"><el-table-column prop="fromAccount" label="发送方" width="150" /><el-table-column prop="toAccount" label="接收方" width="150" /><el-table-column prop="content" label="消息内容" min-width="300" show-overflow-tooltip /><el-table-column prop="status" label="状态" width="90" /></el-table><el-empty v-if="!dailyParticipantMessages.length" description="暂无聊天内容" /></div>
+            </div>
         </el-dialog>
 
         <!-- 分页 -->
@@ -800,6 +813,10 @@ const creating = ref(false)
 const pairStats = ref({})
 const dailyGlobalVisible = ref(false)
 const dailyEditVisible = ref(false)
+const dailyParticipantsVisible = ref(false)
+const dailyParticipantsLoading = ref(false)
+const dailyParticipants = ref({ nurtureAccounts: [], newAccounts: [] })
+const dailyParticipantMessages = ref([])
 const dailySaving = ref(false)
 const dailyGlobalForm = reactive({ taskId: '', nurtureGroups: [], language: 'zh', minRounds: 2, maxRounds: 6, maxConcurrent: 2 })
 const dailyEditForm = reactive({ taskId: '', day: 1, maxPairsPerAccount: 0, sendMinDelay: 3, sendMaxDelay: 60, replyMinDelay: 3, replyMaxDelay: 60 })
@@ -826,6 +843,25 @@ const makeDefaultDailyConfigs = () => Array.from({ length: 30 }, (_, index) => (
     replyMinDelay: 3,
     replyMaxDelay: 60
 }))
+const getParticipantCount = row => new Set([...(row.nurtureAccounts || []), ...(row.newAccounts || [])]).size
+const openDailyParticipants = async row => {
+    dailyParticipantsVisible.value = true
+    dailyParticipantsLoading.value = true
+    dailyParticipants.value = { nurtureAccounts: row.nurtureAccounts || [], newAccounts: row.newAccounts || [] }
+    dailyParticipantMessages.value = []
+    try {
+        const res = await api.get(`/nurture/tasks/${row.id}/daily/${row.day}/participants`)
+        if (res.code === 0) {
+            dailyParticipants.value = {
+                nurtureAccounts: res.data?.task?.nurtureAccounts || row.nurtureAccounts || [],
+                newAccounts: res.data?.task?.newAccounts || row.newAccounts || []
+            }
+            dailyParticipantMessages.value = res.data?.messages || []
+        }
+    } catch (error) {
+        ElMessage.error(error.message || '获取参与账号失败')
+    } finally { dailyParticipantsLoading.value = false }
+}
 
 const showCreateDialog = ref(false)
 const createForm = reactive({
