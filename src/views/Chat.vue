@@ -950,7 +950,8 @@ const manualRefreshList = async () => {
   listRefreshing.value = true
   try {
     await fetchChatSessions(detailTask.value.id)
-    const res = await api.get(`/chat/tasks/${detailTask.value.id}`)
+    const refreshParams = detailRegistrationDay.value ? { registration_day: detailRegistrationDay.value } : {}
+    const res = await api.get(`/chat/tasks/${detailTask.value.id}`, { params: refreshParams })
     if (res.code === 0) {
       sessions.value = res.data.sessions || []
       detailTask.value = res.data.task
@@ -967,12 +968,16 @@ const manualRefreshList = async () => {
 
 const fetchChatSessions = async (taskId) => {
   try {
+    const params = {
+      page: sessionListPage.value,
+      page_size: sessionListPageSize.value,
+      account: searchChatAccount.value
+    }
+    if (chatMode.value === 'device' && detailRegistrationDay.value) {
+      params.registration_day = detailRegistrationDay.value
+    }
     const res = await api.get(`/chat/tasks/${taskId}/sessions`, {
-      params: {
-        page: sessionListPage.value,
-        page_size: sessionListPageSize.value,
-        account: searchChatAccount.value
-      }
+      params
     })
     if (res.code === 0) {
       chatSessionList.value = res.data.data || []
@@ -1057,10 +1062,10 @@ const showDailyAccounts = async row => {
   dailyAccountsVisible.value = true
   dailyAccountsLoading.value = true
   try {
-    const res = await api.get(`/chat/tasks/${row.id}`, { params: { page: 1, page_size: 1000 } })
+    const res = await api.get(`/chat/tasks/${row.id}`, { params: { page: 1, page_size: 1000, registration_day: row.day } })
     if (res.code === 0) {
       const dayAccounts = new Set(row.accounts || [])
-      const sessions = (res.data?.sessions || []).filter(session => dayAccounts.has(session.accountA) || dayAccounts.has(session.accountB))
+      const sessions = (res.data?.sessions || []).filter(session => dayAccounts.has(session.accountA) && dayAccounts.has(session.accountB))
       const sessionIds = new Set(sessions.map(session => session.id))
       const participants = new Set()
       sessions.forEach(session => { participants.add(session.accountA); participants.add(session.accountB) })
@@ -2016,15 +2021,15 @@ const showTaskDetail = async (row) => {
     await refreshAccountsStatus()
 
     // ✅ 修改 1：加上分页参数，强制后端只返回前 20 条消息和基础信息
-    const res = await api.get(`/chat/tasks/${row.id}`, { 
-      params: { page: 1, page_size: 20 } 
-    })
+    const detailParams = { page: 1, page_size: 20 }
+    if (detailRegistrationDay.value) detailParams.registration_day = detailRegistrationDay.value
+    const res = await api.get(`/chat/tasks/${row.id}`, { params: detailParams })
     
     if (res.code === 0) {
       detailTask.value = { ...res.data.task, registrationDayAccounts: detailRegistrationDayAccounts.value }
       const candidateSet = new Set(detailRegistrationCandidates.value)
       sessions.value = detailRegistrationDay.value
-        ? (res.data.sessions || []).filter(session => candidateSet.has(session.accountA) || candidateSet.has(session.accountB))
+        ? (res.data.sessions || []).filter(session => candidateSet.has(session.accountA) && candidateSet.has(session.accountB))
         : (res.data.sessions || [])
       accountPairs.value = res.data.account_pairs || {}
       groupedAccounts.value = res.data.grouped_accounts || []
@@ -2052,13 +2057,13 @@ const showTaskDetail = async (row) => {
 
     try {
       // ✅ 定时刷新也带上分页参数
-      const res = await api.get(`/chat/tasks/${detailTask.value.id}`, {
-        params: { page: 1, page_size: 20 }
-      })
+      const detailParams = { page: 1, page_size: 20 }
+      if (detailRegistrationDay.value) detailParams.registration_day = detailRegistrationDay.value
+      const res = await api.get(`/chat/tasks/${detailTask.value.id}`, { params: detailParams })
       if (res.code === 0) {
         const candidateSet = new Set(detailRegistrationCandidates.value)
         sessions.value = detailRegistrationDay.value
-          ? (res.data.sessions || []).filter(session => candidateSet.has(session.accountA) || candidateSet.has(session.accountB))
+          ? (res.data.sessions || []).filter(session => candidateSet.has(session.accountA) && candidateSet.has(session.accountB))
           : (res.data.sessions || [])
         detailTask.value = { ...res.data.task, registrationDayAccounts: detailRegistrationDayAccounts.value }
         accountPairs.value = res.data.account_pairs || {}
