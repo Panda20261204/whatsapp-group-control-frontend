@@ -29,7 +29,7 @@ watch(() => settings.$state, () => settings.apply(), { deep: true, immediate: tr
       </section>
       <section class="settings-card">
         <div class="setting-heading"><span><el-icon><Brush /></el-icon></span><div><h3>主题颜色</h3><p>{{ colors.find(item => item.value === settings.primary)?.name }}</p></div></div>
-        <div class="color-list"><button v-for="color in colors" :key="color.value" :title="color.name" :class="{active:settings.primary===color.value}" :style="{background:color.value}" @click="settings.primary=color.value"><el-icon v-if="settings.primary===color.value"><Check /></el-icon></button></div>
+        <div class="color-list"><button v-for="color in colors" :key="color.value" :title="color.name" :class="{active:settings.primary===color.value}" :style="{background:color.value}" @click="settings.primary=color.value"><el-icon v-if="settings.primary===color.value"><Check /></el-icon></button><el-color-picker v-model="settings.primary" :show-alpha="false" color-format="hex" title="自定义主题色" /></div>
       </section>
       <section class="settings-card compact">
         <div class="setting-heading"><span><el-icon><View /></el-icon></span><div><h3>界面显示</h3><p>控制页面辅助元素</p></div></div>

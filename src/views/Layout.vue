@@ -1,12 +1,16 @@
 <template>
-  <el-container class="layout-container" :class="`menu-position-${settings.menuPosition}`">
-    <el-aside width="244px" class="sidebar">
+  <el-container class="layout-container" :class="[`menu-position-${settings.menuPosition}`, { 'menu-collapsed': isLeftLayout && settings.menuCollapsed }]">
+    <el-aside :width="sidebarWidth" class="sidebar" :class="{ 'is-collapsed': isLeftLayout && settings.menuCollapsed, 'is-unpinned': isLeftLayout && !settings.menuPinned }">
       <div v-if="settings.showLogo" class="logo">
         <span class="brand-icon"><img src="/linknums.svg" alt="GeekWS" /></span>
         <b>GeekWS<small>管理后台</small></b>
       </div>
+      <div v-if="isLeftLayout" class="sidebar-tools">
+        <el-button text circle :title="settings.menuCollapsed ? '展开菜单' : '折叠菜单'" @click="settings.menuCollapsed = !settings.menuCollapsed"><el-icon><component :is="settings.menuCollapsed ? Expand : Fold" /></el-icon></el-button>
+        <el-button text circle :title="settings.menuPinned ? '取消固定菜单' : '固定菜单'" @click="settings.menuPinned = !settings.menuPinned"><el-icon><component :is="settings.menuPinned ? Lock : Unlock" /></el-icon></el-button>
+      </div>
       <div class="menu-wrapper">
-        <el-menu router :default-active="$route.path" :default-openeds="openedGroups" class="menu" background-color="transparent" text-color="#687083" active-text-color="#4f6ff2">
+        <el-menu router :collapse="isLeftLayout && settings.menuCollapsed" :collapse-transition="false" :mode="settings.menuPosition === 'top' ? 'horizontal' : 'vertical'" :default-active="$route.path" :default-openeds="openedGroups" class="menu" background-color="transparent" text-color="#687083" active-text-color="#4f6ff2">
 
           <el-sub-menu v-for="group in menuGroups" :key="group.key" :index="'group-' + group.key">
             <template #title>
@@ -65,7 +69,6 @@
               </el-dropdown-menu>
             </template>
           </el-dropdown>
-          <el-button circle title="系统设置" @click="settingsVisible = true"><el-icon><Setting /></el-icon></el-button>
         </div>
       </el-header>
 
@@ -90,14 +93,15 @@
       </el-main>
     </el-container>
   </el-container>
+  <button class="settings-fab" :style="{ top: `${settingsFabTop}px` }" title="系统设置" @pointerdown="startSettingsDrag" @click="openSettings"><el-icon><Setting /></el-icon></button>
   <SystemSettings v-model="settingsVisible" />
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { UserFilled, ArrowDown, User, SwitchButton, DataLine, Iphone, ChatDotRound, Promotion, Connection, Setting, FullScreen, Monitor, Close, MoreFilled } from '@element-plus/icons-vue'
+import { UserFilled, ArrowDown, User, SwitchButton, DataLine, Iphone, ChatDotRound, Promotion, Connection, Setting, FullScreen, Monitor, Close, MoreFilled, Expand, Fold, Lock, Unlock } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import MenuIcon from '@/components/MenuIcon.vue'
 import SystemSettings from '@/components/SystemSettings.vue'
@@ -108,6 +112,38 @@ const router = useRouter()
 const authStore = useAuthStore()
 const settings = useSettingsStore()
 const settingsVisible = ref(false)
+
+const isLeftLayout = computed(() => settings.menuPosition === 'left')
+const sidebarWidth = computed(() => isLeftLayout.value && settings.menuCollapsed ? '72px' : '244px')
+const settingsFabTop = ref(Math.max(96, Math.min(window.innerHeight - 88, Number(localStorage.getItem('settings-fab-top') || Math.round(window.innerHeight * 0.72)))))
+let settingsDragging = false
+let settingsMoved = false
+let settingsDragOffset = 0
+let settingsMoveHandler
+const moveSettingsFab = event => {
+  if (!settingsDragging) return
+  if (!settingsMoved) return
+  settingsFabTop.value = Math.max(72, Math.min(window.innerHeight - 72, event.clientY - settingsDragOffset))
+}
+const stopSettingsDrag = () => {
+  if (!settingsDragging) return
+  settingsDragging = false
+  if (settingsMoved) localStorage.setItem('settings-fab-top', String(settingsFabTop.value))
+  if (settingsMoveHandler) window.removeEventListener('pointermove', settingsMoveHandler)
+  settingsMoveHandler = null
+  window.removeEventListener('pointerup', stopSettingsDrag)
+}
+const startSettingsDrag = event => {
+  settingsDragging = true
+  settingsMoved = false
+  settingsDragOffset = event.clientY - settingsFabTop.value
+  const startY = event.clientY
+  settingsMoveHandler = moveEvent => { if (Math.abs(moveEvent.clientY - startY) > 4) settingsMoved = true; moveSettingsFab(moveEvent) }
+  window.addEventListener('pointermove', settingsMoveHandler)
+  window.addEventListener('pointerup', stopSettingsDrag, { once: true })
+}
+const openSettings = () => { if (!settingsMoved) settingsVisible.value = true; settingsMoved = false }
+onBeforeUnmount(() => { if (settingsMoveHandler) window.removeEventListener('pointermove', settingsMoveHandler); window.removeEventListener('pointerup', stopSettingsDrag) })
 
 const currentTitle = computed(() => route.meta?.title || '管理后台')
 const username = computed(() => authStore.userInfo?.username || 'Admin')
@@ -369,4 +405,47 @@ const handleCommand = async (command) => {
 :global(.dark) .page-tab.active, :global(.dark) .page-tab:hover { background:#202329; border-color:#353a45; }
 :global(.dark) .user-info { color:#d5dbe5; }
 :global(.dark) .user-info:hover { background:#2a303a; }
+.layout-container.menu-position-right > .el-container { margin-left:0 !important; margin-right:244px !important; width:calc(100% - 244px) !important; }
+.layout-container.menu-position-right .sidebar { left:auto !important; right:0 !important; }
+.layout-container.menu-position-top { flex-direction:column; }
+.layout-container.menu-position-top .sidebar { position:relative; inset:auto; width:100% !important; height:92px; flex:0 0 92px; padding:12px 20px 8px; border-right:0; border-bottom:1px solid var(--line); }
+.layout-container.menu-position-top .logo { display:flex; padding:0 8px 8px; }
+.layout-container.menu-position-top .menu-wrapper { overflow-x:auto; overflow-y:hidden; }
+.layout-container.menu-position-top .menu { display:flex; min-width:max-content; }
+.layout-container.menu-position-top .menu > .el-sub-menu { flex:0 0 auto; }
+.layout-container.menu-position-top .side-user { display:none; }
+.layout-container.menu-position-top > .el-container { width:100% !important; height:calc(100vh - 92px); margin-left:0 !important; }
+:global(.dark) .layout-container.menu-position-top .sidebar { border-bottom-color:#353a45; }
+.sidebar-tools { display:flex; justify-content:flex-end; gap:2px; padding:0 8px 8px; }
+.sidebar-tools .el-button { color:#7b879d; }
+.sidebar-tools .el-button:hover { color:var(--primary); background:#f0f3fa; }
+.layout-container.menu-position-left .sidebar { transition:width .24s ease, box-shadow .24s ease; }
+.layout-container.menu-position-left .sidebar.is-collapsed { width:72px !important; }
+.layout-container.menu-position-left .sidebar.is-collapsed .logo { justify-content:center; padding-left:0; padding-right:0; }
+.layout-container.menu-position-left .sidebar.is-collapsed .logo b { display:none; }
+.layout-container.menu-position-left .sidebar.is-collapsed .sidebar-tools { justify-content:center; flex-wrap:wrap; padding-left:4px; padding-right:4px; }
+.layout-container.menu-position-left .sidebar.is-collapsed .menu-wrapper { overflow:visible; }
+.layout-container.menu-position-left .sidebar.is-collapsed .side-user { padding-left:4px; padding-right:4px; justify-content:center; }
+.layout-container.menu-position-left .sidebar.is-collapsed .side-user > div { display:none; }
+.layout-container.menu-position-left .sidebar.is-collapsed .side-user .el-button { display:none; }
+.layout-container.menu-position-left > .el-container { transition:margin .24s ease, width .24s ease; }
+.layout-container.menu-position-left.menu-collapsed > .el-container { margin-left:72px; width:calc(100% - 72px); }
+.layout-container.menu-position-left .sidebar.is-unpinned { position:absolute; }
+:global(.dark) .sidebar-tools .el-button { color:#9aa3b2; }
+:global(.dark) .sidebar-tools .el-button:hover { background:#2a303a; color:#b7c5ff; }
+.settings-fab { position:fixed; right:18px; z-index:30; width:48px; height:48px; border:0; border-radius:50%; display:grid; place-items:center; background:linear-gradient(145deg,#4d83ff,#245de1); color:#fff; box-shadow:0 10px 24px rgba(36,93,225,.35); cursor:grab; touch-action:none; transition:transform .2s ease, box-shadow .2s ease; }
+.settings-fab:hover { transform:scale(1.08); box-shadow:0 14px 28px rgba(36,93,225,.42); }
+.settings-fab:active { cursor:grabbing; transform:scale(.96); }
+.settings-fab .el-icon { font-size:23px; }
+:global(.dark) .settings-fab { background:linear-gradient(145deg,#638aff,#355bd4); box-shadow:0 10px 25px rgba(20,42,110,.5); }
+.header-right > .el-button { width:36px; height:36px; padding:0; background:#f4f6fb; border-color:#e1e6f0; color:#53627b; box-shadow:0 3px 8px rgba(38,58,96,.08); }
+.header-right > .el-button:hover { background:#e8efff; border-color:#b9ccff; color:var(--primary); }
+.user-info { gap:8px; min-height:38px; padding:4px 9px; border:1px solid transparent; }
+.user-info:hover { border-color:#dbe4f4; box-shadow:0 3px 10px rgba(38,58,96,.08); }
+.username { color:#4b5870; font-weight:650; }
+:global(.dark) .header-right > .el-button { background:#252a32; border-color:#3a414d; color:#c7d0df; box-shadow:0 3px 10px rgba(0,0,0,.18); }
+:global(.dark) .header-right > .el-button:hover { background:#2a303a; border-color:#52617a; color:#b7c5ff; }
+:global(.dark) .user-info { border-color:transparent; color:#d5dbe5; }
+:global(.dark) .user-info:hover { background:#2a303a; border-color:#3a414d; }
+:global(.dark) .username { color:#d5dbe5; }
 </style>

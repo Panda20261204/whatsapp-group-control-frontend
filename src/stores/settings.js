@@ -7,6 +7,8 @@ const defaults = {
   colorWeak: false,
   showLogo: true,
   menuPosition: 'left',
+  menuCollapsed: false,
+  menuPinned: true,
 }
 
 export const useSettingsStore = defineStore('ui-settings', {
@@ -18,6 +20,9 @@ export const useSettingsStore = defineStore('ui-settings', {
       document.documentElement.classList.toggle('gray-mode', this.gray)
       document.documentElement.classList.toggle('color-weak-mode', this.colorWeak)
       document.documentElement.style.setProperty('--primary', this.primary)
+      document.documentElement.style.setProperty('--brand', this.primary)
+      document.documentElement.style.setProperty('--brand-dark', this.primary)
+      document.documentElement.style.setProperty('--primary-light', `${this.primary}18`)
       localStorage.setItem('ui-settings', JSON.stringify(this.$state))
     },
     reset() {
