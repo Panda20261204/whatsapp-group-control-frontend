@@ -39,6 +39,12 @@ watch(() => settings.$state, () => settings.apply(), { deep: true, immediate: tr
           <label><span><b>品牌标识</b><small>显示侧栏品牌</small></span><el-switch v-model="settings.showLogo" /></label>
         </div>
       </section>
+      <section class="settings-card compact">
+        <div class="setting-heading"><span><el-icon><Menu /></el-icon></span><div><h3>菜单布局</h3><p>选择菜单显示位置</p></div></div>
+        <div class="layout-options">
+          <button v-for="item in [{label:'左侧菜单',value:'left',icon:'DArrowLeft'},{label:'顶部菜单',value:'top',icon:'DArrowUp'},{label:'右侧菜单',value:'right',icon:'DArrowRight'}]" :key="item.value" :class="{active:settings.menuPosition===item.value}" @click="settings.menuPosition=item.value"><el-icon><component :is="item.icon" /></el-icon><b>{{ item.label }}</b><small v-if="settings.menuPosition===item.value"><el-icon><Check /></el-icon></small></button>
+        </div>
+      </section>
     </div>
     <template #footer><div class="settings-footer"><span><el-icon><InfoFilled /></el-icon>设置会自动保存</span><el-button @click="settings.reset"><el-icon><RefreshLeft /></el-icon>恢复默认</el-button></div></template>
   </el-drawer>
@@ -49,6 +55,7 @@ watch(() => settings.$state, () => settings.apply(), { deep: true, immediate: tr
 .settings-title > span, .setting-heading > span { display:grid; place-items:center; width:38px; height:38px; border-radius:11px; background:#eef1ff; color:var(--primary); font-size:19px; }
 .settings-title h2 { margin:0; font-size:20px; }.settings-title p, .setting-heading p { margin:4px 0 0; color:#969ca8; font-size:12px; }
 .settings-body { display:flex; flex-direction:column; gap:16px; }.settings-card { padding:18px; border:1px solid #e8eaf0; border-radius:16px; }.setting-heading { display:flex; gap:11px; align-items:center; margin-bottom:17px; }.setting-heading h3 { margin:0; font-size:15px; }.theme-options { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }.theme-options button { position:relative; display:flex; flex-direction:column; align-items:center; gap:7px; padding:13px 6px; border:1px solid #e5e7ed; border-radius:10px; background:#fff; color:#687083; cursor:pointer; }.theme-options button.active { color:var(--primary); border-color:var(--primary); background:#f4f6ff; }.theme-options small { position:absolute; right:7px; top:6px; }.color-list { display:flex; flex-wrap:wrap; gap:13px; }.color-list button { width:30px; height:30px; border:0; border-radius:8px; color:#fff; display:grid; place-items:center; cursor:pointer; }.color-list button.active { box-shadow:0 0 0 3px #fff,0 0 0 5px currentColor; }.switch-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px 18px; }.switch-grid label { display:flex; align-items:center; justify-content:space-between; padding:10px 0; }.switch-grid b, .switch-grid small { display:block; }.switch-grid b { font-size:13px; }.switch-grid small { margin-top:3px; color:#969ca8; font-size:11px; }.settings-footer { display:flex; align-items:center; justify-content:space-between; color:#969ca8; font-size:12px; }.settings-footer span { display:flex; align-items:center; gap:5px; }
+.layout-options { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }.layout-options button { position:relative; display:flex; flex-direction:column; align-items:center; gap:7px; padding:12px 5px; border:1px solid #e5e7ed; border-radius:10px; background:#fff; color:#687083; cursor:pointer; }.layout-options button.active { color:var(--primary); border-color:var(--primary); background:#f4f6ff; }.layout-options small { position:absolute; right:7px; top:6px; }
 :global(.dark) .settings-title h2, :global(.dark) .setting-heading h3 { color:#e5e7eb; }
 :global(.dark) .settings-title p, :global(.dark) .setting-heading p, :global(.dark) .switch-grid small { color:#9aa3b2; }
 :global(.dark) .settings-title > span, :global(.dark) .setting-heading > span { background:#2b3454; }
@@ -56,4 +63,6 @@ watch(() => settings.$state, () => settings.apply(), { deep: true, immediate: tr
 :global(.dark) .theme-options button { background:#252a32; border-color:#3a414d; color:#c7ccd6; }
 :global(.dark) .theme-options button.active { background:#303b63; color:#b7c5ff; border-color:var(--primary); }
 :global(.dark) .color-list button.active { box-shadow:0 0 0 3px #202329,0 0 0 5px currentColor; }
+:global(.dark) .layout-options button { background:#252a32; border-color:#3a414d; color:#c7ccd6; }
+:global(.dark) .layout-options button.active { background:#303b63; color:#b7c5ff; border-color:var(--primary); }
 </style>

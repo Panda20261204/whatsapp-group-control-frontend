@@ -6,6 +6,7 @@ const defaults = {
   gray: false,
   colorWeak: false,
   showLogo: true,
+  menuPosition: 'left',
 }
 
 export const useSettingsStore = defineStore('ui-settings', {

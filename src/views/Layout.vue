@@ -1,5 +1,5 @@
 <template>
-  <el-container class="layout-container">
+  <el-container class="layout-container" :class="`menu-position-${settings.menuPosition}`">
     <el-aside width="244px" class="sidebar">
       <div v-if="settings.showLogo" class="logo">
         <span class="brand-icon"><img src="/linknums.svg" alt="GeekWS" /></span>
