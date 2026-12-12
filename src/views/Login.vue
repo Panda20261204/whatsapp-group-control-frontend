@@ -159,7 +159,7 @@ const handleLogin = async () => {
         localStorage.removeItem('remembered-login')
       }
       ElMessage.success('登录成功')
-      router.push('/')
+      router.push('/dashboard')
     } else {
       resetTurnstile()
       ElMessage.error(result.message || '登录失败')

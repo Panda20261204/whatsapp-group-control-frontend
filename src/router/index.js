@@ -276,6 +276,13 @@ const routes = [
       },
     ],
   },
+  // 未匹配到后台路由时展示自定义 404 页面
+  {
+    path: "/:pathMatch(.*)*",
+    name: "NotFound",
+    component: () => import("@/views/NotFound.vue"),
+    meta: { title: "页面不存在" },
+  },
 ];
 
 const router = createRouter({

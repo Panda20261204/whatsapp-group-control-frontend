@@ -426,7 +426,8 @@ const handleCommand = async (command) => {
 .layout-container.menu-position-top .menu { display:flex; align-items:center; min-width:max-content; }
 .layout-container.menu-position-top .menu > .el-sub-menu > .el-sub-menu__title { position:relative; display:flex; align-items:center; gap:0; margin:3px 6px; padding:0 30px 0 10px !important; }
 .layout-container.menu-position-top .menu > .el-sub-menu > .el-sub-menu__title .menu-flat-icon { margin-right:8px; }
-.layout-container.menu-position-top .menu > .el-sub-menu > .el-sub-menu__title .el-sub-menu__icon-arrow { display:block !important; top:50%; right:10px; margin-top:-6px; }
+.layout-container.menu-position-top .menu > .el-sub-menu > .el-sub-menu__title .el-sub-menu__icon-arrow { display:inline-flex !important; visibility:visible !important; opacity:1 !important; position:absolute !important; top:50%; right:9px; width:14px; height:14px; margin-top:-7px; align-items:center; justify-content:center; color:currentColor !important; }
+.layout-container.menu-position-top .menu > .el-sub-menu.is-opened > .el-sub-menu__title .el-sub-menu__icon-arrow { transform:rotateZ(180deg); }
 .layout-container.menu-position-top > .el-container { height:calc(100vh - 78px); }
 :global(.dark) .sidebar-tools .el-button { color:#9aa3b2; }
 :global(.dark) .sidebar-tools .el-button:hover { background:#2a303a; color:#b7c5ff; }
