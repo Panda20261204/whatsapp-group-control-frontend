@@ -42,7 +42,7 @@ watch(() => settings.$state, () => settings.apply(), { deep: true, immediate: tr
       <section class="settings-card compact">
         <div class="setting-heading"><span><el-icon><Menu /></el-icon></span><div><h3>菜单布局</h3><p>选择菜单显示位置</p></div></div>
         <div class="layout-options">
-          <button v-for="item in [{label:'左侧菜单',value:'left',icon:'DArrowLeft'},{label:'顶部菜单',value:'top',icon:'DArrowUp'},{label:'右侧菜单',value:'right',icon:'DArrowRight'}]" :key="item.value" :class="{active:settings.menuPosition===item.value}" @click="settings.menuPosition=item.value"><el-icon><component :is="item.icon" /></el-icon><b>{{ item.label }}</b><small v-if="settings.menuPosition===item.value"><el-icon><Check /></el-icon></small></button>
+          <button v-for="item in [{label:'左侧菜单',value:'left',icon:'DArrowLeft'},{label:'顶部菜单',value:'top',icon:'DArrowUp'}]" :key="item.value" :class="{active:settings.menuPosition===item.value}" @click="settings.menuPosition=item.value"><el-icon><component :is="item.icon" /></el-icon><b>{{ item.label }}</b><small v-if="settings.menuPosition===item.value"><el-icon><Check /></el-icon></small></button>
         </div>
       </section>
     </div>

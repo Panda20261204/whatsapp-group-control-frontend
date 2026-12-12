@@ -9,9 +9,10 @@ const defaults = {
   menuPosition: 'left',
   menuCollapsed: false,
 }
+const savedSettings = JSON.parse(localStorage.getItem('ui-settings') || '{}')
 
 export const useSettingsStore = defineStore('ui-settings', {
-  state: () => ({ ...defaults, ...JSON.parse(localStorage.getItem('ui-settings') || '{}') }),
+  state: () => ({ ...defaults, ...savedSettings, menuPosition: savedSettings.menuPosition === 'top' ? 'top' : 'left' }),
   actions: {
     apply() {
       const dark = this.theme === 'dark' || (this.theme === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches)

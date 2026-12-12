@@ -213,8 +213,6 @@ html.gray-mode.color-weak-mode { filter: grayscale(1) saturate(.78); }
 .dark .dashboard .chat-metrics span { color:#aeb7c6 !important; }
 
 /* 菜单布局切换 */
-.menu-position-right .sidebar { left:auto !important; right:0; }
-.menu-position-right > .el-container { margin-left:0 !important; margin-right:244px; width:calc(100% - 244px); }
 .menu-position-top { flex-direction:column; }
 .menu-position-top .sidebar { position:relative; inset:auto; width:100% !important; height:92px; flex:0 0 92px; padding:12px 20px 8px; border-right:0; border-bottom:1px solid var(--line); }
 .menu-position-top .logo { display:flex; padding:0 8px 8px; }
