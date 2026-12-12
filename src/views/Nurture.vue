@@ -35,7 +35,7 @@
 
         <el-table v-if="executionMode === 'device'" :data="dailyTaskRows" v-loading="loading" border>
             <el-table-column prop="day" label="注册第几天" min-width="120" align="center"><template #default="{ row }">第 {{ row.day }} 天</template></el-table-column>
-            <el-table-column label="参与账号" min-width="110" align="center"><template #default="{ row }"><el-button link type="primary" @click="openDailyParticipants(row)">{{ getParticipantCount(row) }}</el-button></template></el-table-column>
+            <el-table-column label="注册账号数" min-width="120" align="center"><template #default="{ row }"><el-button link type="primary" @click="openDailyParticipants(row)">{{ dailyAccountCount(row) }}</el-button></template></el-table-column>
             <el-table-column label="状态" min-width="100" align="center"><template #default="{ row }"><el-tag :type="row.daily.enabled ? 'success' : 'info'" size="small">{{ row.daily.enabled ? '开启' : '关闭' }}</el-tag></template></el-table-column>
             <el-table-column label="每账号最多匹配" min-width="150" align="center"><template #default="{ row }">{{ row.daily.maxPairsPerAccount || '不限' }}</template></el-table-column>
             <el-table-column label="发送间隔（秒）" min-width="150" align="center"><template #default="{ row }">{{ row.daily.sendMinDelay || row.daily.minDelay }}~{{ row.daily.sendMaxDelay || row.daily.maxDelay }}</template></el-table-column>
@@ -821,7 +821,7 @@ const dailyTaskRows = computed(() => {
         ? task.dailyConfigs
         : makeDefaultDailyConfigs()
     const rows = task
-        ? configs.map(daily => ({ ...task, day: daily.day, daily }))
+        ? configs.map(daily => ({ ...task, day: daily.day, daily, newAccounts: task.registrationDayAccounts?.[daily.day] || task.registrationDayAccounts?.[String(daily.day)] || [] }))
         : []
     if (filterStatus.value === 'enabled') return rows.filter(row => row.daily.enabled)
     if (filterStatus.value === 'disabled') return rows.filter(row => !row.daily.enabled)
@@ -839,6 +839,7 @@ const makeDefaultDailyConfigs = () => Array.from({ length: 30 }, (_, index) => (
     replyMaxDelay: 60
 }))
 const getParticipantCount = row => new Set([...(row.nurtureAccounts || []), ...(row.newAccounts || [])]).size
+const dailyAccountCount = row => Number(row.registrationDayCounts?.[row.day] ?? row.registrationDayCounts?.[String(row.day)] ?? row.newAccounts?.length ?? 0)
 const isDailyParticipantOutgoing = message => message.fromAccount === dailyParticipants.value?.nurtureAccounts?.[0]
 const getDailyParticipantStatusIcon = status => ({ failed: '!', sent: '✓', delivered: '✓✓', read: '✓✓' }[status] || '✓')
 const getDailyParticipantStatusLabel = status => ({ failed: '发送失败', sent: '发送成功', delivered: '送达成功', read: '已读' }[status] || '发送成功')

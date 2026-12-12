@@ -37,7 +37,7 @@
         <template #default="{ row }">第 {{ row.day }} 天</template>
       </el-table-column>
       <el-table-column label="参与WS号码" min-width="130" align="center">
-        <template #default="{ row }"><el-button link type="primary" @click="showDailyAccounts(row)">{{ row.accounts.length }} 个</el-button></template>
+        <template #default="{ row }"><el-button link type="primary" @click="showDailyAccounts(row)">{{ dailyAccountCount(row) }} 个</el-button></template>
       </el-table-column>
       <el-table-column label="状态" min-width="100" align="center">
         <template #default="{ row }"><el-tag :type="row.daily.enabled ? 'success' : 'info'" size="small">{{ row.daily.enabled ? '开启' : '关闭' }}</el-tag></template>
@@ -983,13 +983,15 @@ const dailyTaskRows = computed(() => {
     ...task,
     day: daily.day,
     daily,
-    accounts: Array.isArray(task.accounts) ? task.accounts : []
+    accounts: task.registrationDayAccounts?.[daily.day] || task.registrationDayAccounts?.[String(daily.day)] || []
     }))
   )
   if (filterStatus.value === 'enabled') return rows.filter(row => row.daily.enabled)
   if (filterStatus.value === 'disabled') return rows.filter(row => !row.daily.enabled)
   return rows
 })
+
+const dailyAccountCount = row => Number(row.registrationDayCounts?.[row.day] ?? row.registrationDayCounts?.[String(row.day)] ?? row.accounts?.length ?? 0)
 
 const normalDeviceCountByContainer = computed(() => allAccounts.value.reduce((result, item) => {
   if (item.wsStatus === 'normal' && item.environmentStatus === 'valid' && item.containerNumber) {
