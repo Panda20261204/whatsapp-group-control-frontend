@@ -35,11 +35,11 @@
 
         <el-table v-if="executionMode === 'device'" :data="dailyTaskRows" v-loading="loading" border>
             <el-table-column prop="day" label="注册第几天" min-width="120" align="center"><template #default="{ row }">第 {{ row.day }} 天</template></el-table-column>
+            <el-table-column label="参与账号" min-width="110" align="center"><template #default="{ row }"><el-button link type="primary" @click="openDailyParticipants(row)">{{ getParticipantCount(row) }}</el-button></template></el-table-column>
             <el-table-column label="状态" min-width="100" align="center"><template #default="{ row }"><el-tag :type="row.daily.enabled ? 'success' : 'info'" size="small">{{ row.daily.enabled ? '开启' : '关闭' }}</el-tag></template></el-table-column>
             <el-table-column label="每账号最多匹配" min-width="150" align="center"><template #default="{ row }">{{ row.daily.maxPairsPerAccount || '不限' }}</template></el-table-column>
             <el-table-column label="发送间隔（秒）" min-width="150" align="center"><template #default="{ row }">{{ row.daily.sendMinDelay || row.daily.minDelay }}~{{ row.daily.sendMaxDelay || row.daily.maxDelay }}</template></el-table-column>
             <el-table-column label="回复间隔（秒）" min-width="150" align="center"><template #default="{ row }">{{ row.daily.replyMinDelay || row.daily.minDelay }}~{{ row.daily.replyMaxDelay || row.daily.maxDelay }}</template></el-table-column>
-            <el-table-column label="参与账号" min-width="110" align="center"><template #default="{ row }"><el-button link type="primary" @click="openDailyParticipants(row)">{{ getParticipantCount(row) }}</el-button></template></el-table-column>
             <el-table-column label="操作" min-width="220" fixed="right"><template #default="{ row }"><el-button size="small" :type="row.daily.enabled ? 'warning' : 'success'" @click="toggleDailyConfig(row)">{{ row.daily.enabled ? '关闭' : '开启' }}</el-button><el-button v-if="!row.daily.enabled" size="small" type="primary" plain @click="openDailyEdit(row)">编辑</el-button></template></el-table-column>
         </el-table>
         <el-table v-else :data="tasks" v-loading="loading" border>
@@ -138,15 +138,10 @@
             <template #footer><el-button @click="dailyEditVisible = false">取消</el-button><el-button type="primary" :loading="dailySaving" @click="saveDailyEdit">保存</el-button></template>
         </el-dialog>
 
-        <el-dialog v-model="dailyParticipantsVisible" title="参与账号与聊天内容" width="900px">
-            <div v-loading="dailyParticipantsLoading">
-                <el-descriptions :column="2" border size="small">
-                    <el-descriptions-item label="养号账号">{{ dailyParticipants.nurtureAccounts?.length || 0 }} 个</el-descriptions-item>
-                    <el-descriptions-item label="新号账号">{{ dailyParticipants.newAccounts?.length || 0 }} 个</el-descriptions-item>
-                </el-descriptions>
-                <div class="participant-section"><div class="participant-title">养号账号</div><div class="participant-tags"><el-tag v-for="account in dailyParticipants.nurtureAccounts" :key="`n-${account}`" size="small">{{ account }}</el-tag><span v-if="!dailyParticipants.nurtureAccounts?.length">暂无</span></div></div>
-                <div class="participant-section"><div class="participant-title">新号账号</div><div class="participant-tags"><el-tag v-for="account in dailyParticipants.newAccounts" :key="`n-${account}`" type="warning" size="small">{{ account }}</el-tag><span v-if="!dailyParticipants.newAccounts?.length">暂无</span></div></div>
-                <div class="participant-section"><div class="participant-title">聊天内容</div><el-table :data="dailyParticipantMessages" border size="small" max-height="360"><el-table-column prop="fromAccount" label="发送方" width="150" /><el-table-column prop="toAccount" label="接收方" width="150" /><el-table-column prop="content" label="消息内容" min-width="300" show-overflow-tooltip /><el-table-column prop="status" label="状态" width="90" /></el-table><el-empty v-if="!dailyParticipantMessages.length" description="暂无聊天内容" /></div>
+        <el-dialog v-model="dailyParticipantsVisible" title="参与账号与聊天内容" width="980px">
+            <div v-loading="dailyParticipantsLoading" class="daily-participant-layout">
+                <aside class="daily-participant-accounts"><div class="participant-title">参与账号</div><div class="participant-count">养号 {{ dailyParticipants.nurtureAccounts?.length || 0 }} · 新号 {{ dailyParticipants.newAccounts?.length || 0 }}</div><div class="participant-tags"><el-tag v-for="account in dailyParticipants.nurtureAccounts" :key="`n-${account}`" size="small">{{ account }}</el-tag><el-tag v-for="account in dailyParticipants.newAccounts" :key="`new-${account}`" type="warning" size="small">{{ account }}</el-tag><span v-if="!dailyParticipants.nurtureAccounts?.length && !dailyParticipants.newAccounts?.length">暂无</span></div></aside>
+                <section class="daily-participant-chat"><div class="participant-title">WhatsApp 聊天</div><div v-if="dailyParticipantMessages.length" class="daily-participant-whatsapp"><div v-for="message in dailyParticipantMessages" :key="message.id" class="daily-participant-message" :class="isDailyParticipantOutgoing(message) ? 'is-outgoing' : 'is-incoming'"><div class="daily-participant-bubble"><div class="participant-sender">{{ message.fromAccount }}</div><div>{{ message.content }}</div><div class="participant-meta"><span>{{ formatTime(message.sentAt || message.createdAt) }}</span><span v-if="isDailyParticipantOutgoing(message)" :class="`participant-status status-${message.status}`">{{ getDailyParticipantStatusIcon(message.status) }} {{ getDailyParticipantStatusLabel(message.status) }}</span></div></div></div></div><el-empty v-if="!dailyParticipantMessages.length && !dailyParticipantsLoading" description="暂无聊天内容" /></section>
             </div>
         </el-dialog>
 
@@ -844,6 +839,9 @@ const makeDefaultDailyConfigs = () => Array.from({ length: 30 }, (_, index) => (
     replyMaxDelay: 60
 }))
 const getParticipantCount = row => new Set([...(row.nurtureAccounts || []), ...(row.newAccounts || [])]).size
+const isDailyParticipantOutgoing = message => message.fromAccount === dailyParticipants.value?.nurtureAccounts?.[0]
+const getDailyParticipantStatusIcon = status => ({ failed: '!', sent: '✓', delivered: '✓✓', read: '✓✓' }[status] || '✓')
+const getDailyParticipantStatusLabel = status => ({ failed: '发送失败', sent: '发送成功', delivered: '送达成功', read: '已读' }[status] || '发送成功')
 const openDailyParticipants = async row => {
     dailyParticipantsVisible.value = true
     dailyParticipantsLoading.value = true
@@ -1616,4 +1614,22 @@ onBeforeUnmount(() => {
 .message-list::-webkit-scrollbar-thumb:hover {
     background: #a0a4ac;
 }
+
+.daily-participant-layout { display:flex; gap:14px; min-height:430px; }
+.daily-participant-accounts { width:240px; flex:0 0 240px; border:1px solid #e5e6eb; border-radius:8px; padding:12px; background:#fff; }
+.daily-participant-chat { flex:1; min-width:0; border:1px solid #dfe3e8; border-radius:8px; padding:12px; background:#f7f9fa; }
+.participant-title { font-size:14px; font-weight:600; color:#1f2329; margin-bottom:10px; }
+.participant-count { color:#86909c; font-size:12px; margin-bottom:10px; }
+.participant-tags { display:flex; flex-wrap:wrap; gap:8px; max-height:360px; overflow-y:auto; }
+.daily-participant-whatsapp { background:#efeae2; border-radius:8px; padding:14px 12px; max-height:380px; overflow-y:auto; }
+.daily-participant-message { display:flex; margin:6px 0; }
+.daily-participant-message.is-outgoing { justify-content:flex-end; }
+.daily-participant-message.is-incoming { justify-content:flex-start; }
+.daily-participant-bubble { max-width:72%; padding:7px 10px 5px; border-radius:8px; background:#fff; box-shadow:0 1px 1px rgba(0,0,0,.08); color:#111b21; line-height:1.45; word-break:break-word; }
+.daily-participant-message.is-outgoing .daily-participant-bubble { background:#d9fdd3; }
+.participant-sender { color:#667781; font-size:11px; margin-bottom:3px; }
+.participant-meta { display:flex; justify-content:flex-end; gap:6px; color:#667781; font-size:10px; margin-top:3px; }
+.participant-status.status-failed { color:#d93025; }
+.participant-status.status-delivered, .participant-status.status-read { color:#53bdeb; }
+@media (max-width:700px) { .daily-participant-layout { flex-direction:column; } .daily-participant-accounts { width:auto; flex-basis:auto; max-height:150px; overflow-y:auto; } }
 </style>
