@@ -806,52 +806,29 @@
                 {{ currentChatSessionId ? '该会话暂无消息' : '请点击左侧会话查看记录' }}
               </div>
 
-              <div v-for="msg in detailMessages" :key="msg.id" style="margin-bottom:20px;">
+              <div v-for="msg in detailMessages" :key="msg.id" class="detail-message-row">
 
-                <div v-if="msg.isSimulated" style="text-align:center; font-size:12px; color:#999; margin-bottom:10px;">
+                <div v-if="msg.isSimulated" class="detail-simulated-message">
                   -- {{ msg.fromAccount }} 发送了模拟消息 --
                 </div>
 
-                <!-- ✅ 核心修改：通过 fromAccount 和 accountA 对比来决定靠左还是靠右 -->
-                <div v-else class="daily-chat-message" :class="(currentChatSessionInfo && msg.fromAccount === currentChatSessionInfo.accountA) ? 'is-outgoing' : 'is-incoming'" :style="{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: (currentChatSessionInfo && msg.fromAccount === currentChatSessionInfo.accountA) ? 'flex-end' : 'flex-start',
-                  margin: '6px 0'
-                }">
-
-                  <!-- 头部信息 -->
-                  <div
-                    style="font-size:12px; color:#999; margin-bottom:4px; padding: 0 4px; display: flex; align-items: center;">
-
-                    <!-- ✅ 直接显示号码，并加上 A/B 标识 -->
-                    <span :style="{
-                      fontWeight: 600,
-                      marginRight: '8px',
-                      color: (currentChatSessionInfo && msg.fromAccount === currentChatSessionInfo.accountA) ? '#409eff' : '#67c23a'
-                    }">
-                      {{ (currentChatSessionInfo && msg.fromAccount === currentChatSessionInfo.accountA) ? 'A: ' : 'B: '
-                      }}{{ msg.fromAccount }}
-                    </span>
-
-                    <el-tag size="small" style="padding: 0 4px; height: 18px; line-height: 16px;"
-                      :style="{ background: msg.round % 2 === 0 ? '#ecf5ff' : '#f0f9eb', color: msg.round % 2 === 0 ? '#409eff' : '#67c23a' }">
-                      {{ msg.round }}轮{{ msg.roundIndex }}句
-                    </el-tag>
-                  </div>
-
-                  <!-- 气泡本体 -->
+                <div v-else class="daily-chat-message detail-message" :class="(currentChatSessionInfo && msg.fromAccount === currentChatSessionInfo.accountA) ? 'is-outgoing' : 'is-incoming'">
                   <div class="daily-chat-bubble detail-chat-bubble" :class="(currentChatSessionInfo && msg.fromAccount === currentChatSessionInfo.accountA) ? 'is-outgoing' : 'is-incoming'">
-                    {{ msg.content }}
+                    <div class="detail-chat-sender">
+                      <span>{{ (currentChatSessionInfo && msg.fromAccount === currentChatSessionInfo.accountA) ? 'A' : 'B' }}</span>
+                      <span>{{ msg.fromAccount }}</span>
+                      <span v-if="msg.round" class="detail-chat-round">第{{ msg.round }}轮 · {{ msg.roundIndex }}句</span>
+                    </div>
+                    <div class="daily-chat-text">{{ msg.content }}</div>
                     <div class="detail-bubble-meta">
                       <span>{{ formatTime(msg.sentAt || msg.createdAt) }}</span>
                       <span class="daily-chat-status" :class="`status-${msg.status}`">
-                        {{ getMessageStatusIcon(msg.status) }} {{ getMessageStatusLabel(msg.status) }}
+                        {{ getMessageStatusIcon(msg.status) }}
                       </span>
                     </div>
                   </div>
                   <div v-if="msg.status === 'failed'" class="detail-message-error">
-                    {{ msg.errorMsg || msg.errorMessage || '未知失败原因' }}
+                    <span>发送失败</span>：{{ msg.errorMsg || msg.errorMessage || '未知失败原因' }}
                   </div>
                 </div>
               </div>
@@ -2330,13 +2307,53 @@ onBeforeUnmount(() => {
 
 .detail-chat-bubble {
   max-width: min(70%, 520px);
-  padding: 8px 11px 6px;
+  position: relative;
+  padding: 7px 10px 5px;
   border-radius: 8px;
   font-size: 14px;
   line-height: 1.5;
   word-break: break-word;
   box-shadow: 0 1px 1px rgba(0, 0, 0, .12);
   color: #111b21;
+}
+
+.detail-message-row { margin-bottom: 12px; }
+.detail-message {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+.detail-message.is-outgoing { align-items: flex-end; }
+.detail-message.is-incoming { align-items: flex-start; }
+.detail-chat-sender {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  margin: 0 2px 3px;
+  color: #667781;
+  font-size: 11px;
+  line-height: 1.2;
+}
+.detail-message.is-outgoing .detail-chat-sender { color: #4b7f4a; }
+.detail-chat-sender > span:first-child { font-weight: 700; }
+.detail-chat-round { color: #8696a0; font-size: 10px; }
+.detail-chat-bubble::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: 0;
+  height: 0;
+  border-style: solid;
+}
+.detail-chat-bubble.is-incoming::before {
+  left: -6px;
+  border-width: 0 7px 7px 0;
+  border-color: transparent #fff transparent transparent;
+}
+.detail-chat-bubble.is-outgoing::before {
+  right: -6px;
+  border-width: 7px 0 0 7px;
+  border-color: transparent transparent transparent #d9fdd3;
 }
 
 .detail-chat-bubble.is-outgoing {
@@ -2371,11 +2388,21 @@ onBeforeUnmount(() => {
 
 .detail-message-error {
   max-width: min(70%, 520px);
-  margin-top: 3px;
+  margin-top: 4px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: rgba(211, 47, 47, .1);
   color: #d93025;
   font-size: 11px;
-  text-align: right;
+  text-align: left;
   word-break: break-word;
+}
+.detail-message.is-outgoing .detail-message-error { text-align: right; }
+.detail-simulated-message {
+  margin: 2px 0 12px;
+  color: #8696a0;
+  font-size: 11px;
+  text-align: center;
 }
 
 .daily-chat-layout {
