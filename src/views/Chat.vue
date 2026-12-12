@@ -1789,13 +1789,22 @@ const handleSaveDailyConfigs = async () => {
     ElMessage.warning(`第 ${invalidDaily.day} 天的范围配置无效`)
     return
   }
-  if (createForm.pairIntervalMin < 1 || createForm.pairIntervalMax < createForm.pairIntervalMin) {
+  const minRounds = Number(createForm.minRounds)
+  const maxRounds = Number(createForm.maxRounds)
+  const maxConcurrent = Number(createForm.maxConcurrent)
+  const pairIntervalMin = Number(createForm.pairIntervalMin)
+  const pairIntervalMax = Number(createForm.pairIntervalMax)
+  if (!Number.isFinite(minRounds) || !Number.isFinite(maxRounds) || !Number.isFinite(maxConcurrent) || minRounds < 1 || maxRounds < minRounds || maxConcurrent < 1) {
+    ElMessage.warning('全局对话轮数或最大并发配置无效')
+    return
+  }
+  if (!Number.isFinite(pairIntervalMin) || !Number.isFinite(pairIntervalMax) || pairIntervalMin < 1 || pairIntervalMax < pairIntervalMin) {
     ElMessage.warning('全局配对间隔范围无效')
     return
   }
   creating.value = true
   try {
-    const res = await api.put(`/chat/tasks/${editingTaskId.value}/daily-configs`, { dailyConfigs: createForm.dailyConfigs, language: createForm.language, minRounds: createForm.minRounds, maxRounds: createForm.maxRounds, maxConcurrent: createForm.maxConcurrent, pairIntervalMin: createForm.pairIntervalMin, pairIntervalMax: createForm.pairIntervalMax })
+    const res = await api.put(`/chat/tasks/${editingTaskId.value}/daily-configs`, { dailyConfigs: createForm.dailyConfigs, language: createForm.language, minRounds, maxRounds, maxConcurrent, pairIntervalMin, pairIntervalMax })
     if (res.code === 0) {
       ElMessage.success('每日配置已保存')
       showCreateDialog.value = false
