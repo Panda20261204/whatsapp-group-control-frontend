@@ -15,7 +15,6 @@
             <template #title>
               <MenuIcon :icon="group.icon" :color="group.color" />
               <span>{{ group.title }}</span>
-              <el-icon v-if="settings.menuPosition === 'top'" class="top-menu-arrow"><ArrowDown /></el-icon>
             </template>
             <template v-for="item in group.items" :key="item.path || item.key">
               <el-menu-item v-if="!item.children" :index="'/' + item.path">
@@ -423,13 +422,11 @@ const handleCommand = async (command) => {
 .layout-container.menu-position-left.menu-collapsed .menu :deep(.el-menu-item .el-icon), .layout-container.menu-position-left.menu-collapsed .menu :deep(.el-sub-menu__title .el-icon) { margin-right:0; }
 .layout-container.menu-position-top .sidebar { height:78px; flex:0 0 78px; padding:10px 20px; display:flex; flex-direction:row; align-items:center; gap:20px; }
 .layout-container.menu-position-top .logo { flex:0 0 auto; padding:0; }
-.layout-container.menu-position-top .menu-wrapper { flex:1; min-width:0; overflow-x:auto; overflow-y:hidden; display:flex; justify-content:flex-end; }
-.layout-container.menu-position-top .menu { display:flex; align-items:center; justify-content:flex-end; min-width:max-content; }
-.layout-container.menu-position-top .menu > .el-sub-menu > .el-sub-menu__title { display:flex; align-items:center; gap:0; margin:3px 6px; padding:0 10px !important; }
+.layout-container.menu-position-top .menu-wrapper { flex:1; min-width:0; overflow-x:auto; overflow-y:hidden; }
+.layout-container.menu-position-top .menu { display:flex; align-items:center; min-width:max-content; }
+.layout-container.menu-position-top .menu > .el-sub-menu > .el-sub-menu__title { position:relative; display:flex; align-items:center; gap:0; margin:3px 6px; padding:0 30px 0 10px !important; }
 .layout-container.menu-position-top .menu > .el-sub-menu > .el-sub-menu__title .menu-flat-icon { margin-right:8px; }
-.layout-container.menu-position-top .menu > .el-sub-menu > .el-sub-menu__title .el-sub-menu__icon-arrow { display:none !important; }
-.layout-container.menu-position-top .menu > .el-sub-menu > .el-sub-menu__title .top-menu-arrow { display:inline-flex; flex:0 0 14px; width:14px; height:14px; margin-left:auto; color:currentColor; transform:rotateZ(0deg) !important; transform-origin:center; transition:transform .2s ease; }
-.layout-container.menu-position-top .menu > .el-sub-menu.is-opened > .el-sub-menu__title .top-menu-arrow { transform:rotateZ(180deg) !important; }
+.layout-container.menu-position-top .menu :deep(> .el-sub-menu > .el-sub-menu__title .el-sub-menu__icon-arrow) { display:inline-flex !important; visibility:visible !important; opacity:1 !important; position:absolute; top:50%; right:9px; width:14px; height:14px; margin-top:-7px; color:currentColor !important; }
 .layout-container.menu-position-top > .el-container { height:calc(100vh - 78px); }
 :global(.dark) .sidebar-tools .el-button { color:#9aa3b2; }
 :global(.dark) .sidebar-tools .el-button:hover { background:#2a303a; color:#b7c5ff; }
