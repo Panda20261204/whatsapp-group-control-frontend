@@ -152,10 +152,10 @@
       <div v-loading="dailyAccountsLoading" class="daily-chat-layout">
         <aside class="daily-chat-participants">
           <div class="daily-chat-panel-title">参与号码</div>
-          <div v-if="dailyAccountsRow?.accounts?.length" class="daily-accounts-list">
-            <el-tag v-for="account in dailyAccountsRow.accounts" :key="account" size="small" effect="plain">{{ account }}</el-tag>
+          <div v-if="dailyChatPairs.length" class="daily-chat-pairs">
+            <div v-for="pair in dailyChatPairs" :key="pair.id" class="daily-chat-pair"><el-tag size="small">{{ pair.accountA }}</el-tag><span>↔</span><el-tag type="warning" size="small">{{ pair.accountB }}</el-tag></div>
           </div>
-          <el-empty v-else description="暂无参与号码" :image-size="70" />
+          <el-empty v-else description="暂无配对" :image-size="70" />
         </aside>
         <section class="daily-chat-panel">
           <div class="daily-chat-panel-title">WhatsApp 聊天</div>
@@ -972,6 +972,7 @@ const dailyAccountsVisible = ref(false)
 const dailyAccountsRow = ref(null)
 const dailyAccountsLoading = ref(false)
 const dailyChatMessages = ref([])
+const dailyChatPairs = ref([])
 const dailyEditVisible = ref(false)
 const dailySaving = ref(false)
 const dailyEditForm = reactive({ taskId: '', day: 0, maxPairsPerAccount: 0, maxRepeatPairs: 0, minDelay: 3, maxDelay: 60 })
@@ -1002,11 +1003,15 @@ const containerNormalCount = item => normalDeviceCountByContainer.value[item?.co
 const showDailyAccounts = async row => {
   dailyAccountsRow.value = row
   dailyChatMessages.value = []
+  dailyChatPairs.value = []
   dailyAccountsVisible.value = true
   dailyAccountsLoading.value = true
   try {
     const res = await api.get(`/chat/tasks/${row.id}`, { params: { page: 1, page_size: 1000 } })
-    if (res.code === 0) dailyChatMessages.value = res.data?.messages || []
+    if (res.code === 0) {
+      dailyChatMessages.value = res.data?.messages || []
+      dailyChatPairs.value = res.data?.sessions || []
+    }
   } catch (error) {
     ElMessage.error(error.message || '获取聊天内容失败')
   } finally {
@@ -2210,6 +2215,9 @@ onBeforeUnmount(() => {
   font-weight: 600;
   margin-bottom: 10px;
 }
+
+.daily-chat-pairs { display:flex; flex-direction:column; gap:8px; max-height:360px; overflow-y:auto; }
+.daily-chat-pair { display:flex; align-items:center; gap:5px; font-size:12px; }
 
 .daily-chat-message {
   display: flex;

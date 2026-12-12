@@ -140,7 +140,7 @@
 
         <el-dialog v-model="dailyParticipantsVisible" title="参与账号与聊天内容" width="980px">
             <div v-loading="dailyParticipantsLoading" class="daily-participant-layout">
-                <aside class="daily-participant-accounts"><div class="participant-title">参与账号</div><div class="participant-count">养号 {{ dailyParticipants.nurtureAccounts?.length || 0 }} · 新号 {{ dailyParticipants.newAccounts?.length || 0 }}</div><div class="participant-tags"><el-tag v-for="account in dailyParticipants.nurtureAccounts" :key="`n-${account}`" size="small">{{ account }}</el-tag><el-tag v-for="account in dailyParticipants.newAccounts" :key="`new-${account}`" type="warning" size="small">{{ account }}</el-tag><span v-if="!dailyParticipants.nurtureAccounts?.length && !dailyParticipants.newAccounts?.length">暂无</span></div></aside>
+                <aside class="daily-participant-accounts"><div class="participant-title">参与配对</div><div class="participant-count">共 {{ dailyParticipants.sessions?.length || 0 }} 对</div><div class="participant-pairs"><div v-for="session in dailyParticipants.sessions" :key="session.id" class="participant-pair"><el-tag size="small">{{ session.nurtureAcc }}</el-tag><span>↔</span><el-tag type="warning" size="small">{{ session.newAcc }}</el-tag></div><span v-if="!dailyParticipants.sessions?.length">暂无配对</span></div></aside>
                 <section class="daily-participant-chat"><div class="participant-title">WhatsApp 聊天</div><div v-if="dailyParticipantMessages.length" class="daily-participant-whatsapp"><div v-for="message in dailyParticipantMessages" :key="message.id" class="daily-participant-message" :class="isDailyParticipantOutgoing(message) ? 'is-outgoing' : 'is-incoming'"><div class="daily-participant-bubble"><div class="participant-sender">{{ message.fromAccount }}</div><div>{{ message.content }}</div><div class="participant-meta"><span>{{ formatTime(message.sentAt || message.createdAt) }}</span><span v-if="isDailyParticipantOutgoing(message)" :class="`participant-status status-${message.status}`">{{ getDailyParticipantStatusIcon(message.status) }} {{ getDailyParticipantStatusLabel(message.status) }}</span></div></div></div></div><el-empty v-if="!dailyParticipantMessages.length && !dailyParticipantsLoading" description="暂无聊天内容" /></section>
             </div>
         </el-dialog>
@@ -810,7 +810,7 @@ const dailyGlobalVisible = ref(false)
 const dailyEditVisible = ref(false)
 const dailyParticipantsVisible = ref(false)
 const dailyParticipantsLoading = ref(false)
-const dailyParticipants = ref({ nurtureAccounts: [], newAccounts: [] })
+const dailyParticipants = ref({ nurtureAccounts: [], newAccounts: [], sessions: [] })
 const dailyParticipantMessages = ref([])
 const dailySaving = ref(false)
 const dailyGlobalForm = reactive({ taskId: '', nurtureGroups: [], language: 'zh', minRounds: 2, maxRounds: 6, maxConcurrent: 2 })
@@ -845,14 +845,15 @@ const getDailyParticipantStatusLabel = status => ({ failed: '发送失败', sent
 const openDailyParticipants = async row => {
     dailyParticipantsVisible.value = true
     dailyParticipantsLoading.value = true
-    dailyParticipants.value = { nurtureAccounts: row.nurtureAccounts || [], newAccounts: row.newAccounts || [] }
+    dailyParticipants.value = { nurtureAccounts: row.nurtureAccounts || [], newAccounts: row.newAccounts || [], sessions: [] }
     dailyParticipantMessages.value = []
     try {
         const res = await api.get(`/nurture/tasks/${row.id}/daily/${row.day}/participants`)
         if (res.code === 0) {
             dailyParticipants.value = {
                 nurtureAccounts: res.data?.task?.nurtureAccounts || row.nurtureAccounts || [],
-                newAccounts: res.data?.task?.newAccounts || row.newAccounts || []
+                newAccounts: res.data?.task?.newAccounts || row.newAccounts || [],
+                sessions: res.data?.sessions || []
             }
             dailyParticipantMessages.value = res.data?.messages || []
         }
@@ -1621,6 +1622,8 @@ onBeforeUnmount(() => {
 .participant-title { font-size:14px; font-weight:600; color:#1f2329; margin-bottom:10px; }
 .participant-count { color:#86909c; font-size:12px; margin-bottom:10px; }
 .participant-tags { display:flex; flex-wrap:wrap; gap:8px; max-height:360px; overflow-y:auto; }
+.participant-pairs { display:flex; flex-direction:column; gap:8px; max-height:360px; overflow-y:auto; }
+.participant-pair { display:flex; align-items:center; gap:5px; font-size:12px; }
 .daily-participant-whatsapp { background:#efeae2; border-radius:8px; padding:14px 12px; max-height:380px; overflow-y:auto; }
 .daily-participant-message { display:flex; margin:6px 0; }
 .daily-participant-message.is-outgoing { justify-content:flex-end; }
