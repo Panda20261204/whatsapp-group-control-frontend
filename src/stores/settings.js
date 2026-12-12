@@ -8,7 +8,6 @@ const defaults = {
   showLogo: true,
   menuPosition: 'left',
   menuCollapsed: false,
-  menuPinned: true,
 }
 
 export const useSettingsStore = defineStore('ui-settings', {

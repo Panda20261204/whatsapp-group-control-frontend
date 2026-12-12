@@ -1,13 +1,12 @@
 <template>
   <el-container class="layout-container" :class="[`menu-position-${settings.menuPosition}`, { 'menu-collapsed': isLeftLayout && settings.menuCollapsed }]">
-    <el-aside :width="sidebarWidth" class="sidebar" :class="{ 'is-collapsed': isLeftLayout && settings.menuCollapsed, 'is-unpinned': isLeftLayout && !settings.menuPinned }">
+    <el-aside :width="sidebarWidth" class="sidebar" :class="{ 'is-collapsed': isLeftLayout && settings.menuCollapsed }">
       <div v-if="settings.showLogo" class="logo">
         <span class="brand-icon"><img src="/linknums.svg" alt="GeekWS" /></span>
         <b>GeekWS<small>管理后台</small></b>
       </div>
       <div v-if="isLeftLayout" class="sidebar-tools">
         <el-button text circle :title="settings.menuCollapsed ? '展开菜单' : '折叠菜单'" @click="settings.menuCollapsed = !settings.menuCollapsed"><el-icon><component :is="settings.menuCollapsed ? Expand : Fold" /></el-icon></el-button>
-        <el-button text circle :title="settings.menuPinned ? '取消固定菜单' : '固定菜单'" @click="settings.menuPinned = !settings.menuPinned"><el-icon><component :is="settings.menuPinned ? Lock : Unlock" /></el-icon></el-button>
       </div>
       <div class="menu-wrapper">
         <el-menu router :collapse="isLeftLayout && settings.menuCollapsed" :collapse-transition="false" :mode="settings.menuPosition === 'top' ? 'horizontal' : 'vertical'" :default-active="$route.path" :default-openeds="openedGroups" class="menu" background-color="transparent" text-color="#687083" active-text-color="#4f6ff2">
@@ -101,7 +100,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { UserFilled, ArrowDown, User, SwitchButton, DataLine, Iphone, ChatDotRound, Promotion, Connection, Setting, FullScreen, Monitor, Close, MoreFilled, Expand, Fold, Lock, Unlock } from '@element-plus/icons-vue'
+import { UserFilled, ArrowDown, User, SwitchButton, DataLine, Iphone, ChatDotRound, Promotion, Connection, Setting, FullScreen, Monitor, Close, MoreFilled, Expand, Fold } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import MenuIcon from '@/components/MenuIcon.vue'
 import SystemSettings from '@/components/SystemSettings.vue'
@@ -114,7 +113,7 @@ const settings = useSettingsStore()
 const settingsVisible = ref(false)
 
 const isLeftLayout = computed(() => settings.menuPosition === 'left')
-const sidebarWidth = computed(() => isLeftLayout.value && settings.menuCollapsed ? '72px' : '244px')
+const sidebarWidth = computed(() => isLeftLayout.value && settings.menuCollapsed ? '64px' : '244px')
 const settingsFabTop = ref(Math.max(96, Math.min(window.innerHeight - 88, Number(localStorage.getItem('settings-fab-top') || Math.round(window.innerHeight * 0.72)))))
 let settingsDragging = false
 let settingsMoved = false
@@ -420,7 +419,7 @@ const handleCommand = async (command) => {
 .sidebar-tools .el-button { color:#7b879d; }
 .sidebar-tools .el-button:hover { color:var(--primary); background:#f0f3fa; }
 .layout-container.menu-position-left .sidebar { transition:width .24s ease, box-shadow .24s ease; }
-.layout-container.menu-position-left .sidebar.is-collapsed { width:72px !important; }
+.layout-container.menu-position-left .sidebar.is-collapsed { width:64px !important; }
 .layout-container.menu-position-left .sidebar.is-collapsed .logo { justify-content:center; padding-left:0; padding-right:0; }
 .layout-container.menu-position-left .sidebar.is-collapsed .logo b { display:none; }
 .layout-container.menu-position-left .sidebar.is-collapsed .sidebar-tools { justify-content:center; flex-wrap:wrap; padding-left:4px; padding-right:4px; }
@@ -429,8 +428,11 @@ const handleCommand = async (command) => {
 .layout-container.menu-position-left .sidebar.is-collapsed .side-user > div { display:none; }
 .layout-container.menu-position-left .sidebar.is-collapsed .side-user .el-button { display:none; }
 .layout-container.menu-position-left > .el-container { transition:margin .24s ease, width .24s ease; }
-.layout-container.menu-position-left.menu-collapsed > .el-container { margin-left:72px; width:calc(100% - 72px); }
-.layout-container.menu-position-left .sidebar.is-unpinned { position:absolute; }
+.layout-container.menu-position-left.menu-collapsed > .el-container { margin-left:64px; width:calc(100% - 64px); }
+.layout-container.menu-position-left.menu-collapsed .menu { width:64px; border-right:0; }
+.layout-container.menu-position-left.menu-collapsed .menu :deep(.el-menu-item), .layout-container.menu-position-left.menu-collapsed .menu :deep(.el-sub-menu__title) { width:56px; margin:4px; padding:0 !important; justify-content:center; }
+.layout-container.menu-position-left.menu-collapsed .menu :deep(.el-menu-item > span:not(.menu-flat-icon)), .layout-container.menu-position-left.menu-collapsed .menu :deep(.el-sub-menu__title > span:not(.menu-flat-icon)) { display:none; }
+.layout-container.menu-position-left.menu-collapsed .menu :deep(.menu-flat-icon) { margin-right:0; }
 :global(.dark) .sidebar-tools .el-button { color:#9aa3b2; }
 :global(.dark) .sidebar-tools .el-button:hover { background:#2a303a; color:#b7c5ff; }
 .settings-fab { position:fixed; right:18px; z-index:30; width:48px; height:48px; border:0; border-radius:50%; display:grid; place-items:center; background:linear-gradient(145deg,#4d83ff,#245de1); color:#fff; box-shadow:0 10px 24px rgba(36,93,225,.35); cursor:grab; touch-action:none; transition:transform .2s ease, box-shadow .2s ease; }
