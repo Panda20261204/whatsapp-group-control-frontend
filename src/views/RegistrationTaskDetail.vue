@@ -2,7 +2,7 @@
   <div class="task-detail-page">
     <el-card class="page-card">
       <div class="page-toolbar">
-        <div><el-button link @click="$router.push('/registration-tasks')">返回真机注册任务</el-button><h3>真机注册任务详情</h3><p>查看任务整体进度及每台云手机的注册步骤</p></div>
+        <div><el-button link @click="backToTaskList">返回真机注册任务</el-button><h3>真机注册任务详情</h3><p>查看任务整体进度及每台云手机的注册步骤</p></div>
         <el-button @click="fetchData(true)"><el-icon><Refresh /></el-icon>刷新</el-button>
       </div>
     </el-card>
@@ -39,11 +39,11 @@
 </template>
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { Refresh } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import api from '@/api'
-const route = useRoute(); const task = ref(null); const details = ref([]); const total = ref(0); const page = ref(1); const pageSize = ref(20); const loading = ref(false); const selected = ref(null); const stepsVisible = ref(false); const viewedStep = ref(0); let timer
+const route = useRoute(); const router = useRouter(); const task = ref(null); const details = ref([]); const total = ref(0); const page = ref(1); const pageSize = ref(20); const loading = ref(false); const selected = ref(null); const stepsVisible = ref(false); const viewedStep = ref(0); let timer
 const steps = [{ key: 'prepare', title: '准备云手机', description: '关机并确认设备', detail: '查询容器内在线设备并逐台关机，随后确认已有未注册云手机可用于本次任务。' }, { key: 'number', title: '请求平台号码', description: '请求注册号码', detail: '向任务配置的注册平台请求可用号码，并保存租用信息。' }, { key: 'register', title: '下发注册', description: '云手机开始注册', detail: '设备确认开机后，下发注册指令并等待云手机进入注册流程。' }, { key: 'otp-request', title: '请求 OTP', description: '请求验证码', detail: '云手机发起 OTP 请求，本平台持续向注册平台查询验证码。' }, { key: 'otp-push', title: '推送 OTP', description: '下发验证码', detail: '获取 OTP 后向云手机下发验证码，并等待注册结果。' }, { key: 'result', title: '注册结果', description: '等待云手机回传', detail: '处理注册成功或失败结果，完成后自动下发关机并等待设备离线。' }]
 const finished = computed(() => Number(task.value?.completed || 0) + Number(task.value?.failed || 0))
 const activeStep = computed(() => { const d = selected.value; if (!d) return 0; if (d.status === 'completed') return steps.length; const text = d.currentStep || ''; if (text.includes('准备') || text.includes('开机')) return 0; if (text.includes('租号') || text.includes('号码')) return 1; if (text.includes('注册')) return 2; if (text.includes('请求OTP') || text.includes('请求 OTP')) return 3; if (text.includes('推送OTP') || text.includes('推送 OTP')) return 4; if (text.includes('结果') || d.status === 'failed') return 5; return 0 })
@@ -54,6 +54,7 @@ const detailStepIndex = detail => { if (!detail) return 0; if (detail.status ===
 const taskLabel = s => ({ running: '进行中', stopped: '已停止', completed: '已完成', failed: '失败' }[s] || s || '未知'); const taskKindLabel = s => s === 'account_recovery' ? '老号找回' : '新号注册'; const taskType = s => s === 'completed' ? 'success' : s === 'failed' ? 'danger' : s === 'running' ? 'primary' : 'warning'; const detailLabel = s => ({ queued: '排队中', in_progress: '进行中', completed: '已完成', failed: '失败' }[s] || s || '未知'); const detailType = s => s === 'completed' ? 'success' : s === 'failed' ? 'danger' : s === 'in_progress' ? 'primary' : 'info'
 const deviceStatusLabel = s => ({ online: '已开机', offline: '已关机', starting: '开机中', stopping: '关机中' }[s] || s || '未分配')
 const wsStatusLabel = s => ({ unregistered: '未注册', normal: '正常', registered: '正常', banned: '封禁', muted: '禁言', logout: '登出', logged_out: '登出' }[s] || s || '未同步')
+const backToTaskList = () => router.push({ name: 'RegistrationTasks' })
 onMounted(async () => { await fetchData(true); timer = window.setInterval(() => fetchData(false), 5000) }); onBeforeUnmount(() => { if (timer) clearInterval(timer) })
 </script>
 <style scoped>.task-detail-page{min-height:100%}.page-card,.summary-card{margin-bottom:16px}.page-toolbar{display:flex;align-items:center;justify-content:space-between}.page-toolbar h3{margin:7px 0 5px;font-size:18px}.page-toolbar p{margin:0;color:var(--muted,#909399);font-size:13px}.summary-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:20px}.summary-grid>div{display:flex;flex-direction:column;gap:7px;min-width:0}.summary-grid label,.field-grid label{color:var(--el-text-color-secondary,#909399);font-size:12px}.summary-grid span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.section-title{display:flex;justify-content:space-between;margin-bottom:14px}.section-title span{color:var(--el-text-color-secondary,#909399);font-size:13px}.pager{display:flex;justify-content:flex-end;margin-top:18px}.device-title{display:flex;justify-content:space-between;margin-bottom:24px;color:var(--el-text-color-primary,#303133);font-weight:600}.step-panel{margin-top:26px;padding:18px;border:1px solid var(--el-border-color-lighter,#ebeef5);border-radius:10px;background:var(--el-fill-color-light,#f8f9fb)}.step-panel h4{margin:0 0 8px}.step-panel p{margin:0 0 18px;color:var(--el-text-color-secondary,#909399);font-size:13px}.field-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.field-grid>div{display:flex;flex-direction:column;gap:5px}.field-grid span{word-break:break-all}.field-grid .error{grid-column:1/-1}.error span{color:var(--el-color-danger,#f56c6c)}@media(max-width:900px){.summary-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:600px){.summary-grid,.field-grid{grid-template-columns:1fr}}</style>
