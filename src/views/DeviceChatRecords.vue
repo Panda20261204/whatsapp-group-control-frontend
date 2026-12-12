@@ -1,0 +1,94 @@
+<template>
+  <div class="device-chat-records">
+    <el-card class="page-header" shadow="never">
+      <div>
+        <h2>{{ isPairs ? '配对记录-真机' : '聊天记录-真机' }}</h2>
+        <p>{{ isPairs ? '查看真机账号之间已成功建立的互聊配对关系' : '查看云手机确认发送成功的真机互聊消息' }}</p>
+      </div>
+      <el-button :icon="Refresh" :loading="loading" @click="fetchRecords">刷新</el-button>
+    </el-card>
+
+    <el-card class="filter-card" shadow="never">
+      <el-form inline @submit.prevent>
+        <el-form-item label="账号">
+          <el-input v-model="account" clearable placeholder="账号A或账号B" @keyup.enter="search" />
+        </el-form-item>
+        <el-button type="primary" :icon="Search" @click="search">查询</el-button>
+        <el-button :icon="RefreshRight" @click="reset">重置</el-button>
+      </el-form>
+    </el-card>
+
+    <el-card shadow="never">
+      <template #header>
+        <div class="table-title"><span>{{ isPairs ? '真机配对记录' : '真机聊天记录' }}</span><span>共 {{ total }} 条</span></div>
+      </template>
+      <el-table :data="rows" border stripe v-loading="loading" empty-text="暂无记录">
+        <template v-if="isPairs">
+          <el-table-column prop="accountA" label="账号A" min-width="140" />
+          <el-table-column prop="accountB" label="账号B" min-width="140" />
+          <el-table-column prop="firstSender" label="首次发起聊天的账号" min-width="170" />
+          <el-table-column prop="aToBMessageCount" label="A→B消息数" width="110" align="center" />
+          <el-table-column prop="bToAMessageCount" label="B→A消息数" width="110" align="center" />
+          <el-table-column label="首次聊天时间" min-width="170"><template #default="{ row }">{{ formatDate(row.firstChatAt) }}</template></el-table-column>
+          <el-table-column label="配对成功时间" min-width="170"><template #default="{ row }">{{ formatDate(row.pairSuccessAt) }}</template></el-table-column>
+          <el-table-column label="A最后发送时间" min-width="170"><template #default="{ row }">{{ formatDate(row.aLastSendAt) }}</template></el-table-column>
+          <el-table-column label="B最后发送时间" min-width="170"><template #default="{ row }">{{ formatDate(row.bLastSendAt) }}</template></el-table-column>
+          <el-table-column label="最后聊天时间" min-width="170"><template #default="{ row }">{{ formatDate(row.lastChatAt) }}</template></el-table-column>
+          <el-table-column label="创建时间" min-width="170"><template #default="{ row }">{{ formatDate(row.createdAt) }}</template></el-table-column>
+        </template>
+        <template v-else>
+          <el-table-column prop="senderAccount" label="发送方账号" min-width="170" />
+          <el-table-column prop="receiverAccount" label="接收方账号" min-width="170" />
+          <el-table-column prop="content" label="消息内容" min-width="280" show-overflow-tooltip />
+          <el-table-column label="发送成功时间" min-width="180"><template #default="{ row }">{{ formatDate(row.sentSuccessAt) }}</template></el-table-column>
+        </template>
+      </el-table>
+      <div class="pager">
+        <el-pagination v-model:current-page="page" v-model:page-size="pageSize" :page-sizes="[20, 50, 100]" :total="total" layout="total, sizes, prev, pager, next, jumper" @size-change="fetchRecords" @current-change="fetchRecords" />
+      </div>
+    </el-card>
+  </div>
+</template>
+
+<script setup>
+import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { Refresh, RefreshRight, Search } from '@element-plus/icons-vue'
+import api from '@/api'
+
+const route = useRoute()
+const isPairs = computed(() => route.meta.recordType === 'pairs')
+const account = ref('')
+const rows = ref([])
+const total = ref(0)
+const page = ref(1)
+const pageSize = ref(20)
+const loading = ref(false)
+
+const formatDate = value => value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '-'
+const fetchRecords = async () => {
+  loading.value = true
+  try {
+    const path = isPairs.value ? '/device-chat/pairs' : '/device-chat/messages'
+    const res = await api.get(path, { params: { account: account.value, page: page.value, page_size: pageSize.value } })
+    rows.value = res.data?.data || []
+    total.value = Number(res.data?.total || 0)
+  } finally {
+    loading.value = false
+  }
+}
+const search = () => { page.value = 1; fetchRecords() }
+const reset = () => { account.value = ''; search() }
+watch(isPairs, () => { page.value = 1; rows.value = []; fetchRecords() }, { immediate: true })
+</script>
+
+<style scoped>
+.device-chat-records { padding: 16px; }
+.page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.page-header h2 { margin: 0 0 6px; font-size: 20px; }
+.page-header p { margin: 0; color: var(--el-text-color-secondary); }
+.filter-card { margin-bottom: 16px; }
+.table-title { display: flex; justify-content: space-between; align-items: center; }
+.table-title span:last-child { color: var(--el-text-color-secondary); font-size: 13px; }
+.pager { display: flex; justify-content: flex-end; margin-top: 16px; }
+</style>

@@ -118,7 +118,7 @@
     </el-dialog>
 
     <el-dialog v-model="detailVisible" title="注册详情" width="1100px"><el-table :data="details" v-loading="detailLoading"><el-table-column prop="id" label="ID" width="220" show-overflow-tooltip /><el-table-column prop="deviceSerial" label="设备序列号" width="180" /><el-table-column prop="number" label="号码" width="150" /><el-table-column prop="otp" label="OTP" width="100" /><el-table-column prop="otpTime" label="OTP时间" width="170" /><el-table-column prop="currentStep" label="当前步骤" width="110" /><el-table-column prop="errorMessage" label="错误描述" min-width="180" /><el-table-column prop="status" label="状态" width="100"><template #default="{ row }"><el-tag>{{ detailLabel(row.status) }}</el-tag></template></el-table-column></el-table></el-dialog>
-    <el-dialog v-model="matchVisible" title="互聊配对" width="1400px">
+    <el-dialog v-model="matchVisible" title="互聊配对记录-真机" width="1400px">
       <div class="match-header">设备：{{ matchDevice?.serialNumber || '-' }}　WS号码：{{ matchDevice?.wsNumber || '-' }}<span class="match-stats">发起互聊配对总次数：<b>{{ matchTotalMatches }}</b>　|　已配对不同号码数：<b>{{ matchUniquePartners }}</b></span></div>
       <el-table :data="matchRecords" v-loading="matchLoading" empty-text="暂无互聊配对记录">
         <el-table-column prop="partnerProvider" label="Provider" min-width="120" />
@@ -135,7 +135,7 @@
         <el-table-column prop="partnerEnvironmentStatus" label="环境检测" width="95"><template #default="{ row }">{{ environmentStatusLabel(row.partnerEnvironmentStatus) }}</template></el-table-column>
         <el-table-column prop="partnerDeviceStatus" label="设备状态" width="95"><template #default="{ row }">{{ row.partnerDeviceStatus === 'online' ? '已开机' : '已关机' }}</template></el-table-column>
         <el-table-column prop="partnerWebStatus" label="网页状态" width="95"><template #default="{ row }">{{ row.partnerWebStatus === 'linked' ? '已关联' : '未关联' }}</template></el-table-column>
-        <el-table-column label="互聊配对信息" min-width="150"><template #default="{ row }">{{ row.source === 'nurture' ? '真机养号' : '真机互聊' }} · {{ row.status }}<br>{{ formatDateTime(row.createdAt) }}</template></el-table-column>
+        <el-table-column label="配对记录" min-width="150"><template #default="{ row }">真机互聊 · {{ row.status === 'paired' ? '已配对' : row.status }}<br>{{ formatDateTime(row.createdAt) }}</template></el-table-column>
         <el-table-column label="操作" width="180" fixed="right"><template #default="{ row }"><el-button link type="primary" :disabled="!canSendMatchMessage(row, false)" @click="openMatchMessage(row, false)">主动发</el-button><el-button link type="success" :disabled="!canSendMatchMessage(row, true)" @click="openMatchMessage(row, true)">对方回复</el-button></template></el-table-column>
       </el-table>
       <div class="pager"><el-pagination v-model:current-page="matchPage" v-model:page-size="matchPageSize" :total="matchTotal" layout="total, prev, pager, next" @current-change="fetchMatchRecords" /></div>

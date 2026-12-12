@@ -61,6 +61,18 @@ const routes = [
         meta: { title: "消息记录", icon: Document, roles: [1, 2, 3], group: "messages" },
       },
       {
+        path: "device-chat/pairs",
+        name: "DeviceChatPairs",
+        component: () => import("../views/DeviceChatRecords.vue"),
+        meta: { title: "配对记录-真机", icon: Connection, roles: [1, 2, 3], group: "messages", recordType: "pairs" },
+      },
+      {
+        path: "device-chat/messages",
+        name: "DeviceChatMessages",
+        component: () => import("../views/DeviceChatRecords.vue"),
+        meta: { title: "聊天记录-真机", icon: Document, roles: [1, 2, 3], group: "messages", recordType: "messages" },
+      },
+      {
         path: "proxies",
         name: "Proxies",
         component: () => import("@/views/Proxies.vue"),
