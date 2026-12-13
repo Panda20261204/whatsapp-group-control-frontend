@@ -546,14 +546,16 @@
         <!-- ✅ 账号状态统计 -->
         <div
           style="margin-top:12px; display:flex; gap:16px; align-items:center; flex-wrap:wrap; padding: 8px 12px; background: #f8f9fa; border-radius: 4px; border: 1px solid #ebeef5; font-size: 13px;">
-          <span style="font-weight:bold; color:#606266;">{{ chatMode === 'device' ? '任务账号状态:' : '账号统计:' }}</span>
+          <span style="font-weight:bold; color:#606266;">{{ chatMode !== 'web' ? 'WS 状态' : '账号统计:' }}</span>
           <span style="color:#606266;">总数: <strong>{{ detailStatusAccounts.length }}</strong></span>
-          <template v-if="chatMode === 'device'">
+          <template v-if="chatMode !== 'web'">
             <span style="color:#67c23a;">🟢 正常: <strong>{{ normalCount }}</strong></span>
             <span style="color:#f56c6c;">🚫 封禁: <strong>{{ bannedCount }}</strong></span>
             <span style="color:#e6a23c;">🔇 禁言: <strong>{{ mutedCount }}</strong></span>
             <span style="color:#909399;">⚪ 登出: <strong>{{ logoutCount }}</strong></span>
             <span style="color:#909399;">⚪ 未注册: <strong>{{ unregisteredCount }}</strong></span>
+            <span v-if="appealingCount">申诉中 <strong>{{ appealingCount }}</strong></span>
+            <span v-if="unknownCount">未知 <strong>{{ unknownCount }}</strong></span>
           </template>
           <template v-else>
             <span style="color:#67c23a;">🟢 在线: <strong>{{ onlineCount }}</strong></span>
@@ -564,8 +566,13 @@
             <span style="color:#909399;">❓ 未知: <strong>{{ unknownCount }}</strong></span>
           </template>
         </div>
+        <div v-if="chatMode === 'device_task'" style="margin-top:8px; display:flex; flex-wrap:wrap; gap:12px; padding:0 12px;">
+          <span>设备已开机 {{ deviceAccountSummary.powered }}</span>
+          <span>适配器在线 {{ deviceAccountSummary.agents }}</span>
+          <span>环境有效 {{ deviceAccountSummary.valid }}</span>
+        </div>
         <!-- ✅ 新增：分组冷却配置展示 -->
-        <div v-if="chatMode !== 'device'"
+        <div v-if="chatMode === 'web'"
           style="margin-top: 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; padding: 0 12px;">
           <span style="font-weight: bold; color: #606266;">冷却配置:</span>
           <template v-if="detailTask.groupCooldowns && Object.keys(detailTask.groupCooldowns).length > 0">
@@ -588,11 +595,11 @@
             </div>
 
             <div style="display:flex;flex-wrap:wrap;gap:4px;">
-              <el-tag v-for="acc in group.accounts" :key="acc" :type="getAccountStatusType(acc)" size="small"
+              <el-tag v-for="acc in group.accounts" :key="acc" :type="chatMode === 'device_task' ? getAccountStatus(acc).type : getAccountStatusType(acc)" size="small"
                 style="margin:2px;">
                 {{ acc }}
                 <span style="margin-left:4px;font-size:10px;color:#999;">
-                  {{ getAccountStatusShort(acc) }}
+                  {{ chatMode === 'device_task' ? getAccountStatus(acc).label : getAccountStatusShort(acc) }}
 
                   <!-- 1. 账号全局总次数（灰色） -->
                   <span v-if="accountPairs[acc] !== undefined"> {{ accountPairs[acc] }}</span>
@@ -620,8 +627,8 @@
 
         <!-- 参数和统计 -->
         <el-descriptions :column="4" border size="small" style="margin-top:12px;">
-          <el-descriptions-item v-if="chatMode !== 'device'" label="发起概率">{{ detailTask.initiateRate }}%</el-descriptions-item>
-          <el-descriptions-item v-if="chatMode !== 'device'" label="回复概率">{{ detailTask.replyRate }}%</el-descriptions-item>
+          <el-descriptions-item v-if="chatMode === 'web'" label="发起概率">{{ detailTask.initiateRate }}%</el-descriptions-item>
+          <el-descriptions-item v-if="chatMode === 'web'" label="回复概率">{{ detailTask.replyRate }}%</el-descriptions-item>
           <el-descriptions-item v-if="chatMode !== 'device'" label="消息间隔">{{ detailTask.minDelay }}~{{ detailTask.maxDelay }}s</el-descriptions-item>
           <el-descriptions-item v-if="chatMode !== 'device'" label="轮数">{{ detailTask.minRounds }}~{{ detailTask.maxRounds }}</el-descriptions-item>
           <el-descriptions-item :label="chatMode === 'device_task' ? '单账号匹配间隔' : '全局配对间隔'">{{ detailTask.pairIntervalMin || 30 }}~{{ detailTask.pairIntervalMax || 45 }}分钟</el-descriptions-item>
@@ -1276,6 +1283,13 @@ const isUnstartedDeviceChat = computed(() => chatMode.value === 'device_task' &&
   detailTask.value?.status === 'pending' && !detailTask.value.startedAt)
 const detailLoading = ref(false)
 const detailTask = ref(null)
+const deviceAccountStatuses = ref({})
+const deviceAccountSummary = computed(() => Object.values(deviceAccountStatuses.value).reduce((summary, device) => {
+  if (device.deviceStatus === 'online') summary.powered++
+  if (device.agentOnline) summary.agents++
+  if (device.environmentStatus === 'valid') summary.valid++
+  return summary
+}, { powered: 0, agents: 0, valid: 0 }))
 const detailRegistrationDay = ref(null)
 const detailRegistrationDayAccounts = ref({})
 const sessions = ref([])
@@ -1498,6 +1512,7 @@ const bannedCount = computed(() =>
 const mutedCount = computed(() => detailStatusAccounts.value.filter(a => getAccountStatus(a).status === 'muted').length)
 const logoutCount = computed(() => detailStatusAccounts.value.filter(a => getAccountStatus(a).status === 'logout').length)
 const unregisteredCount = computed(() => detailStatusAccounts.value.filter(a => getAccountStatus(a).status === 'unregistered').length)
+const appealingCount = computed(() => detailStatusAccounts.value.filter(a => getAccountStatus(a).status === 'appealing').length)
 const cooldownCount = computed(() =>
   detailStatusAccounts.value.filter(a => getAccountStatusShort(a) === '⏳').length
 )
@@ -1505,7 +1520,7 @@ const loggingCount = computed(() =>
   detailStatusAccounts.value.filter(a => getAccountStatusShort(a) === '🟡').length
 )
 const unknownCount = computed(() =>
-  detailStatusAccounts.value.filter(a => getAccountStatusShort(a) === '❓').length
+  detailStatusAccounts.value.filter(a => getAccountStatus(a).status === 'unknown').length
 )
 
 // ============ 工具函数 ============
@@ -1552,13 +1567,16 @@ const formatAccount = (acc) => {
 
 // ============ 账号状态函数 ============
 const getAccountStatus = (account) => {
-  const found = allAccounts.value.find(a => a.account === account)
+  const found = chatMode.value === 'device_task'
+    ? deviceAccountStatuses.value[account]
+    : allAccounts.value.find(a => a.account === account)
   if (!found) return { status: 'unknown', label: '未知', type: 'info' }
-  if (chatMode.value === 'device') {
+  if (chatMode.value !== 'web') {
     const wsStatus = String(found.wsStatus || '').trim().toLowerCase()
     const wsStatusMap = {
       normal: { status: 'normal', label: '正常', type: 'success' },
       registered: { status: 'normal', label: '正常', type: 'success' },
+      正常: { status: 'normal', label: '正常', type: 'success' },
       unregistered: { status: 'unregistered', label: '未注册', type: 'info' },
       banned: { status: 'banned', label: '封禁', type: 'danger' },
       muted: { status: 'muted', label: '禁言', type: 'warning' },
@@ -2177,6 +2195,7 @@ const showTaskDetail = async (row) => {
         : (res.data.sessions || [])
       accountPairs.value = res.data.account_pairs || {}
       groupedAccounts.value = res.data.grouped_accounts || []
+      deviceAccountStatuses.value = res.data.device_account_statuses || {}
       accountUniquePairs.value = res.data.account_unique_pairs || {}
       accountTaskTotalPairs.value = res.data.account_task_total_pairs || {} 
       
@@ -2210,6 +2229,10 @@ const showTaskDetail = async (row) => {
           ? (res.data.sessions || []).filter(session => candidateSet.has(session.accountA) && candidateSet.has(session.accountB))
           : (res.data.sessions || [])
         detailTask.value = { ...res.data.task, registrationDayAccounts: detailRegistrationDayAccounts.value }
+        if (chatMode.value === 'device_task') {
+          deviceAccountStatuses.value = res.data.device_account_statuses || {}
+          groupedAccounts.value = res.data.grouped_accounts || []
+        }
         accountPairs.value = res.data.account_pairs || {}
         accountUniquePairs.value = res.data.account_unique_pairs || {}
         // ✅ 修改 2：定时刷新时也要更新 taskTotalPairs
