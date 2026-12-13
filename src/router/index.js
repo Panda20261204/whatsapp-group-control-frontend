@@ -269,6 +269,12 @@ const routes = [
         meta: { title: "接口文档", icon: DocumentCopy, roles: [1], group: "system" },
       },
       {
+        path: "service-monitor",
+        name: "ServiceMonitor",
+        component: () => import("@/views/ServiceMonitor.vue"),
+        meta: { title: "服务监控", icon: Monitor, roles: [1], group: "system" },
+      },
+      {
         path: "platform-settings",
         name: "PlatformSettings",
         component: () => import("@/views/RentWSPlatformSettings.vue"),
