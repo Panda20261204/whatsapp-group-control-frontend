@@ -75,7 +75,7 @@
             <el-table-column v-if="column.key === 'bannedCount'" prop="bannedCount" label="封禁次数" width="100" align="center" />
             <el-table-column v-if="column.key === 'wsRegisteredAt'" prop="wsRegisteredAt" label="WS注册时间" min-width="170"><template #default="{ row }">{{ formatDateTime(row.wsRegisteredAt) }}</template></el-table-column>
             <el-table-column v-if="column.key === 'mutedAt'" prop="mutedAt" label="禁言时间" min-width="170"><template #default="{ row }">{{ formatDateTime(row.mutedAt) }}</template></el-table-column>
-            <el-table-column v-if="column.key === 'muteEndAt'" prop="muteEndAt" label="禁言结束时间" min-width="170"><template #default="{ row }">{{ formatDateTime(row.muteEndAt) }}</template></el-table-column>
+            <el-table-column v-if="column.key === 'muteEndAt'" prop="muteEndAt" label="禁言结束时间" min-width="190"><template #default="{ row }"><span class="mute-end-time">{{ formatDateTime(row.muteEndAt) }}<small v-if="row.muteEndAt">{{ muteCountdown(row.muteEndAt) }}</small></span></template></el-table-column>
             <el-table-column v-if="column.key === 'bannedAt'" prop="bannedAt" label="封禁时间" min-width="170"><template #default="{ row }">{{ formatDateTime(row.bannedAt) }}</template></el-table-column>
             <el-table-column v-if="column.key === 'logoutAt'" prop="logoutAt" label="登出时间" min-width="170"><template #default="{ row }">{{ formatDateTime(row.logoutAt) }}</template></el-table-column>
             <el-table-column v-if="column.key === 'provider'" prop="provider" label="第三方平台" min-width="130"><template #default="{ row }">{{ row.provider || '-' }}</template></el-table-column>
@@ -160,6 +160,7 @@ import { copyToClipboard } from '@/utils/clipboard'
 import TableColumnSettings from '@/components/TableColumnSettings.vue'
 
 const loading = ref(false); const detailLoading = ref(false); const silentRefreshing = ref(false); let silentRefreshTimer
+const countdownNow = ref(Date.now()); let countdownTimer
 const devicesTableRef = ref(null); const operationColumnWidth = ref(180)
 const devices = ref([]); const selectedDevices = ref([]); const deviceTotal = ref(0); const devicePage = ref(1); const devicePageSize = ref(20); const containers = ref([]); const proxyGroups = ref([])
 const details = ref([]); const detailVisible = ref(false); const createDeviceVisible = ref(false); const createDeviceLoading = ref(false); const editVisible = ref(false); const editLoading = ref(false); const editingContainer = ref(null)
@@ -258,6 +259,19 @@ const toggleProvider = name => { const next = new Set(collapsedProviders.value);
 const containerByNumber = number => containers.value.find(item => item.containerNumber === number) || containerGroups.value.find(item => item.name === number)
 const createCapacity = item => Math.max(0, Number(item.availableSlots || 0))
 const formatDateTime = value => value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '-'
+const muteCountdown = value => {
+  const end = new Date(value).getTime()
+  const remaining = end - countdownNow.value
+  if (!Number.isFinite(end)) return ''
+  if (remaining <= 0) return '已结束'
+  const totalSeconds = Math.ceil(remaining / 1000)
+  const days = Math.floor(totalSeconds / 86400)
+  const hours = Math.floor((totalSeconds % 86400) / 3600)
+  const minutes = Math.floor((totalSeconds % 3600) / 60)
+  const seconds = totalSeconds % 60
+  if (days > 0) return `剩余 ${days}天 ${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+  return `剩余 ${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+}
 const environmentStatusLabel = status => ({ not_started: '未开始', checking: '检测中', valid: '有效', invalid: '无效' }[status] || '未开始')
 const environmentStatusType = status => ({ not_started: 'info', checking: 'warning', valid: 'success', invalid: 'danger' }[status] || 'info')
 const wsStatusLabel = status => ({ unregistered: '未注册', normal: '正常', registered: '正常', logout: '登出', banned: '封禁', muted: '禁言', appealing: '申诉中' }[status] || status || '-')
@@ -346,6 +360,7 @@ const detailLabel = status => ({ queued: '队列中', in_progress: '进行中', 
 const fetchMatchRecords = async () => { if (!matchDevice.value) return; matchLoading.value = true; try { const res = await api.get(`/devices/${encodeURIComponent(matchDevice.value.id)}/match-records`, { params: { page: matchPage.value, page_size: matchPageSize.value } }); matchRecords.value = res.data?.data || []; matchTotal.value = res.data?.total || 0; matchTotalMatches.value = res.data?.totalMatches || 0; matchUniquePartners.value = res.data?.uniquePartners || 0 } catch (e) { ElMessage.error(e.message || '获取互聊配对记录失败') } finally { matchLoading.value = false } }
 const openMatchRecords = async row => { matchDevice.value = row; matchPage.value = 1; matchTotalMatches.value = 0; matchUniquePartners.value = 0; matchVisible.value = true; await fetchMatchRecords() }
 onMounted(async () => {
+  countdownTimer = window.setInterval(() => { countdownNow.value = Date.now() }, 1000)
   await Promise.all([refreshCurrent(), fetchContainers(), fetchProxyGroups()])
   silentRefreshTimer = window.setInterval(async () => {
     if (silentRefreshing.value || messageLoading.value || createDeviceLoading.value || editLoading.value) return
@@ -353,7 +368,7 @@ onMounted(async () => {
     try { await Promise.all([fetchDevices(true), fetchContainers(true)]) } finally { silentRefreshing.value = false }
   }, 5000)
 })
-onBeforeUnmount(() => { if (silentRefreshTimer) window.clearInterval(silentRefreshTimer) })
+onBeforeUnmount(() => { if (silentRefreshTimer) window.clearInterval(silentRefreshTimer); if (countdownTimer) window.clearInterval(countdownTimer) })
 </script>
 
 <style scoped>
@@ -361,6 +376,9 @@ onBeforeUnmount(() => { if (silentRefreshTimer) window.clearInterval(silentRefre
 .device-table-toolbar { display:flex; align-items:center; justify-content:space-between; min-height:32px; margin-bottom:10px; color:var(--ink,#303133); font-size:14px; font-weight:600; }
 .devices-page { min-height:100%; }.page-card { margin-bottom:16px; }.page-toolbar { display:flex; align-items:center; justify-content:space-between; gap:20px; }.page-toolbar h3 { margin:0 0 6px; font-size:18px; }.page-toolbar p { margin:0; color:var(--muted,#9aa2af); font-size:13px; }.provider-status-item { display:inline-flex; align-items:center; gap:4px; margin-left:8px; }.toolbar-actions { display:flex; gap:10px; }.page-tabs { margin-top:12px; }.management-split { display:flex; min-height:520px; }.group-panel { width:220px; flex:0 0 220px; border-right:1px solid var(--line,#e8ebf0); padding-right:14px; }.group-panel-title { display:flex; align-items:center; justify-content:space-between; padding:8px 10px 16px; font-weight:600; color:var(--ink,#303133); }.group-panel-title small { color:var(--muted,#9aa2af); font-size:11px; font-weight:400; }.provider-group { margin-bottom:12px; }.provider-title { display:flex; align-items:center; justify-content:space-between; padding:8px 10px 5px; color:#687083; font-size:12px; font-weight:600; }.provider-title span { display:flex; align-items:center; gap:6px; }.provider-title .el-icon { color:#4f6ff2; }.provider-title b { color:#9aa2af; font-size:11px; }.group-item { width:100%; border:0; background:transparent; display:flex; justify-content:space-between; align-items:center; padding:14px 12px; margin-bottom:6px; border-radius:9px; color:var(--ink,#303133); cursor:pointer; text-align:left; }.group-item-main { display:flex; align-items:center; gap:10px; min-width:0; }.group-item-main strong { display:block; line-height:20px; }.container-capacity { display:block; margin-top:5px; color:var(--muted,#687083); font-size:11px; font-weight:400; white-space:nowrap; }.container-capacity b { margin-left:8px; color:var(--muted,#687083); font-weight:600; }.provider-heartbeat-time { margin-top:2px; color:var(--muted,#9aa2af); font-size:11px; line-height:1.2; }.receipt-countdown { margin: 4px 0 0 90px; color: var(--primary,#409eff); font-size: 13px; }.group-item-side { display:flex; align-items:center; gap:7px; margin-left:8px; }.group-item-side .el-button { padding:3px; }.group-item:hover,.group-item.active { background:var(--primary-light,#ecf5ff); color:#409eff; }.management-main { flex:1; min-width:0; padding-left:18px; }.filters { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:18px; }.filters .el-input { width:180px; }.filters .el-select { width:150px; }.pager { display:flex; justify-content:flex-end; margin-top:18px; }.form-tip { margin-top:6px; color:var(--muted,#9aa2af); font-size:12px; }:global(.dark) .group-panel { border-right-color:#353a45; }:global(.dark) .group-item { color:#e5e7eb; }:global(.dark) .group-item:hover { background:#2a303a; color:#ffffff; }:global(.dark) .group-item.active { background:#dbe8ff; color:#245dcc; }:global(.dark) .group-item.active .container-capacity { color:#4b6fb8; }:global(.dark) .group-panel-title { color:#f3f4f6; }:global(.dark) .provider-title { color:#aeb8c7; }@media(max-width:900px){.page-toolbar{align-items:flex-start;flex-direction:column}.toolbar-actions{width:100%;flex-wrap:wrap}.filters .el-input,.filters .el-select{width:100%}.management-split{display:block}.group-panel{width:auto;border-right:0;border-bottom:1px solid var(--line,#e8ebf0);padding:0 0 12px;margin-bottom:16px}.management-main{padding-left:0}}
  .copy-cell { display:flex; align-items:center; gap:4px; white-space:nowrap; }
+ .mute-end-time { display:inline-flex; flex-direction:column; line-height:1.35; }
+ .mute-end-time small { color:#e6a23c; font-size:11px; }
+ :global(.dark) .mute-end-time small { color:#f3b95f; }
  .copy-cell .el-button { padding:2px; }
  .devices-table :deep(.el-table__body-wrapper td), .devices-table :deep(.el-table__fixed-body-wrapper td) { height:48px; }
  .devices-table :deep(.el-table__body-wrapper .cell), .devices-table :deep(.el-table__fixed-right .cell) { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
