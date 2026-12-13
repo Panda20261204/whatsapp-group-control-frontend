@@ -16,12 +16,12 @@
       <div class="management-split">
         <aside class="group-panel">
           <div class="group-panel-title"><span>容器编号</span><small>由云手机系统同步</small></div>
-          <button class="group-item all-containers-item" :class="{ active: !deviceFilters.containerNumber }" @click="selectContainer('')"><span class="group-item-main"><el-icon><Folder /></el-icon><span><strong>全部容器</strong><small v-if="allContainerSummary.onlineLimit > 0" class="container-capacity">在线 {{ allContainerSummary.onlineCount }}/{{ allContainerSummary.onlineLimit }} · <b>容量 {{ allContainerSummary.count }}/{{ allContainerSummary.count + allContainerSummary.availableSlots }}</b></small><small v-else class="container-capacity"><b>容量 {{ allContainerSummary.count }}/{{ allContainerSummary.count + allContainerSummary.availableSlots }}</b></small><small class="container-capacity">有效号码 {{ allContainerSummary.validNumberCount }}/{{ allContainerSummary.numberCount }}</small><small class="container-capacity">最后同步 {{ allContainerSummary.updatedAt ? formatDateTime(allContainerSummary.updatedAt) : '-' }}</small></span></span><b>{{ containerGroups.length }}</b></button>
+          <button class="group-item all-containers-item" :class="{ active: !deviceFilters.containerNumber }" @click="selectContainer('')"><span class="group-item-main"><el-icon><Folder /></el-icon><span><strong>全部容器</strong><small v-if="allContainerSummary.onlineLimit > 0" class="container-capacity">在线 {{ allContainerSummary.onlineCount }}/{{ allContainerSummary.onlineLimit }} · <b>容量 {{ allContainerSummary.count }}/{{ allContainerSummary.count + allContainerSummary.availableSlots }}</b></small><small v-else class="container-capacity"><b>容量 {{ allContainerSummary.count }}/{{ allContainerSummary.count + allContainerSummary.availableSlots }}</b></small><small class="container-capacity ws-status-counts">WS 状态 {{ formatWSStatusCounts(allContainerSummary.wsStatusCounts) }}</small><small class="container-capacity">最后同步 {{ allContainerSummary.updatedAt ? formatDateTime(allContainerSummary.updatedAt) : '-' }}</small></span></span><b>{{ containerGroups.length }}</b></button>
           <div v-for="provider in providerGroups" :key="provider.name" class="provider-group" :class="{ collapsed: !isProviderExpanded(provider.name) }">
             <button type="button" class="provider-title" :aria-expanded="isProviderExpanded(provider.name)" @click="toggleProvider(provider.name)"><span><el-icon><Connection /></el-icon>{{ provider.name }}<el-tag size="small" :type="providerStatusFor(provider.name).status === 'online' ? 'success' : 'danger'">{{ providerStatusFor(provider.name).status === 'online' ? '在线' : '离线' }}</el-tag></span><span class="provider-title-right"><b>{{ provider.containers.length }}</b><el-icon class="provider-toggle"><ArrowDown /></el-icon></span></button>
             <div v-show="isProviderExpanded(provider.name)" class="provider-containers">
               <button v-for="item in provider.containers" :key="item.name" class="group-item container-item" :class="{ active: deviceFilters.containerNumber === item.name }" @click="selectContainer(item.name)">
-            <span class="group-item-main"><el-icon><Folder /></el-icon><span><strong>{{ item.name }}</strong><small v-if="item.onlineLimit > 0" class="container-capacity">在线 {{ item.onlineCount }}/{{ item.onlineLimit }} · <b>容量 {{ item.count }}/{{ item.count + item.availableSlots }}</b></small><small v-else class="container-capacity"><b>容量 {{ item.count }}/{{ item.count + item.availableSlots }}</b></small><small class="container-capacity">有效号码 {{ item.validNumberCount }}/{{ item.numberCount }}</small><small class="container-capacity">最后同步 {{ item.updatedAt ? formatDateTime(item.updatedAt) : '-' }}</small></span></span>
+            <span class="group-item-main"><el-icon><Folder /></el-icon><span><strong>{{ item.name }}</strong><small v-if="item.onlineLimit > 0" class="container-capacity">在线 {{ item.onlineCount }}/{{ item.onlineLimit }} · <b>容量 {{ item.count }}/{{ item.count + item.availableSlots }}</b></small><small v-else class="container-capacity"><b>容量 {{ item.count }}/{{ item.count + item.availableSlots }}</b></small><small class="container-capacity ws-status-counts">WS 状态 {{ formatWSStatusCounts(item.wsStatusCounts) }}</small><small class="container-capacity">最后同步 {{ item.updatedAt ? formatDateTime(item.updatedAt) : '-' }}</small></span></span>
             <span class="group-item-side"><el-button link size="small" title="创建设备" aria-label="创建设备" :disabled="createCapacity(item) <= 0" @click.stop="openCreateDevices(item)"><el-icon><Plus /></el-icon></el-button><el-button link size="small" title="编辑容器" aria-label="编辑容器" @click.stop="openEditContainer(item)"><el-icon><Edit /></el-icon></el-button><el-button link size="small" type="danger" title="删除空容器" aria-label="删除空容器" :disabled="item.count > 0" @click.stop="deleteContainer(item)"><el-icon><Delete /></el-icon></el-button></span>
               </button>
             </div>
@@ -189,6 +189,26 @@ const visibleDeviceColumns = computed(() => deviceColumns.value.filter(column =>
 const providerStatuses = ref([]); const providerStatusFor = name => providerStatuses.value.find(item => item.provider === name) || { status: 'offline' }
 const createDeviceForm = reactive({ containerNumber: '', availableSlots: 0, createLimit: 0, count: 1 })
 const editForm = reactive({ proxyGroup: '' })
+const mergeWSStatusCounts = (total, counts) => {
+  const merged = Object.assign(Object.create(null), total)
+  for (const [status, count] of Object.entries(counts)) {
+    merged[status] = (merged[status] || 0) + Number(count)
+  }
+  return merged
+}
+const formatWSStatusCounts = counts => {
+  const labels = { normal: '正常', registered: '正常', muted: '禁言', banned: '封禁', appealing: '申诉中', logout: '登出', unregistered: '未注册' }
+  const grouped = {}
+  for (const [status, count] of Object.entries(counts)) {
+    const label = Object.hasOwn(labels, status) ? labels[status] : '未知'
+    grouped[label] = (grouped[label] || 0) + count
+  }
+  return [...new Set([...Object.values(labels), '未知'])]
+    .filter(label => grouped[label])
+    .map(label => `${label} ${grouped[label]}`)
+    .join(' · ') || '—'
+}
+
 const containerGroups = computed(() => {
   const groups = new Map(containers.value.map(item => [item.containerNumber, {
     name: item.containerNumber,
@@ -196,8 +216,7 @@ const containerGroups = computed(() => {
     // deviceCount 是后端按容器统计的真实设备总数，不能再叠加当前分页数据。
     count: item.deviceCount == null ? null : Number(item.deviceCount),
     countAuthoritative: item.deviceCount != null,
-    numberCount: Number(item.numberCount || 0),
-    validNumberCount: Number(item.validNumberCount || 0),
+    wsStatusCounts: item.wsStatusCounts || {},
     updatedAt: item.updatedAt || '',
     proxyGroups: item.proxyGroups || [],
     onlineCount: Number(item.onlineCount || 0),
@@ -211,7 +230,7 @@ const containerGroups = computed(() => {
     if (group && !group.countAuthoritative) {
       group.count = (group.count || 0) + 1
     } else if (!group) {
-      groups.set(item.containerNumber, { name: item.containerNumber, provider: item.provider || '', count: 1, countAuthoritative: false, numberCount: item.wsNumber ? 1 : 0, validNumberCount: item.wsNumber && ['normal', 'registered'].includes(item.wsStatus) ? 1 : 0, updatedAt: '', proxyGroups: [], onlineCount: 0, onlineLimit: 0, availableSlots: 0 })
+      groups.set(item.containerNumber, { name: item.containerNumber, provider: item.provider || '', count: 1, countAuthoritative: false, wsStatusCounts: {}, updatedAt: '', proxyGroups: [], onlineCount: 0, onlineLimit: 0, availableSlots: 0 })
     }
   })
   groups.forEach(group => { if (group.count == null) group.count = 0 })
@@ -219,13 +238,12 @@ const containerGroups = computed(() => {
 })
 const allContainerSummary = computed(() => containerGroups.value.reduce((summary, item) => ({
   count: summary.count + Number(item.count || 0),
-  numberCount: summary.numberCount + Number(item.numberCount || 0),
-  validNumberCount: summary.validNumberCount + Number(item.validNumberCount || 0),
+  wsStatusCounts: mergeWSStatusCounts(summary.wsStatusCounts, item.wsStatusCounts),
   updatedAt: !summary.updatedAt || (item.updatedAt && new Date(item.updatedAt) > new Date(summary.updatedAt)) ? item.updatedAt : summary.updatedAt,
   onlineCount: summary.onlineCount + Number(item.onlineCount || 0),
   onlineLimit: summary.onlineLimit + Number(item.onlineLimit || 0),
   availableSlots: summary.availableSlots + Number(item.availableSlots || 0)
-}), { count: 0, numberCount: 0, validNumberCount: 0, updatedAt: '', onlineCount: 0, onlineLimit: 0, availableSlots: 0 }))
+}), { count: 0, wsStatusCounts: {}, updatedAt: '', onlineCount: 0, onlineLimit: 0, availableSlots: 0 }))
 const providerGroups = computed(() => { const groups = new Map(); containerGroups.value.forEach(item => { const name = item.provider || '未配置 Provider'; if (!groups.has(name)) groups.set(name, []); groups.get(name).push(item) }); return [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([name, providerContainers]) => ({ name, containers: providerContainers.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })) })) })
 const isProviderExpanded = name => !collapsedProviders.value.has(name)
 const toggleProvider = name => { const next = new Set(collapsedProviders.value); if (next.has(name)) next.delete(name); else next.add(name); collapsedProviders.value = next }
@@ -368,6 +386,7 @@ onBeforeUnmount(() => { if (silentRefreshTimer) window.clearInterval(silentRefre
  .container-item .group-item-main > .el-icon { color:#8794aa; }
  .container-item.active .group-item-main > .el-icon { color:#3f7cff; }
  .container-capacity { margin-top:4px; line-height:18px; }
+ .group-item .ws-status-counts { white-space:normal; overflow:visible; }
  .container-capacity b { color:#455676; }
  .group-item-side { top:10px; right:8px; padding:3px; border:1px solid #e7ebf3; border-radius:8px; background:#fafbfd; }
  .group-item-side .el-button { width:22px; height:22px; margin:0; border-radius:6px; }
