@@ -4,7 +4,7 @@
       <div class="page-toolbar">
         <div>
           <h3>云手机管理</h3>
-          <p>管理现有容器中的云手机及其运行状态</p>
+          <p>管理现有容器中的云手机及其运行状态 <el-tag size="small" :type="providerStatus === 'online' ? 'success' : 'danger'">第三方平台：{{ providerStatus === 'online' ? '在线' : '离线' }}</el-tag><span v-if="providerLastHeartbeatAt" class="provider-heartbeat-time">最后心跳 {{ formatDateTime(providerLastHeartbeatAt) }}</span></p>
         </div>
         <div class="toolbar-actions">
           <el-button @click="refreshCurrent"><el-icon><Refresh /></el-icon>刷新</el-button>
@@ -41,9 +41,6 @@
             <el-select v-model="deviceFilters.agentStatus" placeholder="适配器状态" clearable>
               <el-option label="在线" value="online" /><el-option label="离线" value="offline" />
             </el-select>
-            <el-select v-model="deviceFilters.providerStatus" placeholder="第三方平台状态" clearable>
-              <el-option label="在线" value="online" /><el-option label="离线" value="offline" />
-            </el-select>
             <el-select v-model="deviceFilters.webStatus" placeholder="网页状态" clearable>
               <el-option label="已关联" value="linked" /><el-option label="未关联" value="unlinked" />
             </el-select>
@@ -65,7 +62,6 @@
             <el-table-column type="selection" width="48" />
             <el-table-column prop="serialNumber" label="序列号" min-width="210"><template #default="{ row }"><span class="copy-cell"><span>{{ row.serialNumber || '-' }}</span><el-button link size="small" title="复制序列号" :disabled="!row.serialNumber" @click="copyToClipboard(row.serialNumber, '已复制序列号')"><el-icon><DocumentCopy /></el-icon></el-button></span></template></el-table-column>
             <el-table-column prop="provider" label="第三方平台" min-width="130"><template #default="{ row }">{{ row.provider || '-' }}</template></el-table-column>
-            <el-table-column prop="providerStatus" label="第三方平台状态" width="135"><template #default="{ row }"><el-tag :type="row.providerStatus === 'online' ? 'success' : 'danger'">{{ row.providerStatus === 'online' ? '在线' : '离线' }}</el-tag><div class="provider-heartbeat-time">{{ row.providerLastHeartbeatAt ? formatDateTime(row.providerLastHeartbeatAt) : '未收到心跳' }}</div></template></el-table-column>
             <el-table-column prop="matchCount" label="互聊配对" width="100" align="center"><template #default="{ row }"><el-button link type="primary" :disabled="!row.matchCount" @click="openMatchRecords(row)">{{ row.matchCount || 0 }}</el-button></template></el-table-column>
             <el-table-column prop="wsNumber" label="WS号码" min-width="180"><template #default="{ row }"><span class="copy-cell"><span>{{ row.wsNumber || '-' }}</span><el-button link size="small" title="复制 WS 号码" :disabled="!row.wsNumber" @click="copyToClipboard(row.wsNumber, '已复制 WS 号码')"><el-icon><DocumentCopy /></el-icon></el-button></span></template></el-table-column>
             <el-table-column prop="containerNumber" label="容器编号" min-width="130" />
@@ -162,7 +158,8 @@ const details = ref([]); const detailVisible = ref(false); const createDeviceVis
 const matchVisible = ref(false); const matchLoading = ref(false); const matchDevice = ref(null); const matchRecords = ref([]); const matchPage = ref(1); const matchPageSize = ref(20); const matchTotal = ref(0); const matchTotalMatches = ref(0); const matchUniquePartners = ref(0)
 const collapsedProviders = ref(new Set())
 const messageVisible = ref(false); const messageLoading = ref(false); const messageReceiptCountdown = ref(0); const messageDevice = ref(null); const messageForm = reactive({ receiverNumber: '', content: '' })
-const deviceFilters = reactive({ serialNumber: '', containerNumber: '', country: '', wsNumber: '', wsStatus: '', deviceStatus: '', agentStatus: '', providerStatus: '', webStatus: '', environmentStatus: '' })
+const deviceFilters = reactive({ serialNumber: '', containerNumber: '', country: '', wsNumber: '', wsStatus: '', deviceStatus: '', agentStatus: '', webStatus: '', environmentStatus: '' })
+const providerStatus = ref('offline'); const providerLastHeartbeatAt = ref(null)
 const createDeviceForm = reactive({ containerNumber: '', availableSlots: 0, createLimit: 0, count: 1 })
 const editForm = reactive({ proxyGroup: '' })
 const containerGroups = computed(() => {
@@ -223,7 +220,8 @@ const updateOperationColumnWidth = () => {
   })
   operationColumnWidth.value = width
 }
-const fetchDevices = async (silent = false) => { if (!silent) loading.value = true; try { const res = await api.get('/devices/list', { params: { ...deviceFilters, page: devicePage.value, page_size: devicePageSize.value } }); devices.value = res.data.data || []; deviceTotal.value = res.data.total || 0; await nextTick(); updateOperationColumnWidth() } catch (e) { if (!silent) ElMessage.error(e.message || '获取设备失败') } finally { if (!silent) loading.value = false } }
+const fetchProviderStatus = async () => { try { const res = await api.get('/cloudphone/test/status'); providerStatus.value = res.data?.providerStatus || 'offline'; providerLastHeartbeatAt.value = res.data?.providerLastHeartbeatAt || null } catch (e) { providerStatus.value = 'offline'; providerLastHeartbeatAt.value = null } }
+const fetchDevices = async (silent = false) => { if (!silent) loading.value = true; try { const [res] = await Promise.all([api.get('/devices/list', { params: { ...deviceFilters, page: devicePage.value, page_size: devicePageSize.value } }), fetchProviderStatus()]); devices.value = res.data.data || []; deviceTotal.value = res.data.total || 0; await nextTick(); updateOperationColumnWidth() } catch (e) { if (!silent) ElMessage.error(e.message || '获取设备失败') } finally { if (!silent) loading.value = false } }
 const fetchContainers = async (silent = false) => { try { const res = await api.get('/containers/list'); containers.value = res.data || [] } catch (e) { if (!silent) ElMessage.error(e.message || '获取容器失败') } }
 const fetchProxyGroups = async () => { try { const res = await api.get('/proxies/groups'); proxyGroups.value = res.data || [] } catch (e) { ElMessage.error(e.message || '获取代理分组失败') } }
 const refreshCurrent = () => fetchDevices()
