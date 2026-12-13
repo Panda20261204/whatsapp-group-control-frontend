@@ -139,21 +139,15 @@ const routes = [
         meta: { title: "互聊任务-网页", icon: ChatLineSquare, roles: [1, 2], group: "tasks", chatMode: "web" },
       },
       {
-        path: "chat/device",
-        name: "ChatDevice",
+        path: "chat/device-tasks",
+        name: "DeviceChatTasks",
         component: () => import("@/views/Chat.vue"),
-        meta: { title: "互聊任务-真机", icon: Monitor, roles: [1, 2], group: "tasks", chatMode: "device" },
+        meta: { title: "真机互聊任务", icon: Monitor, roles: [1, 2], group: "tasks", chatMode: "device_task" },
       },
       {
         path: "chat",
         redirect: "/chat/web",
         meta: { hidden: true },
-      },
-      {
-        path: "chat/device/test",
-        name: "ChatDeviceTest",
-        component: () => import("@/views/ChatTaskTest.vue"),
-        meta: { title: "互聊流程测试", icon: ChatLineSquare, roles: [1, 2], group: "tasks", hidden: true, chatMode: "device" },
       },
       {
         path: "nurture/device/test",

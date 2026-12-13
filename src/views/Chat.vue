@@ -5,7 +5,7 @@
       <el-button v-if="chatMode !== 'device'" type="primary" @click="openCreateDialog">
         <el-icon>
           <Plus />
-        </el-icon> 创建{{ chatMode === 'device' ? '真机' : '网页' }}互聊任务
+        </el-icon> 创建{{ chatMode === 'web' ? '网页' : '真机' }}互聊任务
       </el-button>
       <el-button v-if="chatMode === 'device'" @click="$router.push('/chat/device/test')">流程测试</el-button>
       <el-button v-if="chatMode === 'device' && tasks[0]" type="primary" plain @click="openEditDialog(tasks[0])">编辑每日配置</el-button>
@@ -75,10 +75,10 @@
     <!-- 网页互聊：保持原有任务列表 -->
     <el-table v-else class="chat-task-table" :data="tasks" v-loading="loading" border>
       <el-table-column prop="name" label="任务名称" width="140" />
-      <el-table-column :prop="chatMode === 'device' ? 'containers' : 'accountGroup'" :label="chatMode === 'device' ? '容器' : '账号分组'" width="160">
+      <el-table-column :prop="chatMode !== 'web' ? 'containers' : 'accountGroup'" :label="chatMode !== 'web' ? '容器' : '账号分组'" width="160">
         <template #default="{ row }">
           <el-tag size="small" type="primary">
-            {{ chatMode === 'device' ? ((row.containers || []).join(',') || '-') : (row.accountGroup || '-') }}
+            {{ chatMode !== 'web' ? ((row.containers || []).join(',') || '-') : (row.accountGroup || '-') }}
           </el-tag>
         </template>
       </el-table-column>
@@ -97,14 +97,14 @@
           {{ getLanguageLabel(row.language) }}
         </template>
       </el-table-column>
-      <el-table-column label="配对间隔" width="110">
+      <el-table-column :label="chatMode === 'device_task' ? '单账号匹配间隔' : '配对间隔'" :width="chatMode === 'device_task' ? 150 : 110">
         <template #default="{ row }">
           <span style="font-size:13px;">
             {{ row.pairIntervalMin || 30 }}~{{ row.pairIntervalMax || 45 }}分钟
           </span>
         </template>
       </el-table-column>
-      <el-table-column label="会话上限" width="100" align="center">
+      <el-table-column v-if="chatMode !== 'device_task'" label="会话上限" width="100" align="center">
         <template #default="{ row }">
           <el-tag v-if="row.maxPairsPerAccount && row.maxPairsPerAccount > 0" size="small" type="primary">
             {{ row.maxPairsPerAccount }}
@@ -193,7 +193,7 @@
     <!-- ========================================== -->
     <!-- 创建任务对话框 -->
     <!-- ========================================== -->
-    <el-dialog v-model="showCreateDialog" :title="editingTaskId ? '编辑真机互聊全局配置' : `创建${chatMode === 'device' ? '真机' : '网页'}互聊任务`" width="900px" :close-on-click-modal="false"
+    <el-dialog v-model="showCreateDialog" :title="editingTaskId ? '编辑真机互聊全局配置' : `创建${chatMode === 'web' ? '网页' : '真机'}互聊任务`" width="900px" :close-on-click-modal="false"
       class="create-chat-dialog">
       <el-steps v-if="chatMode === 'device' && !editingTaskId" :active="createStep" finish-status="success" align-center style="margin-bottom:26px;">
         <el-step title="基础配置" description="设置全局语言" />
@@ -209,7 +209,12 @@
           <el-form-item v-if="chatMode !== 'device'" label="任务名称" required>
             <el-input v-model="createForm.name" placeholder="请输入任务名称" size="large" />
           </el-form-item>
-          <el-form-item v-if="chatMode !== 'device'" label="账号分组" required>
+          <el-form-item v-if="chatMode === 'device_task'" label="容器" required>
+            <el-select v-model="createForm.containers" multiple filterable placeholder="选择容器" style="width:100%" size="large">
+              <el-option v-for="item in containers" :key="item.containerNumber" :value="item.containerNumber" :label="item.containerNumber" />
+            </el-select>
+          </el-form-item>
+          <el-form-item v-if="chatMode === 'web'" label="账号分组" required>
             <el-select v-model="createForm.accountGroups" multiple placeholder="选择账号分组" style="width:100%" size="large">
               <el-option v-for="item in accountGroups" :key="item.name" :label="item.name + ' (' + item.count + '个)'"
                 :value="item.name" />
@@ -239,17 +244,15 @@
             </el-radio-group>
             <el-button link type="primary" @click="openMessagePool(createForm.language)">查看文案</el-button>
           </el-form-item>
-          <el-form-item label="每账号最多会话数">
-            <el-input-number v-model="createForm.maxPairsPerAccount" :min="0" :max="100" size="large" />
-            <span style="margin-left:8px;color:#86909c;">0 表示不限制</span>
-            <div class="form-tip">每个账号最多和 N 个不同账号会话，已配对过的账号可重复会话</div>
+          <el-form-item v-if="chatMode === 'web'" label="每账号最多会话数">
+            <el-input-number v-model="createForm.maxPairsPerAccount" :min="0" :max="chatMode === 'device_task' ? 999 : 100" size="large" />
+            <div class="form-tip">{{ chatMode === 'device_task' ? '每个账号在本任务中最多完成的会话总数，0 表示不限。' : '每个账号最多和 N 个不同账号会话，已配对过的账号可重复会话，0 表示不限。' }}</div>
           </el-form-item>
-          <el-form-item label="单对重复上限">
-            <el-input-number v-model="createForm.maxRepeatPairs" :min="0" :max="100" size="large" />
-            <span style="margin-left:8px;color:#86909c;">0 表示不限制</span>
-            <div class="form-tip">同一对账号最多重复聊天多少次（防止反复刷同一个号）</div>
+          <el-form-item v-if="chatMode === 'web'" label="单对重复上限">
+            <el-input-number v-model="createForm.maxRepeatPairs" :min="0" :max="chatMode === 'device_task' ? 999 : 100" size="large" />
+            <div class="form-tip">同一对账号最多完成的会话次数，0 表示不限。</div>
           </el-form-item>
-          <el-form-item label="国家限制">
+          <el-form-item v-if="chatMode !== 'device_task'" label="国家限制">
             <el-tag type="success">仅允许同国家配对</el-tag>
             <div class="form-tip">不同国家的号码不会互聊；同国家号码仍按任务的联系人和执行模式规则配对。</div>
           </el-form-item>
@@ -314,14 +317,14 @@
             </div>
           </template>
           <template v-if="chatMode !== 'device'">
-          <el-form-item label="发起概率">
+          <el-form-item v-if="chatMode === 'web'" label="发起概率">
             <div class="slider-wrapper">
               <el-slider v-model="createForm.initiateRate" :min="10" :max="100" :step="5" />
               <span class="slider-value">{{ createForm.initiateRate }}%</span>
             </div>
             <div class="form-tip">概率未命中时自动模拟填充</div>
           </el-form-item>
-          <el-form-item label="回复概率">
+          <el-form-item v-if="chatMode === 'web'" label="回复概率">
             <div class="slider-wrapper">
               <el-slider v-model="createForm.replyRate" :min="10" :max="100" :step="5" />
               <span class="slider-value">{{ createForm.replyRate }}%</span>
@@ -344,6 +347,23 @@
               <span class="range-unit">轮</span>
             </div>
           </el-form-item>
+          <el-form-item v-if="chatMode === 'device_task'" label="单账号匹配间隔">
+            <div class="range-wrapper device-match-interval">
+              <el-input-number v-model="createForm.pairIntervalMin" :min="1" :max="9999" size="large" />
+              <span class="range-sep">~</span>
+              <el-input-number v-model="createForm.pairIntervalMax" :min="1" :max="9999" size="large" />
+              <span class="range-unit">分钟</span>
+            </div>
+            <div class="form-tip">匹配结束后，双方分别在该范围内随机等待，再参与下一次匹配。</div>
+          </el-form-item>
+          <el-form-item v-if="chatMode === 'device_task'" label="首条消息确认期限">
+            <el-input-number v-model="createForm.firstReceiptMinutes" :min="1" :max="9999" :precision="0" />
+            <span class="range-unit">分钟</span>
+          </el-form-item>
+          <el-form-item v-if="chatMode === 'device_task'" label="单个匹配总期限">
+            <el-input-number v-model="createForm.matchTimeoutMinutes" :min="1" :max="9999" :precision="0" />
+            <span class="range-unit">分钟，暂停时间不计入</span>
+          </el-form-item>
           <el-form-item label="最大并发">
             <div class="range-wrapper">
               <el-input-number v-model="createForm.maxConcurrent" :min="1" :max="999" size="large"
@@ -354,8 +374,12 @@
           </template>
         </div>
 
+        <div v-if="chatMode === 'device_task'" class="form-section">
+          <div class="section-title"><span class="section-line"></span>30 天配对额度</div>
+          <DeviceChatQuotaTable v-model="deviceQuotaSchedule" />
+        </div>
         <!-- 配对间隔 -->
-        <div v-if="chatMode !== 'device'" class="form-section">
+        <div v-if="chatMode === 'web'" class="form-section">
           <div class="section-title">
             <span class="section-line"></span>
             配对间隔
@@ -456,7 +480,7 @@
       <div v-if="detailTask">
         <div class="chat-detail-hero">
           <div class="chat-detail-hero-main">
-            <span class="chat-detail-kicker">{{ chatMode === 'device' ? '真机互聊任务' : '网页互聊任务' }}</span>
+            <span class="chat-detail-kicker">{{ chatMode === 'web' ? '网页互聊任务' : '真机互聊任务' }}</span>
             <h3>{{ chatMode === 'device' ? '按注册天数自动执行' : (detailTask.name || '互聊任务') }}</h3>
             <p>{{ chatMode === 'device' ? '实时查看账号状态、配对进度与对话结果' : '查看任务配对、会话和消息执行情况' }}</p>
           </div>
@@ -488,8 +512,12 @@
         <!-- 基本信息 - 4列 -->
         <el-descriptions :column="4" border size="small">
           <el-descriptions-item v-if="chatMode !== 'device'" label="任务名称">{{ detailTask.name }}</el-descriptions-item>
-          <el-descriptions-item :label="chatMode === 'device' ? '容器' : '账号分组'">
-            <el-tag size="small" type="primary">{{ chatMode === 'device' ? ((detailTask.containers || []).join(',') || '-') : (detailTask.accountGroup || '-') }}</el-tag>
+          <el-descriptions-item v-if="chatMode === 'device_task'" label="匹配时限">
+            首条消息 {{ detailTask.firstReceiptMinutes || 5 }} 分钟内确认，单个匹配最多 {{ detailTask.matchTimeoutMinutes || 30 }} 分钟（不含暂停）
+          </el-descriptions-item>
+          <el-descriptions-item :label="chatMode !== 'web' ? '容器' : '账号分组'">
+            <el-tag size="small" type="primary">{{ chatMode !== 'web' ? ((detailTask.containers || []).join(',') || '-') : (detailTask.accountGroup || '-') }}</el-tag>
+            <el-button v-if="chatMode === 'device_task'" link type="primary" @click="openDeviceContainerEditor">编辑容器</el-button>
           </el-descriptions-item>
           <el-descriptions-item label="状态">
             <el-tag :type="getStatusType(detailTask.status)" size="small">
@@ -497,7 +525,7 @@
             </el-tag>
           </el-descriptions-item>
           <el-descriptions-item label="语言">{{ getLanguageLabel(detailTask.language) }}</el-descriptions-item>
-          <el-descriptions-item label="国家限制">
+          <el-descriptions-item v-if="chatMode !== 'device_task'" label="国家限制">
             <el-tag type="success" size="small">仅允许同国家配对</el-tag>
           </el-descriptions-item>
           <el-descriptions-item v-if="chatMode !== 'device'" label="发起概率">{{ detailTask.initiateRate }}%</el-descriptions-item>
@@ -592,17 +620,20 @@
           <el-descriptions-item v-if="chatMode !== 'device'" label="回复概率">{{ detailTask.replyRate }}%</el-descriptions-item>
           <el-descriptions-item v-if="chatMode !== 'device'" label="消息间隔">{{ detailTask.minDelay }}~{{ detailTask.maxDelay }}s</el-descriptions-item>
           <el-descriptions-item v-if="chatMode !== 'device'" label="轮数">{{ detailTask.minRounds }}~{{ detailTask.maxRounds }}</el-descriptions-item>
-          <el-descriptions-item label="全局配对间隔">{{ detailTask.pairIntervalMin || 30 }}~{{ detailTask.pairIntervalMax || 45 }}分钟</el-descriptions-item>
+          <el-descriptions-item :label="chatMode === 'device_task' ? '单账号匹配间隔' : '全局配对间隔'">{{ detailTask.pairIntervalMin || 30 }}~{{ detailTask.pairIntervalMax || 45 }}分钟</el-descriptions-item>
           <el-descriptions-item label="全局对话轮数">{{ detailTask.minRounds }}~{{ detailTask.maxRounds }}</el-descriptions-item>
           <el-descriptions-item label="总配对数">{{ detailTask.totalPairs || 0 }}</el-descriptions-item>
           <el-descriptions-item label="总消息">{{ detailTask.totalMessages || 0 }}</el-descriptions-item>
           <el-descriptions-item label="活跃会话">{{ detailTask.activeSessions || 0 }}</el-descriptions-item>
-          <el-descriptions-item v-if="chatMode !== 'device'" label="会话上限">
+          <el-descriptions-item v-if="chatMode === 'device_task'" label="配对额度">
+            <el-button type="primary" link @click="openDeviceQuotaEditor">查看或修改 30 天额度</el-button>
+          </el-descriptions-item>
+          <el-descriptions-item v-if="chatMode === 'web'" label="会话上限">
             <span>{{ detailTask.maxPairsPerAccount > 0 ? detailTask.maxPairsPerAccount : '不限' }}</span>
             <el-button size="small" type="primary" link style="margin-left:8px;"
               @click="openEditMaxPairs">修改</el-button>
           </el-descriptions-item>
-          <el-descriptions-item v-if="chatMode !== 'device'" label="单对重复上限">
+          <el-descriptions-item v-if="chatMode === 'web'" label="单对重复上限">
             <span>{{ detailTask.maxRepeatPairs > 0 ? detailTask.maxRepeatPairs + ' 次' : '不限' }}</span>
             <el-button size="small" type="primary" link style="margin-left:8px;"
               @click="openEditMaxRepeat">修改</el-button>
@@ -853,10 +884,27 @@
         </div>
       </div>
     </el-dialog>
+    <el-dialog v-model="showDeviceContainerEditor" title="编辑任务容器" width="560px" append-to-body>
+      <el-select v-model="editedDeviceContainers" multiple filterable placeholder="请选择至少一个容器" style="width: 100%">
+        <el-option v-for="number in deviceContainerOptions" :key="number" :value="number" :label="number" />
+      </el-select>
+      <p>运行中保存后，下次调度将同步账号。因移除容器而退出任务的账号，其活跃匹配会结束。</p>
+      <template #footer>
+        <el-button @click="showDeviceContainerEditor = false">取消</el-button>
+        <el-button type="primary" :disabled="editedDeviceContainers.length === 0" :loading="savingDeviceContainers" @click="saveDeviceContainers">保存</el-button>
+      </template>
+    </el-dialog>
+    <el-dialog v-model="showDeviceQuotaEditor" title="30 天配对额度" width="650px" append-to-body>
+      <DeviceChatQuotaTable v-model="editedDeviceQuotaSchedule" />
+      <template #footer>
+        <el-button @click="showDeviceQuotaEditor = false">取消</el-button>
+        <el-button type="primary" :loading="savingDeviceQuotaSchedule" @click="saveDeviceQuotaSchedule">保存</el-button>
+      </template>
+    </el-dialog>
     <!-- 修改单对重复上限弹窗 -->
-    <el-dialog v-model="showEditMaxRepeatDialog" title="修改单对重复上限" width="400px">
+    <el-dialog v-model="showEditMaxRepeatDialog" :title="chatMode === 'device_task' ? '修改单配对重复上限' : '修改单对重复上限'" width="400px">
       <el-form label-width="130px">
-        <el-form-item label="单对重复上限">
+        <el-form-item :label="chatMode === 'device_task' ? '单配对重复上限' : '单对重复上限'">
           <el-input-number v-model="editMaxRepeatValue" :min="0" :max="9999" style="width:100%" />
           <div style="font-size:12px;color:#999;margin-top:4px;">
             0 表示不限制；同一对账号最多重复配对几次（防止一直刷老号）
@@ -871,9 +919,9 @@
     <!-- ========================================== -->
     <!-- 修改会话上限对话框 -->
     <!-- ========================================== -->
-    <el-dialog v-model="showEditMaxPairsDialog" title="修改会话上限" width="400px">
+    <el-dialog v-model="showEditMaxPairsDialog" :title="chatMode === 'device_task' ? '修改单账号配对上限' : '修改会话上限'" width="400px">
       <el-form label-width="120px">
-        <el-form-item label="会话上限">
+        <el-form-item :label="chatMode === 'device_task' ? '单账号配对上限' : '会话上限'">
           <el-input-number v-model="editMaxPairsValue" :min="0" :max="9999" style="width:100%" />
           <div style="font-size:12px;color:#999;margin-top:4px;">
             0 表示不限制；已配对的账号不受影响，只影响新配对
@@ -918,10 +966,79 @@ import { watch, ref, reactive, onMounted, onBeforeUnmount, computed, nextTick } 
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Refresh, Search, Timer } from '@element-plus/icons-vue'
 import api from '@/api'
+import DeviceChatQuotaTable from '@/components/DeviceChatQuotaTable.vue'
 import dayjs from 'dayjs'
 import { useRoute } from 'vue-router'
 const route = useRoute()
 const chatMode = computed(() => route.meta?.chatMode || 'web')
+const showDeviceContainerEditor = ref(false)
+const editedDeviceContainers = ref([])
+const editingDeviceContainerTaskId = ref('')
+const savingDeviceContainers = ref(false)
+const deviceContainerOptions = computed(() => [...new Set([
+  ...(detailTask.value?.containers || []),
+  ...containers.value.map(item => item.containerNumber)
+])])
+const openDeviceContainerEditor = async () => {
+  const task = detailTask.value
+  if (!task) return
+  editingDeviceContainerTaskId.value = task.id
+  editedDeviceContainers.value = [...(task.containers || [])]
+  showDeviceContainerEditor.value = true
+  await fetchContainers()
+}
+const saveDeviceContainers = async () => {
+  const id = editingDeviceContainerTaskId.value
+  if (!id || !editedDeviceContainers.value.length) return
+  savingDeviceContainers.value = true
+  try {
+    const res = await api.put(`/chat/tasks/${id}/containers`, { containers: editedDeviceContainers.value })
+    if (res.code === 0) {
+      if (detailTask.value?.id === id) detailTask.value.containers = res.data
+      showDeviceContainerEditor.value = false
+      ElMessage.success('任务容器已保存')
+      fetchTasks()
+    }
+  } catch (error) {
+    ElMessage.error(error.message || '保存任务容器失败')
+  } finally {
+    savingDeviceContainers.value = false
+  }
+}
+const makeDeviceQuotaSchedule = task => Array.from({ length: 30 }, (_, index) => {
+  const day = index + 1
+  const existing = task?.quotaSchedule?.[index]
+  return {
+    day,
+    maxPairsPerAccount: existing?.maxPairsPerAccount ?? task?.maxPairsPerAccount ?? day,
+    maxRepeatPairs: existing?.maxRepeatPairs ?? task?.maxRepeatPairs ?? (day <= 10 ? 10 : day <= 20 ? 8 : 5)
+  }
+})
+const deviceQuotaSchedule = ref(makeDeviceQuotaSchedule())
+const editedDeviceQuotaSchedule = ref([])
+const showDeviceQuotaEditor = ref(false)
+const savingDeviceQuotaSchedule = ref(false)
+const openDeviceQuotaEditor = () => {
+  editedDeviceQuotaSchedule.value = makeDeviceQuotaSchedule(detailTask.value)
+  showDeviceQuotaEditor.value = true
+}
+const saveDeviceQuotaSchedule = async () => {
+  const id = detailTask.value?.id
+  if (!id) return
+  savingDeviceQuotaSchedule.value = true
+  try {
+    const res = await api.put(`/chat/tasks/${id}/quota-schedule`, { quotaSchedule: editedDeviceQuotaSchedule.value })
+    if (res.code === 0) {
+      if (detailTask.value?.id === id) detailTask.value.quotaSchedule = res.data
+      showDeviceQuotaEditor.value = false
+      ElMessage.success('配对额度已保存')
+    }
+  } catch (error) {
+    ElMessage.error(error.message || '保存配对额度失败')
+  } finally {
+    savingDeviceQuotaSchedule.value = false
+  }
+}
 const accountTaskTotalPairs = ref({})
 const searchChatAccount = ref('')
 const refreshAccountTimer = ref(null)
@@ -1311,6 +1428,8 @@ const sortedManageAccounts = computed(() => {
 })
 
 // ============ 创建表单 ============
+const webChatTimingDefaults = { minDelay: 3, maxDelay: 60, minRounds: 4, maxRounds: 6, maxConcurrent: 2, pairIntervalMin: 30, pairIntervalMax: 99 }
+const deviceChatTimingDefaults = { minDelay: 30, maxDelay: 60, minRounds: 3, maxRounds: 4, maxConcurrent: 4, pairIntervalMin: 90, pairIntervalMax: 180, firstReceiptMinutes: 5, matchTimeoutMinutes: 30 }
 const createForm = reactive({
   name: '',
   accountGroups: [],
@@ -1318,14 +1437,8 @@ const createForm = reactive({
   minRegistrationDays: 0,
   language: 'pt',
   initiateRate: 60,
-  minDelay: 3,
-  maxDelay: 60,
-  minRounds: 4,
-  maxRounds: 6,
+  ...webChatTimingDefaults,
   replyRate: 80,
-  maxConcurrent: 2,
-  pairIntervalMin: 30,
-  pairIntervalMax: 99,
   maxPairsPerAccount: 0,
   maxRepeatPairs: 2,
   allowSameCountry: false,
@@ -1714,6 +1827,13 @@ const fetchContainers = async () => {
 }
 
 const openCreateDialog = async () => {
+  if (chatMode.value === 'device_task') {
+    Object.assign(createForm, deviceChatTimingDefaults)
+    deviceQuotaSchedule.value = makeDeviceQuotaSchedule()
+    await fetchContainers()
+  } else if (chatMode.value === 'web') {
+    Object.assign(createForm, webChatTimingDefaults)
+  }
   editingTaskId.value = ''
   createStep.value = 0
   showCreateDialog.value = true
@@ -1839,7 +1959,11 @@ const handleCreate = async () => {
     ElMessage.warning('请输入任务名称')
     return
   }
-  if (chatMode.value !== 'device' && (!createForm.accountGroups || createForm.accountGroups.length === 0)) {
+  if (chatMode.value === 'device_task' && createForm.containers.length === 0) {
+    ElMessage.warning('请选择容器')
+    return
+  }
+  if (chatMode.value === 'web' && (!createForm.accountGroups || createForm.accountGroups.length === 0)) {
     ElMessage.warning('请选择账号分组')
     return
   }
@@ -1862,6 +1986,16 @@ const handleCreate = async () => {
     ElMessage.warning('最少轮数不能大于最多轮数')
     return
   }
+  if (chatMode.value === 'device_task' && [createForm.firstReceiptMinutes, createForm.matchTimeoutMinutes].some(value =>
+    !Number.isInteger(value) || value < 1 || value > 9999)) {
+    ElMessage.warning('匹配期限须为 1～9999 分钟')
+    return
+  }
+  if (chatMode.value === 'device_task' && (!Number.isInteger(createForm.pairIntervalMin) ||
+    !Number.isInteger(createForm.pairIntervalMax) || createForm.pairIntervalMin < 1 || createForm.pairIntervalMax > 9999)) {
+    ElMessage.warning('单账号匹配间隔须为 1～9999 分钟')
+    return
+  }
   if (createForm.pairIntervalMin > createForm.pairIntervalMax) {
     ElMessage.warning('最小配对间隔不能大于最大间隔')
     return
@@ -1874,6 +2008,7 @@ const handleCreate = async () => {
       executionMode: chatMode.value,
       accountGroup: createForm.accountGroups.join(','),
       containers: chatMode.value === 'device' ? [] : createForm.containers,
+      quotaSchedule: chatMode.value === 'device_task' ? deviceQuotaSchedule.value : undefined,
       dailyConfigs: chatMode.value === 'device' ? createForm.dailyConfigs : undefined
     })
     if (res.code === 0) {
@@ -1884,6 +2019,7 @@ const handleCreate = async () => {
       createForm.containers = []
       createForm.minRegistrationDays = 0
       createForm.dailyConfigs = []
+      deviceQuotaSchedule.value = makeDeviceQuotaSchedule()
       fetchTasks()
     }
   } catch (error) {
@@ -2282,6 +2418,15 @@ onBeforeUnmount(() => {
 
 .range-wrapper .el-input-number {
   width: 110px;
+}
+
+.range-wrapper.device-match-interval .el-input-number {
+  width: 168px;
+  flex-shrink: 0;
+}
+
+.device-match-interval + .form-tip {
+  flex-basis: 100%;
 }
 
 .range-sep {
