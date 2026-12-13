@@ -66,6 +66,9 @@
             <el-table-column v-if="column.key === 'wsNumber'" prop="wsNumber" label="WS号码" min-width="180"><template #default="{ row }"><span class="copy-cell"><span>{{ row.wsNumber || '-' }}</span><el-button link size="small" title="复制 WS 号码" :disabled="!row.wsNumber" @click="copyToClipboard(row.wsNumber, '已复制 WS 号码')"><el-icon><DocumentCopy /></el-icon></el-button></span></template></el-table-column>
             <el-table-column v-if="column.key === 'matchCount'" prop="matchCount" label="互聊配对" width="100" align="center"><template #default="{ row }"><el-button link type="primary" :disabled="!row.matchCount" @click="openMatchRecords(row)">{{ row.matchCount || 0 }}</el-button></template></el-table-column>
             <el-table-column v-if="column.key === 'wsStatus'" prop="wsStatus" label="WS状态" width="100"><template #default="{ row }"><el-tag :type="row.wsStatus === 'banned' ? 'danger' : row.wsStatus === 'appealing' ? 'warning' : row.wsStatus === 'muted' ? 'warning' : row.wsStatus === 'logout' ? 'warning' : row.wsStatus === 'unregistered' ? 'info' : 'success'">{{ row.wsStatus === 'banned' ? '封禁' : row.wsStatus === 'appealing' ? '申诉中' : row.wsStatus === 'muted' ? '禁言' : row.wsStatus === 'logout' ? '登出' : row.wsStatus === 'unregistered' ? '未注册' : '正常' }}</el-tag></template></el-table-column>
+            <el-table-column v-if="column.key === 'logoutCount'" prop="logoutCount" label="登出次数" width="100" align="center" />
+            <el-table-column v-if="column.key === 'mutedCount'" prop="mutedCount" label="禁言次数" width="100" align="center" />
+            <el-table-column v-if="column.key === 'bannedCount'" prop="bannedCount" label="封禁次数" width="100" align="center" />
             <el-table-column v-if="column.key === 'environmentStatus'" prop="environmentStatus" label="环境检测" width="110"><template #default="{ row }"><el-tag :type="environmentStatusType(row.environmentStatus)">{{ environmentStatusLabel(row.environmentStatus) }}</el-tag></template></el-table-column>
             <el-table-column v-if="column.key === 'deviceStatus'" prop="deviceStatus" label="设备状态" width="110"><template #default="{ row }"><el-tag :type="row.deviceStatus === 'online' ? 'success' : 'info'">{{ row.deviceStatus === 'online' ? '已开机' : '已关机' }}</el-tag></template></el-table-column>
             <el-table-column v-if="column.key === 'agentStatus'" prop="agentStatus" label="适配器状态" width="110"><template #default="{ row }"><el-tag :type="row.agentStatus === 'online' ? 'success' : row.agentStatus === 'offline' ? 'danger' : 'info'">{{ row.agentStatus === 'online' ? '在线' : row.agentStatus === 'offline' ? '离线' : '未知' }}</el-tag></template></el-table-column>
@@ -169,6 +172,9 @@ const deviceColumns = ref([
   { key: 'wsNumber', label: 'WS号码', visible: true },
   { key: 'matchCount', label: '互聊配对', visible: true },
   { key: 'wsStatus', label: 'WS状态', visible: true },
+  { key: 'logoutCount', label: '登出次数', visible: true },
+  { key: 'mutedCount', label: '禁言次数', visible: true },
+  { key: 'bannedCount', label: '封禁次数', visible: true },
   { key: 'environmentStatus', label: '环境检测', visible: true },
   { key: 'deviceStatus', label: '设备状态', visible: true },
   { key: 'agentStatus', label: '适配器状态', visible: true },
