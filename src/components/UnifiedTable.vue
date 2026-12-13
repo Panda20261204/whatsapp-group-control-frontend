@@ -2,23 +2,9 @@
   <div class="unified-table">
     <div v-if="showToolbar" class="table-toolbar">
       <slot name="toolbar" />
-      <el-dropdown v-if="columnSettings" trigger="click" placement="bottom-end">
-        <el-button plain size="small"><el-icon><Setting /></el-icon>列设置</el-button>
-        <template #dropdown>
-          <el-dropdown-menu class="column-menu">
-            <el-dropdown-item disabled>拖动调整列顺序，勾选控制显示</el-dropdown-item>
-            <el-dropdown-item v-for="column in columnsState" :key="column.key" @click.stop>
-              <div class="column-menu-item" draggable="true" @dragstart="startColumnDrag(column.key)"
-                @dragover.prevent @drop="dropColumn(column.key)">
-                <el-checkbox v-model="column.visible" @click.stop @change="persistState" />
-                <span>{{ column.label }}</span>
-                <el-icon class="drag-handle"><Rank /></el-icon>
-              </div>
-            </el-dropdown-item>
-            <el-dropdown-item divided @click="resetColumns">恢复默认列</el-dropdown-item>
-          </el-dropdown-menu>
-        </template>
-      </el-dropdown>
+      <TableColumnSettings v-if="columnSettings" v-model:columns="columnsState"
+        :storage-key="`table-columns:${props.cacheKey || route.name || route.path}`"
+        @change="persistState" @reset="resetColumns" />
     </div>
 
     <el-table ref="tableRef" :data="data" :row-key="rowKey" :border="border" :stripe="stripe"
@@ -51,7 +37,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { Rank, Setting } from '@element-plus/icons-vue'
+import TableColumnSettings from '@/components/TableColumnSettings.vue'
 
 const props = defineProps({
   data: { type: Array, default: () => [] },
@@ -83,7 +69,6 @@ const emit = defineEmits([
 ])
 const route = useRoute()
 const tableRef = ref()
-const draggingColumnKey = ref('')
 const defaultColumns = computed(() => props.columns.map(column => ({ visible: true, ...column })))
 const columnsState = ref([])
 const currentPageModel = computed({
@@ -99,7 +84,6 @@ const storageKey = computed(() => `unified-table:${props.cacheKey || route.name 
 
 const persistState = () => {
   localStorage.setItem(storageKey.value, JSON.stringify({
-    columns: columnsState.value.map(({ key, visible }) => ({ key, visible })),
     currentPage: props.currentPage,
     pageSize: props.pageSize,
     state: props.cacheState,
@@ -110,11 +94,6 @@ const restoreState = () => {
   try {
     const cached = JSON.parse(localStorage.getItem(storageKey.value) || 'null')
     if (!cached) return
-    const byKey = new Map(columnsState.value.map(column => [column.key, column]))
-    if (Array.isArray(cached.columns)) {
-      columnsState.value = cached.columns.map(item => ({ ...byKey.get(item.key), visible: item.visible !== false }))
-        .filter(column => column.key).concat(columnsState.value.filter(column => !cached.columns.some(item => item.key === column.key)))
-    }
     if (Number.isInteger(cached.currentPage) && cached.currentPage > 0) emit('update:currentPage', cached.currentPage)
     if (Number.isInteger(cached.pageSize) && cached.pageSize > 0) emit('update:pageSize', cached.pageSize)
     emit('restore-state', cached.state || {})
@@ -122,22 +101,8 @@ const restoreState = () => {
     localStorage.removeItem(storageKey.value)
   }
 }
-const startColumnDrag = key => { draggingColumnKey.value = key }
-const dropColumn = targetKey => {
-  if (!draggingColumnKey.value || draggingColumnKey.value === targetKey) return
-  const next = [...columnsState.value]
-  const from = next.findIndex(column => column.key === draggingColumnKey.value)
-  const to = next.findIndex(column => column.key === targetKey)
-  if (from < 0 || to < 0) return
-  const [moved] = next.splice(from, 1)
-  next.splice(to, 0, moved)
-  columnsState.value = next
-  draggingColumnKey.value = ''
-  persistState()
-}
 const resetColumns = () => {
   columnsState.value = defaultColumns.value.map(column => ({ ...column }))
-  localStorage.removeItem(storageKey.value)
   emit('reset-state')
   persistState()
 }

@@ -106,23 +106,8 @@
         <!-- 账号列表 -->
     <div class="table-toolbar">
       <span class="table-toolbar-title">账号列表</span>
-      <el-dropdown trigger="click" placement="bottom-end">
-        <el-button plain size="small"><el-icon><Setting /></el-icon>列设置</el-button>
-        <template #dropdown>
-          <el-dropdown-menu class="column-menu">
-            <el-dropdown-item disabled>拖动调整列顺序，勾选控制显示</el-dropdown-item>
-            <el-dropdown-item v-for="column in accountColumns" :key="column.key" @click.stop>
-              <div class="column-menu-item" draggable="true" @dragstart="startColumnDrag(column.key)" @dragover.prevent
-                @drop="dropColumn(column.key)">
-                <el-checkbox v-model="column.visible" @click.stop @change="persistTableState" />
-                <span>{{ column.label }}</span>
-                <el-icon class="drag-handle"><Rank /></el-icon>
-              </div>
-            </el-dropdown-item>
-            <el-dropdown-item divided @click="resetTableState">恢复默认列</el-dropdown-item>
-          </el-dropdown-menu>
-        </template>
-      </el-dropdown>
+      <TableColumnSettings v-model:columns="accountColumns" storage-key="table-columns:accounts"
+        :required-keys="['selection', 'actions']" @change="persistColumnState" @reset="resetColumns" />
     </div>
     <el-table :data="accounts" v-loading="loading" border @selection-change="handleSelectionChange" row-key="account"
       @sort-change="handleSortChange">
@@ -761,11 +746,12 @@ import { debounce } from 'lodash'
 import {
   Plus, Refresh, Folder, Picture, Upload,
   Promotion, SwitchButton, Connection, Download, Delete, Edit, ChatDotRound, CopyDocument, User,
-  CircleCloseFilled, Setting, Rank // ✅ 新增
+  CircleCloseFilled
 } from '@element-plus/icons-vue'
 import whatsapp from '@/api/whatsapp'
 import api from '@/api'
 import dayjs from 'dayjs'
+import TableColumnSettings from '@/components/TableColumnSettings.vue'
 
 // ============ 状态 ============
 const accounts = ref([])
@@ -801,7 +787,7 @@ const userRole = computed(() => authStore.userInfo?.role || 3) // 默认给最�
 const sortField = ref('')
 const sortOrder = ref('')
 const route = useRoute()
-const tableCacheKey = computed(() => `accounts-table:${route.name || route.path}`)
+const tableCacheKey = computed(() => `accounts-table-state:${route.name || route.path}`)
 
 const defaultAccountColumns = [
   { key: 'selection', label: '选择', width: 55, visible: true },
@@ -826,11 +812,13 @@ const defaultAccountColumns = [
 ]
 const accountColumns = ref(defaultAccountColumns.map(column => ({ ...column })))
 const visibleAccountColumns = computed(() => accountColumns.value.filter(column => column.visible || column.key === 'selection' || column.key === 'actions'))
-let draggingColumnKey = ''
+
+const persistColumnState = () => {
+  localStorage.setItem('table-columns:accounts', JSON.stringify(accountColumns.value.map(({ key, visible }) => ({ key, visible }))))
+}
 
 const persistTableState = () => {
   localStorage.setItem(tableCacheKey.value, JSON.stringify({
-    columns: accountColumns.value.map(({ key, visible }) => ({ key, visible })),
     page: page.value,
     pageSize: pageSize.value,
     searchKeyword: searchKeyword.value,
@@ -845,10 +833,6 @@ const restoreTableState = () => {
   try {
     const cached = JSON.parse(localStorage.getItem(tableCacheKey.value) || 'null')
     if (!cached) return
-    const cachedColumns = Array.isArray(cached.columns) ? cached.columns : []
-    const columnMap = new Map(accountColumns.value.map(column => [column.key, column]))
-    accountColumns.value = cachedColumns.map(item => ({ ...columnMap.get(item.key), visible: item.visible !== false })).filter(column => column.key)
-      .concat(accountColumns.value.filter(column => !cachedColumns.some(item => item.key === column.key)))
     if (Number.isInteger(cached.page) && cached.page > 0) page.value = cached.page
     if (Number.isInteger(cached.pageSize) && cached.pageSize > 0) pageSize.value = cached.pageSize
     ;['searchKeyword', 'filterStatus', 'filterContainerNumber', 'filterGroup', 'sortField', 'sortOrder'].forEach(key => {
@@ -861,21 +845,12 @@ const restoreTableState = () => {
     localStorage.removeItem(tableCacheKey.value)
   }
 }
-const startColumnDrag = key => { draggingColumnKey = key }
-const dropColumn = targetKey => {
-  if (!draggingColumnKey || draggingColumnKey === targetKey) return
-  const from = accountColumns.value.findIndex(column => column.key === draggingColumnKey)
-  const to = accountColumns.value.findIndex(column => column.key === targetKey)
-  if (from < 0 || to < 0) return
-  const next = [...accountColumns.value]
-  const [moved] = next.splice(from, 1)
-  next.splice(to, 0, moved)
-  accountColumns.value = next
-  draggingColumnKey = ''
-  persistTableState()
+const resetColumns = () => {
+  accountColumns.value = defaultAccountColumns.map(column => ({ ...column }))
+  persistColumnState()
 }
 const resetTableState = () => {
-  accountColumns.value = defaultAccountColumns.map(column => ({ ...column }))
+  resetColumns()
   page.value = 1
   pageSize.value = 20
   sortField.value = ''
