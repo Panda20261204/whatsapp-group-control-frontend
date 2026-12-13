@@ -70,9 +70,12 @@
             <el-table-column v-if="column.key === 'deviceStatus'" prop="deviceStatus" label="设备状态" width="110"><template #default="{ row }"><el-tag :type="normalizeRuntimeStatus(row.deviceStatus) === 'online' ? 'success' : 'info'">{{ deviceStatusLabel(row.deviceStatus) }}</el-tag></template></el-table-column>
             <el-table-column v-if="column.key === 'agentStatus'" prop="agentStatus" label="适配器状态" width="110"><template #default="{ row }"><el-tag :type="normalizeRuntimeStatus(row.agentStatus) === 'online' ? 'success' : normalizeRuntimeStatus(row.agentStatus) === 'offline' ? 'danger' : 'info'">{{ agentStatusLabel(row.agentStatus) }}</el-tag></template></el-table-column>
             <el-table-column v-if="column.key === 'webStatus'" prop="webStatus" label="网页状态" width="100"><template #default="{ row }"><el-tag :type="row.webStatus === 'linked' ? 'success' : 'info'">{{ row.webStatus === 'linked' ? '已关联' : '未关联' }}</el-tag></template></el-table-column>
-            <el-table-column v-if="column.key === 'logoutCount'" prop="logoutCount" label="登出次数" width="100" align="center" />
-            <el-table-column v-if="column.key === 'mutedCount'" prop="mutedCount" label="禁言次数" width="100" align="center" />
-            <el-table-column v-if="column.key === 'bannedCount'" prop="bannedCount" label="封禁次数" width="100" align="center" />
+            <el-table-column v-if="column.key === 'wsExceptions'" label="WS 异常次数" width="125" align="center">
+              <template #default="{ row }">
+                <el-button v-if="wsExceptionCount(row) > 0" link type="primary" @click="openWSExceptions(row)">{{ wsExceptionCount(row) }}</el-button>
+                <span v-else>0</span>
+              </template>
+            </el-table-column>
             <el-table-column v-if="column.key === 'wsRegisteredAt'" prop="wsRegisteredAt" label="WS注册时间" min-width="170"><template #default="{ row }">{{ formatDateTime(row.wsRegisteredAt) }}</template></el-table-column>
             <el-table-column v-if="column.key === 'mutedAt'" prop="mutedAt" label="禁言时间" min-width="170"><template #default="{ row }">{{ formatDateTime(row.mutedAt) }}</template></el-table-column>
             <el-table-column v-if="column.key === 'muteEndAt'" prop="muteEndAt" label="禁言结束时间" min-width="190"><template #default="{ row }"><span class="mute-end-time">{{ formatDateTime(row.muteEndAt) }}<small v-if="row.muteEndAt">{{ muteCountdown(row.muteEndAt) }}</small></span></template></el-table-column>
@@ -126,6 +129,18 @@
     </el-dialog>
 
     <el-dialog v-model="detailVisible" title="注册详情" width="1100px"><el-table :data="details" v-loading="detailLoading"><el-table-column prop="id" label="ID" width="220" show-overflow-tooltip /><el-table-column prop="deviceSerial" label="设备序列号" width="180" /><el-table-column prop="number" label="号码" width="150" /><el-table-column prop="otp" label="OTP" width="100" /><el-table-column prop="otpTime" label="OTP时间" width="170" /><el-table-column prop="currentStep" label="当前步骤" width="110" /><el-table-column prop="errorMessage" label="错误描述" min-width="180" /><el-table-column prop="status" label="状态" width="100"><template #default="{ row }"><el-tag>{{ detailLabel(row.status) }}</el-tag></template></el-table-column></el-table></el-dialog>
+    <el-dialog v-model="wsExceptionsVisible" title="WS 异常记录" width="540px">
+      <p>{{ wsExceptionDevice?.wsNumber || wsExceptionDevice?.serialNumber }}</p>
+      <el-alert v-if="wsExceptionsError" :title="wsExceptionsError" type="error" :closable="false" />
+      <el-table v-else :data="wsExceptionRecords" v-loading="wsExceptionsLoading" max-height="400" empty-text="暂无已保存的异常记录">
+        <el-table-column label="异常名称" width="145">
+          <template #default="{ row }">{{ wsStatusLabel(row.status) }}</template>
+        </el-table-column>
+        <el-table-column label="时间">
+          <template #default="{ row }">{{ formatDateTime(row.at) }}</template>
+        </el-table-column>
+      </el-table>
+    </el-dialog>
     <el-dialog v-model="matchVisible" title="互聊配对记录-真机" width="1400px">
       <div class="match-header">设备：{{ matchDevice?.serialNumber || '-' }}　WS号码：{{ matchDevice?.wsNumber || '-' }}<span class="match-stats">发起互聊配对总次数：<b>{{ matchTotalMatches }}</b>　|　已配对不同号码数：<b>{{ matchUniquePartners }}</b></span></div>
       <el-table :data="matchRecords" v-loading="matchLoading" empty-text="暂无互聊配对记录">
@@ -184,9 +199,7 @@ const deviceColumns = ref([
   { key: 'deviceStatus', label: '设备状态', visible: true },
   { key: 'agentStatus', label: '适配器状态', visible: true },
   { key: 'webStatus', label: '网页状态', visible: true },
-  { key: 'logoutCount', label: '登出次数', visible: true },
-  { key: 'mutedCount', label: '禁言次数', visible: true },
-  { key: 'bannedCount', label: '封禁次数', visible: true },
+  { key: 'wsExceptions', label: 'WS 异常次数', visible: true },
   { key: 'wsRegisteredAt', label: 'WS注册时间', visible: true },
   { key: 'mutedAt', label: '禁言时间', visible: true },
   { key: 'muteEndAt', label: '禁言结束时间', visible: true },
@@ -294,6 +307,29 @@ const normalizeRuntimeStatus = status => String(status || '').trim().toLowerCase
 const deviceStatusLabel = status => ({ online: '已开机', offline: '已关机', starting: '开机中', stopping: '关机中' }[normalizeRuntimeStatus(status)] || '未知')
 const agentStatusLabel = status => ({ online: '在线', offline: '离线' }[normalizeRuntimeStatus(status)] || '未知')
 const wsStatusLabel = status => ({ unregistered: '未注册', normal: '正常', registered: '正常', logout: '登出', banned: '封禁', muted: '禁言', appealing: '申诉中' }[status] || status || '-')
+const wsExceptionsVisible = ref(false)
+const wsExceptionsLoading = ref(false)
+const wsExceptionsError = ref('')
+const wsExceptionDevice = ref(null)
+const wsExceptionRecords = ref([])
+let wsExceptionsRequest = 0
+const wsExceptionCount = row => Number(row.logoutCount || 0) + Number(row.mutedCount || 0) + Number(row.bannedCount || 0)
+const openWSExceptions = async row => {
+  const request = ++wsExceptionsRequest
+  wsExceptionDevice.value = row
+  wsExceptionRecords.value = []
+  wsExceptionsError.value = ''
+  wsExceptionsLoading.value = true
+  wsExceptionsVisible.value = true
+  try {
+    const res = await api.get(`/devices/${row.id}/ws-exceptions`)
+    if (request === wsExceptionsRequest) wsExceptionRecords.value = res.data || []
+  } catch (error) {
+    if (request === wsExceptionsRequest) wsExceptionsError.value = error.message || '获取 WS 异常记录失败'
+  } finally {
+    if (request === wsExceptionsRequest) wsExceptionsLoading.value = false
+  }
+}
 const matchWSStatusType = status => ({
   normal: 'success', registered: 'success', banned: 'danger',
   muted: 'warning', appealing: 'warning', logout: 'warning'
