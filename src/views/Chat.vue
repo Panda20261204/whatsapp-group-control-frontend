@@ -482,14 +482,18 @@
           <div class="chat-detail-hero-main">
             <span class="chat-detail-kicker">{{ chatMode === 'web' ? '网页互聊任务' : '真机互聊任务' }}</span>
             <h3>{{ chatMode === 'device' ? '按注册天数自动执行' : (detailTask.name || '互聊任务') }}</h3>
-            <p>{{ chatMode === 'device' ? '实时查看账号状态、配对进度与对话结果' : '查看任务配对、会话和消息执行情况' }}</p>
+            <p v-if="isUnstartedDeviceChat">任务尚未启动，可在下方核对容器、匹配时限和配对额度。</p>
+            <p v-else>{{ chatMode === 'device' ? '实时查看账号状态、配对进度与对话结果' : '查看任务配对、会话和消息执行情况' }}</p>
           </div>
           <div class="chat-detail-hero-status">
             <el-tag :type="getStatusType(detailTask.status)" effect="dark">{{ getStatusLabel(detailTask.status) }}</el-tag>
             <span>更新于 {{ formatTime(detailTask.updatedAt || detailTask.createdAt) }}</span>
           </div>
         </div>
-        <div class="chat-detail-metrics">
+        <div v-if="isUnstartedDeviceChat" class="chat-detail-metrics">
+          <div><span>任务账号</span><strong>{{ detailStatusAccounts.length }}</strong></div>
+        </div>
+        <div v-else class="chat-detail-metrics">
           <div><span>参与号码</span><strong>{{ detailParticipantAccounts.length }}</strong></div>
           <div><span>互聊配对</span><strong>{{ detailTask.totalPairs || 0 }}</strong></div>
           <div><span>发送消息</span><strong>{{ detailTask.totalMessages || 0 }}</strong></div>
@@ -500,7 +504,7 @@
           <span>实际参与互聊账号：<b class="is-success">{{ detailParticipantAccounts.length }}</b></span>
           <span v-if="detailRegistrationCandidates.length < 2" class="is-warning">当前不足 2 个账号，无法配对</span>
         </div>
-        <div class="chat-detail-flow" aria-label="互聊执行流程">
+        <div v-if="!isUnstartedDeviceChat" class="chat-detail-flow" aria-label="互聊执行流程">
           <div class="chat-flow-step is-done"><i>1</i><span>账号同步</span></div>
           <b class="chat-flow-line"></b>
           <div class="chat-flow-step" :class="{ 'is-active': detailTask.status === 'running', 'is-done': (detailTask.totalPairs || 0) > 0 }"><i>2</i><span>配对账号</span></div>
@@ -528,8 +532,8 @@
           <el-descriptions-item v-if="chatMode !== 'device_task'" label="国家限制">
             <el-tag type="success" size="small">仅允许同国家配对</el-tag>
           </el-descriptions-item>
-          <el-descriptions-item v-if="chatMode !== 'device'" label="发起概率">{{ detailTask.initiateRate }}%</el-descriptions-item>
-          <el-descriptions-item v-if="chatMode !== 'device'" label="回复概率">{{ detailTask.replyRate }}%</el-descriptions-item>
+          <el-descriptions-item v-if="chatMode === 'web'" label="发起概率">{{ detailTask.initiateRate }}%</el-descriptions-item>
+          <el-descriptions-item v-if="chatMode === 'web'" label="回复概率">{{ detailTask.replyRate }}%</el-descriptions-item>
           <el-descriptions-item v-if="chatMode !== 'device'" label="消息间隔">{{ detailTask.minDelay }}~{{ detailTask.maxDelay }}s</el-descriptions-item>
           <el-descriptions-item v-if="chatMode === 'device'" label="注册天数">
             {{ detailRegistrationDay ? `第 ${detailRegistrationDay} 天` : '按每日配置' }}
@@ -621,10 +625,10 @@
           <el-descriptions-item v-if="chatMode !== 'device'" label="消息间隔">{{ detailTask.minDelay }}~{{ detailTask.maxDelay }}s</el-descriptions-item>
           <el-descriptions-item v-if="chatMode !== 'device'" label="轮数">{{ detailTask.minRounds }}~{{ detailTask.maxRounds }}</el-descriptions-item>
           <el-descriptions-item :label="chatMode === 'device_task' ? '单账号匹配间隔' : '全局配对间隔'">{{ detailTask.pairIntervalMin || 30 }}~{{ detailTask.pairIntervalMax || 45 }}分钟</el-descriptions-item>
-          <el-descriptions-item label="全局对话轮数">{{ detailTask.minRounds }}~{{ detailTask.maxRounds }}</el-descriptions-item>
-          <el-descriptions-item label="总配对数">{{ detailTask.totalPairs || 0 }}</el-descriptions-item>
-          <el-descriptions-item label="总消息">{{ detailTask.totalMessages || 0 }}</el-descriptions-item>
-          <el-descriptions-item label="活跃会话">{{ detailTask.activeSessions || 0 }}</el-descriptions-item>
+          <el-descriptions-item v-if="chatMode === 'device'" label="全局对话轮数">{{ detailTask.minRounds }}~{{ detailTask.maxRounds }}</el-descriptions-item>
+          <el-descriptions-item v-if="!isUnstartedDeviceChat" label="总配对数">{{ detailTask.totalPairs || 0 }}</el-descriptions-item>
+          <el-descriptions-item v-if="!isUnstartedDeviceChat" label="总消息">{{ detailTask.totalMessages || 0 }}</el-descriptions-item>
+          <el-descriptions-item v-if="!isUnstartedDeviceChat" label="活跃会话">{{ detailTask.activeSessions || 0 }}</el-descriptions-item>
           <el-descriptions-item v-if="chatMode === 'device_task'" label="配对额度">
             <el-button type="primary" link @click="openDeviceQuotaEditor">查看或修改 30 天额度</el-button>
           </el-descriptions-item>
@@ -657,6 +661,7 @@
         </el-descriptions>
 
         <!-- ========================================== -->
+        <template v-if="!isUnstartedDeviceChat">
         <!-- 配对记录查询 -->
         <!-- ========================================== -->
         <div style="margin-top:12px;">
@@ -882,6 +887,7 @@
             </div>
           </div>
         </div>
+        </template>
       </div>
     </el-dialog>
     <el-dialog v-model="showDeviceContainerEditor" title="编辑任务容器" width="560px" append-to-body>
@@ -1266,6 +1272,8 @@ const toggleDailyConfig = async row => {
 
 const showCreateDialog = ref(false)
 const showDetailDialog = ref(false)
+const isUnstartedDeviceChat = computed(() => chatMode.value === 'device_task' &&
+  detailTask.value?.status === 'pending' && !detailTask.value.startedAt)
 const detailLoading = ref(false)
 const detailTask = ref(null)
 const detailRegistrationDay = ref(null)
