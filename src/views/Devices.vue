@@ -4,7 +4,7 @@
       <div class="page-toolbar">
         <div>
           <h3>云手机管理</h3>
-          <p>管理现有容器中的云手机及其运行状态 <span v-for="item in providerStatuses" :key="item.provider" class="provider-status-item"><el-tag size="small" :type="item.status === 'online' ? 'success' : 'danger'">{{ item.name }}：{{ item.status === 'online' ? '在线' : '离线' }}</el-tag><span v-if="item.lastHeartbeatAt" class="provider-heartbeat-time">最后心跳 {{ formatDateTime(item.lastHeartbeatAt) }}</span></span></p>
+          <p>管理现有容器中的云手机及其运行状态</p>
         </div>
         <div class="toolbar-actions">
           <el-button @click="refreshCurrent"><el-icon><Refresh /></el-icon>刷新</el-button>
@@ -18,7 +18,7 @@
           <div class="group-panel-title"><span>容器编号</span><small>由云手机系统同步</small></div>
           <button class="group-item all-containers-item" :class="{ active: !deviceFilters.containerNumber }" @click="selectContainer('')"><span class="group-item-main"><el-icon><Folder /></el-icon><span><strong>全部容器</strong><small v-if="allContainerSummary.onlineLimit > 0" class="container-capacity">在线 {{ allContainerSummary.onlineCount }}/{{ allContainerSummary.onlineLimit }} · <b>容量 {{ allContainerSummary.count }}/{{ allContainerSummary.count + allContainerSummary.availableSlots }}</b></small><small v-else class="container-capacity"><b>容量 {{ allContainerSummary.count }}/{{ allContainerSummary.count + allContainerSummary.availableSlots }}</b></small><small class="container-capacity">有效号码 {{ allContainerSummary.validNumberCount }}/{{ allContainerSummary.numberCount }}</small><small class="container-capacity">最后同步 {{ allContainerSummary.updatedAt ? formatDateTime(allContainerSummary.updatedAt) : '-' }}</small></span></span><b>{{ containerGroups.length }}</b></button>
           <div v-for="provider in providerGroups" :key="provider.name" class="provider-group" :class="{ collapsed: !isProviderExpanded(provider.name) }">
-            <button type="button" class="provider-title" :aria-expanded="isProviderExpanded(provider.name)" @click="toggleProvider(provider.name)"><span><el-icon><Connection /></el-icon>{{ provider.name }}</span><span class="provider-title-right"><b>{{ provider.containers.length }}</b><el-icon class="provider-toggle"><ArrowDown /></el-icon></span></button>
+            <button type="button" class="provider-title" :aria-expanded="isProviderExpanded(provider.name)" @click="toggleProvider(provider.name)"><span><el-icon><Connection /></el-icon>{{ provider.name }}<el-tag size="small" :type="providerStatusFor(provider.name).status === 'online' ? 'success' : 'danger'">{{ providerStatusFor(provider.name).status === 'online' ? '在线' : '离线' }}</el-tag></span><span class="provider-title-right"><b>{{ provider.containers.length }}</b><el-icon class="provider-toggle"><ArrowDown /></el-icon></span></button>
             <div v-show="isProviderExpanded(provider.name)" class="provider-containers">
               <button v-for="item in provider.containers" :key="item.name" class="group-item container-item" :class="{ active: deviceFilters.containerNumber === item.name }" @click="selectContainer(item.name)">
             <span class="group-item-main"><el-icon><Folder /></el-icon><span><strong>{{ item.name }}</strong><small v-if="item.onlineLimit > 0" class="container-capacity">在线 {{ item.onlineCount }}/{{ item.onlineLimit }} · <b>容量 {{ item.count }}/{{ item.count + item.availableSlots }}</b></small><small v-else class="container-capacity"><b>容量 {{ item.count }}/{{ item.count + item.availableSlots }}</b></small><small class="container-capacity">有效号码 {{ item.validNumberCount }}/{{ item.numberCount }}</small><small class="container-capacity">最后同步 {{ item.updatedAt ? formatDateTime(item.updatedAt) : '-' }}</small></span></span>
@@ -159,7 +159,7 @@ const matchVisible = ref(false); const matchLoading = ref(false); const matchDev
 const collapsedProviders = ref(new Set())
 const messageVisible = ref(false); const messageLoading = ref(false); const messageReceiptCountdown = ref(0); const messageDevice = ref(null); const messageForm = reactive({ receiverNumber: '', content: '' })
 const deviceFilters = reactive({ serialNumber: '', containerNumber: '', country: '', wsNumber: '', wsStatus: '', deviceStatus: '', agentStatus: '', webStatus: '', environmentStatus: '' })
-const providerStatuses = ref([])
+const providerStatuses = ref([]); const providerStatusFor = name => providerStatuses.value.find(item => item.provider === name) || { status: 'offline' }
 const createDeviceForm = reactive({ containerNumber: '', availableSlots: 0, createLimit: 0, count: 1 })
 const editForm = reactive({ proxyGroup: '' })
 const containerGroups = computed(() => {
