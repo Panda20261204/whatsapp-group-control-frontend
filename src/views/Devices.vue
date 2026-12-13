@@ -58,12 +58,12 @@
               </template>
             </el-dropdown>
           </div>
-          <div class="device-table-toolbar"><span>云手机列表</span><TableColumnSettings v-model:columns="deviceColumns" storage-key="table-columns:devices:v3" :required-keys="['selection', 'actions']" /></div>
+          <div class="device-table-toolbar"><span>云手机列表</span><TableColumnSettings v-model:columns="deviceColumns" storage-key="table-columns:devices:v4" :required-keys="['selection', 'serialNumber', 'wsNumber', 'actions']" /></div>
           <el-table ref="devicesTableRef" class="devices-table" :data="devices" v-loading="loading" :row-class-name="deviceRowClassName" @selection-change="selectedDevices = $event">
             <template v-for="column in visibleDeviceColumns" :key="column.key">
             <el-table-column v-if="column.key === 'selection'" type="selection" width="48" />
-            <el-table-column v-if="column.key === 'serialNumber'" prop="serialNumber" label="序列号" min-width="210"><template #default="{ row }"><span class="copy-cell"><span>{{ row.serialNumber || '-' }}</span><el-button link size="small" title="复制序列号" :disabled="!row.serialNumber" @click="copyToClipboard(row.serialNumber, '已复制序列号')"><el-icon><DocumentCopy /></el-icon></el-button></span></template></el-table-column>
-            <el-table-column v-if="column.key === 'wsNumber'" prop="wsNumber" label="WS号码" min-width="180"><template #default="{ row }"><span class="copy-cell"><span>{{ row.wsNumber || '-' }}</span><el-button link size="small" title="复制 WS 号码" :disabled="!row.wsNumber" @click="copyToClipboard(row.wsNumber, '已复制 WS 号码')"><el-icon><DocumentCopy /></el-icon></el-button></span></template></el-table-column>
+            <el-table-column v-if="column.key === 'serialNumber'" prop="serialNumber" label="序列号" min-width="210" fixed="left"><template #default="{ row }"><span class="copy-cell"><span>{{ row.serialNumber || '-' }}</span><el-button link size="small" title="复制序列号" :disabled="!row.serialNumber" @click="copyToClipboard(row.serialNumber, '已复制序列号')"><el-icon><DocumentCopy /></el-icon></el-button></span></template></el-table-column>
+            <el-table-column v-if="column.key === 'wsNumber'" prop="wsNumber" label="WS号码" min-width="180" fixed="left"><template #default="{ row }"><span class="copy-cell"><span>{{ row.wsNumber || '-' }}</span><el-button link size="small" title="复制 WS 号码" :disabled="!row.wsNumber" @click="copyToClipboard(row.wsNumber, '已复制 WS 号码')"><el-icon><DocumentCopy /></el-icon></el-button></span></template></el-table-column>
             <el-table-column v-if="column.key === 'matchCount'" prop="matchCount" label="互聊配对" width="100" align="center"><template #default="{ row }"><el-button link type="primary" :disabled="!row.matchCount" @click="openMatchRecords(row)">{{ row.matchCount || 0 }}</el-button></template></el-table-column>
             <el-table-column v-if="column.key === 'wsStatus'" prop="wsStatus" label="WS状态" width="100"><template #default="{ row }"><el-tag :type="row.wsStatus === 'banned' ? 'danger' : row.wsStatus === 'appealing' ? 'warning' : row.wsStatus === 'muted' ? 'warning' : row.wsStatus === 'logout' ? 'warning' : row.wsStatus === 'unregistered' ? 'info' : 'success'">{{ row.wsStatus === 'banned' ? '封禁' : row.wsStatus === 'appealing' ? '申诉中' : row.wsStatus === 'muted' ? '禁言' : row.wsStatus === 'logout' ? '登出' : row.wsStatus === 'unregistered' ? '未注册' : '正常' }}</el-tag></template></el-table-column>
             <el-table-column v-if="column.key === 'environmentStatus'" prop="environmentStatus" label="环境检测" width="110"><template #default="{ row }"><el-tag :type="environmentStatusType(row.environmentStatus)">{{ environmentStatusLabel(row.environmentStatus) }}</el-tag></template></el-table-column>
@@ -84,7 +84,7 @@
             <el-table-column v-if="column.key === 'proxyGroup'" label="代理分组" min-width="140"><template #default="{ row }"><span>{{ containerByNumber(row.containerNumber)?.proxyGroups?.[0] || '-' }}</span></template></el-table-column>
             <el-table-column v-if="column.key === 'pairingCode'" prop="pairingCode" label="配对码" width="120"><template #default="{ row }">{{ row.pairingCode || '-' }}</template></el-table-column>
             <el-table-column v-if="column.key === 'twoFactorPassword'" prop="twoFactorPassword" label="两步认证密码" width="140"><template #default="{ row }">{{ row.twoFactorPassword || '-' }}</template></el-table-column>
-            <el-table-column v-if="column.key === 'actions'" class-name="device-operation-column" label-class-name="device-operation-column" label="操作" :width="operationColumnWidth" :min-width="operationColumnWidth" fixed="right"><template #default="{ row }"><el-button v-if="row.webStatus !== 'linked'" link type="primary" :disabled="!canWebLink(row)" :title="webLinkDisabledReason(row)" @click="webLink(row)">网页关联</el-button><el-button v-if="!row.twoFactorPassword" link type="warning" @click="setTwoFactor(row)">两步认证</el-button><el-button v-if="row.wsStatus === 'muted'" link type="success" @click="unmuteDevice(row)">解除禁言</el-button><el-button link :type="row.deviceStatus === 'online' ? 'danger' : 'success'" :disabled="row.environmentStatus !== 'valid'" :title="row.environmentStatus !== 'valid' ? '环境检测有效后才能开关机' : ''" @click="togglePower(row)">{{ row.deviceStatus === 'online' ? '关机' : '开机' }}</el-button><el-button link type="success" :disabled="!canSendMessage(row)" @click="openMessage(row)">发消息</el-button><el-button v-if="canDeleteDevice(row)" link type="danger" @click="deleteDevice(row)">删除</el-button></template></el-table-column>
+            <el-table-column v-if="column.key === 'actions'" class-name="device-operation-column" label-class-name="device-operation-column" label="操作" :width="operationColumnWidth" :min-width="operationColumnWidth" fixed="right"><template #default="{ row }"><el-button link :type="row.deviceStatus === 'online' ? 'danger' : 'success'" :disabled="row.environmentStatus !== 'valid'" :title="row.environmentStatus !== 'valid' ? '环境检测有效后才能开关机' : ''" @click="togglePower(row)">{{ row.deviceStatus === 'online' ? '关机' : '开机' }}</el-button><el-button link type="success" :disabled="!canSendMessage(row)" @click="openMessage(row)">发消息</el-button><el-dropdown v-if="hasMoreActions(row)" trigger="click" @command="command => handleDeviceAction(command, row)"><el-button link type="primary">更多<el-icon class="el-icon--right"><MoreFilled /></el-icon></el-button><template #dropdown><el-dropdown-menu><el-dropdown-item v-if="row.webStatus !== 'linked'" command="webLink" :disabled="!canWebLink(row)">网页关联</el-dropdown-item><el-dropdown-item v-if="!row.twoFactorPassword" command="twoFactor">两步认证</el-dropdown-item><el-dropdown-item v-if="row.wsStatus === 'muted'" command="unmute">解除禁言</el-dropdown-item><el-dropdown-item v-if="canDeleteDevice(row)" command="delete" divided>删除</el-dropdown-item></el-dropdown-menu></template></el-dropdown></template></el-table-column>
             </template>
           </el-table>
           <div class="pager"><el-pagination v-model:current-page="devicePage" v-model:page-size="devicePageSize" :page-sizes="[10, 20, 50, 100]" :total="deviceTotal" layout="total, sizes, prev, pager, next, jumper" @size-change="fetchDevices" @current-change="fetchDevices" /></div>
@@ -154,7 +154,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { ArrowDown, Connection, Delete, DocumentCopy, Edit, Folder, Plus, Refresh } from '@element-plus/icons-vue'
+import { ArrowDown, Connection, Delete, DocumentCopy, Edit, Folder, MoreFilled, Plus, Refresh } from '@element-plus/icons-vue'
 import api from '@/api'
 import { copyToClipboard } from '@/utils/clipboard'
 import TableColumnSettings from '@/components/TableColumnSettings.vue'
@@ -323,6 +323,13 @@ const webLink = async row => {
   } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '网页关联失败') }
 }
 const canDeleteDevice = row => ['banned', 'unregistered', 'logout'].includes(row.wsStatus)
+const hasMoreActions = row => row.webStatus !== 'linked' || !row.twoFactorPassword || row.wsStatus === 'muted' || canDeleteDevice(row)
+const handleDeviceAction = (command, row) => {
+  if (command === 'webLink') return webLink(row)
+  if (command === 'twoFactor') return setTwoFactor(row)
+  if (command === 'unmute') return unmuteDevice(row)
+  if (command === 'delete') return deleteDevice(row)
+}
 const setTwoFactor = async row => {
   try {
     await ElMessageBox.confirm(`确定为设备 ${row.serialNumber} 设置两步认证吗？密码由系统随机生成，并在云手机确认成功后记录。`, '设置两步认证', { type: 'warning', confirmButtonText: '下发设置', cancelButtonText: '取消' })
