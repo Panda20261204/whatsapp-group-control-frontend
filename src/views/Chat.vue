@@ -602,15 +602,16 @@
                   {{ chatMode === 'device_task' ? getAccountStatus(acc).label : getAccountStatusShort(acc) }}
 
                   <!-- 1. 账号全局总次数（灰色） -->
-                  <span v-if="accountPairs[acc] !== undefined"> {{ accountPairs[acc] }}</span>
+                  <span v-if="chatMode === 'device_task'"> 历史 {{ accountPairs[acc] ?? 0 }} · 本任务 {{ accountTaskTotalPairs[acc] ?? 0 }}</span>
+                  <span v-else-if="accountPairs[acc] !== undefined"> {{ accountPairs[acc] }}</span>
 
                   <!-- 2. 任务内配了几个不同的人（蓝色） -->
-                  <span v-if="accountUniquePairs[acc] !== undefined" style="color:#409eff;margin-left:2px;">
+                  <span v-if="chatMode !== 'device_task' && accountUniquePairs[acc] !== undefined" style="color:#409eff;margin-left:2px;">
                     ({{ accountUniquePairs[acc] }})
                   </span>
 
                   <!-- ✅ 3. 新增：任务内总互动次数（绿色） -->
-                  <span v-if="accountTaskTotalPairs[acc] !== undefined" style="color:#67c23a;margin-left:4px;">
+                  <span v-if="chatMode !== 'device_task' && accountTaskTotalPairs[acc] !== undefined" style="color:#67c23a;margin-left:4px;">
                     [{{ accountTaskTotalPairs[acc] }}次]
                   </span>
 
