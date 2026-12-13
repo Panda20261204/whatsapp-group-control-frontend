@@ -58,7 +58,7 @@
               </template>
             </el-dropdown>
           </div>
-          <div class="device-table-toolbar"><span>云手机列表</span><TableColumnSettings v-model:columns="deviceColumns" storage-key="table-columns:devices" :required-keys="['selection', 'actions']" /></div>
+          <div class="device-table-toolbar"><span>云手机列表</span><TableColumnSettings v-model:columns="deviceColumns" storage-key="table-columns:devices:v2" :required-keys="['selection', 'actions']" /></div>
           <el-table ref="devicesTableRef" class="devices-table" :data="devices" v-loading="loading" :row-class-name="deviceRowClassName" @selection-change="selectedDevices = $event">
             <template v-for="column in visibleDeviceColumns" :key="column.key">
             <el-table-column v-if="column.key === 'selection'" type="selection" width="48" />
