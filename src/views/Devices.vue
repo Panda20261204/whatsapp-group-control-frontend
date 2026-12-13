@@ -129,14 +129,20 @@
     <el-dialog v-model="matchVisible" title="互聊配对记录-真机" width="1400px">
       <div class="match-header">设备：{{ matchDevice?.serialNumber || '-' }}　WS号码：{{ matchDevice?.wsNumber || '-' }}<span class="match-stats">发起互聊配对总次数：<b>{{ matchTotalMatches }}</b>　|　已配对不同号码数：<b>{{ matchUniquePartners }}</b></span></div>
       <el-table :data="matchRecords" v-loading="matchLoading" empty-text="暂无互聊配对记录">
+        <el-table-column prop="partnerSerialNumber" label="序列号" min-width="175">
+          <template #default="{ row }"><el-tag :type="matchWSStatusType(row.partnerWsStatus)" size="small">{{ row.partnerSerialNumber || '—' }}</el-tag></template>
+        </el-table-column>
+        <el-table-column prop="partner" label="WS号码" min-width="145">
+          <template #default="{ row }"><el-tag :type="matchWSStatusType(row.partnerWsStatus)" size="small">{{ row.partner || '—' }}</el-tag></template>
+        </el-table-column>
+        <el-table-column prop="partnerWsStatus" label="WS状态" width="95">
+          <template #default="{ row }"><el-tag :type="matchWSStatusType(row.partnerWsStatus)" size="small">{{ wsStatusLabel(row.partnerWsStatus) }}</el-tag></template>
+        </el-table-column>
         <el-table-column prop="partnerProvider" label="Provider" min-width="120" />
         <el-table-column prop="partnerContainerNumber" label="容器编号" min-width="110" />
         <el-table-column prop="partnerProxyGroup" label="代理分组" min-width="130" />
-        <el-table-column prop="partnerSerialNumber" label="序列号" min-width="175" />
-        <el-table-column prop="partner" label="WS号码" min-width="145" />
         <el-table-column prop="partnerPairingCode" label="配对码" min-width="120" />
         <el-table-column prop="partnerTwoFactorPassword" label="两步认证密码" min-width="145" />
-        <el-table-column prop="partnerWsStatus" label="WS状态" width="95"><template #default="{ row }">{{ wsStatusLabel(row.partnerWsStatus) }}</template></el-table-column>
         <el-table-column prop="partnerWsRegisteredAt" label="WS注册时间" min-width="165"><template #default="{ row }">{{ formatDateTime(row.partnerWsRegisteredAt) }}</template></el-table-column>
         <el-table-column prop="partnerMutedAt" label="禁言时间" min-width="165"><template #default="{ row }">{{ formatDateTime(row.partnerMutedAt) }}</template></el-table-column>
         <el-table-column prop="partnerBannedAt" label="封禁时间" min-width="165"><template #default="{ row }">{{ formatDateTime(row.partnerBannedAt) }}</template></el-table-column>
@@ -288,6 +294,10 @@ const normalizeRuntimeStatus = status => String(status || '').trim().toLowerCase
 const deviceStatusLabel = status => ({ online: '已开机', offline: '已关机', starting: '开机中', stopping: '关机中' }[normalizeRuntimeStatus(status)] || '未知')
 const agentStatusLabel = status => ({ online: '在线', offline: '离线' }[normalizeRuntimeStatus(status)] || '未知')
 const wsStatusLabel = status => ({ unregistered: '未注册', normal: '正常', registered: '正常', logout: '登出', banned: '封禁', muted: '禁言', appealing: '申诉中' }[status] || status || '-')
+const matchWSStatusType = status => ({
+  normal: 'success', registered: 'success', banned: 'danger',
+  muted: 'warning', appealing: 'warning', logout: 'warning'
+}[status] || 'info')
 const deviceRowClassName = ({ row }) => `ws-row-${row?.wsStatus || 'unknown'}`
 
 const updateOperationColumnWidth = () => {
