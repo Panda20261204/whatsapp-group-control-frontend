@@ -59,12 +59,12 @@
             </el-dropdown>
           </div>
           <div class="device-table-toolbar"><span>云手机列表</span><TableColumnSettings v-model:columns="deviceColumns" storage-key="table-columns:devices:v2" :required-keys="['selection', 'actions']" /></div>
-          <el-table ref="devicesTableRef" class="devices-table" :data="devices" v-loading="loading" :row-class-name="deviceRowClassName" @selection-change="selectedDevices = $event">
+          <el-table class="devices-table" :data="devices" v-loading="loading" :row-class-name="deviceRowClassName" @selection-change="selectedDevices = $event">
             <template v-for="column in visibleDeviceColumns" :key="column.key">
             <el-table-column v-if="column.key === 'selection'" type="selection" width="48" />
-            <el-table-column v-if="column.key === 'serialNumber'" prop="serialNumber" label="序列号" min-width="210"><template #default="{ row }"><span class="copy-cell"><span>{{ row.serialNumber || '-' }}</span><el-button link size="small" title="复制序列号" :disabled="!row.serialNumber" @click="copyToClipboard(row.serialNumber, '已复制序列号')"><el-icon><DocumentCopy /></el-icon></el-button></span></template></el-table-column>
-            <el-table-column v-if="column.key === 'wsNumber'" prop="wsNumber" label="WS号码" min-width="180"><template #default="{ row }"><span class="copy-cell"><span>{{ row.wsNumber || '-' }}</span><el-button link size="small" title="复制 WS 号码" :disabled="!row.wsNumber" @click="copyToClipboard(row.wsNumber, '已复制 WS 号码')"><el-icon><DocumentCopy /></el-icon></el-button></span></template></el-table-column>
-            <el-table-column v-if="column.key === 'matchCount'" prop="matchCount" label="互聊配对" width="100" align="center"><template #default="{ row }"><el-button link type="primary" :disabled="!row.matchCount" @click="openMatchRecords(row)">{{ row.matchCount || 0 }}</el-button></template></el-table-column>
+            <el-table-column v-if="column.key === 'serialNumber'" prop="serialNumber" label="序列号" width="190"><template #default="{ row }"><span class="copy-cell"><span :title="row.serialNumber">{{ row.serialNumber || '-' }}</span><el-button link size="small" title="复制序列号" :disabled="!row.serialNumber" @click="copyToClipboard(row.serialNumber, '已复制序列号')"><el-icon><DocumentCopy /></el-icon></el-button></span></template></el-table-column>
+            <el-table-column v-if="column.key === 'wsNumber'" prop="wsNumber" label="WS号码" width="165"><template #default="{ row }"><span class="copy-cell"><span :title="row.wsNumber">{{ row.wsNumber || '-' }}</span><el-button link size="small" title="复制 WS 号码" :disabled="!row.wsNumber" @click="copyToClipboard(row.wsNumber, '已复制 WS 号码')"><el-icon><DocumentCopy /></el-icon></el-button></span></template></el-table-column>
+            <el-table-column v-if="column.key === 'matchCount'" prop="matchCount" label="互聊配对" width="90" align="center"><template #default="{ row }"><el-button link type="primary" :disabled="!row.matchCount" @click="openMatchRecords(row)">{{ row.matchCount || 0 }}</el-button></template></el-table-column>
             <el-table-column v-if="column.key === 'wsStatus'" prop="wsStatus" label="WS状态" width="100"><template #default="{ row }"><el-tag :type="row.wsStatus === 'banned' ? 'danger' : row.wsStatus === 'appealing' ? 'warning' : row.wsStatus === 'muted' ? 'warning' : row.wsStatus === 'logout' ? 'warning' : row.wsStatus === 'unregistered' ? 'info' : 'success'">{{ row.wsStatus === 'banned' ? '封禁' : row.wsStatus === 'appealing' ? '申诉中' : row.wsStatus === 'muted' ? '禁言' : row.wsStatus === 'logout' ? '登出' : row.wsStatus === 'unregistered' ? '未注册' : '正常' }}</el-tag></template></el-table-column>
             <el-table-column v-if="column.key === 'environmentStatus'" prop="environmentStatus" label="环境检测" width="110"><template #default="{ row }"><el-tag :type="environmentStatusType(row.environmentStatus)">{{ environmentStatusLabel(row.environmentStatus) }}</el-tag></template></el-table-column>
             <el-table-column v-if="column.key === 'deviceStatus'" prop="deviceStatus" label="设备状态" width="110"><template #default="{ row }"><el-tag :type="row.deviceStatus === 'online' ? 'success' : 'info'">{{ row.deviceStatus === 'online' ? '已开机' : '已关机' }}</el-tag></template></el-table-column>
@@ -83,7 +83,28 @@
             <el-table-column v-if="column.key === 'proxyGroup'" label="代理分组" min-width="140"><template #default="{ row }"><span>{{ containerByNumber(row.containerNumber)?.proxyGroups?.[0] || '-' }}</span></template></el-table-column>
             <el-table-column v-if="column.key === 'pairingCode'" prop="pairingCode" label="配对码" width="120"><template #default="{ row }">{{ row.pairingCode || '-' }}</template></el-table-column>
             <el-table-column v-if="column.key === 'twoFactorPassword'" prop="twoFactorPassword" label="两步认证密码" width="140"><template #default="{ row }">{{ row.twoFactorPassword || '-' }}</template></el-table-column>
-            <el-table-column v-if="column.key === 'actions'" class-name="device-operation-column" label-class-name="device-operation-column" label="操作" :width="operationColumnWidth" :min-width="operationColumnWidth" fixed="right"><template #default="{ row }"><el-button v-if="row.webStatus !== 'linked'" link type="primary" :disabled="!canWebLink(row)" :title="webLinkDisabledReason(row)" @click="webLink(row)">网页关联</el-button><el-button v-if="!row.twoFactorPassword" link type="warning" @click="setTwoFactor(row)">两步认证</el-button><el-button v-if="row.wsStatus === 'muted'" link type="success" @click="unmuteDevice(row)">解除禁言</el-button><el-button link :type="row.deviceStatus === 'online' ? 'danger' : 'success'" :disabled="row.environmentStatus !== 'valid'" :title="row.environmentStatus !== 'valid' ? '环境检测有效后才能开关机' : ''" @click="togglePower(row)">{{ row.deviceStatus === 'online' ? '关机' : '开机' }}</el-button><el-button link type="success" :disabled="!canSendMessage(row)" @click="openMessage(row)">发消息</el-button><el-button v-if="canDeleteDevice(row)" link type="danger" @click="deleteDevice(row)">删除</el-button></template></el-table-column>
+            <el-table-column v-if="column.key === 'actions'" class-name="device-operation-column" label="操作" width="190" fixed="right">
+              <template #default="{ row }">
+                <div class="device-actions">
+                  <el-button link :type="row.deviceStatus === 'online' ? 'danger' : 'success'" :disabled="row.environmentStatus !== 'valid'"
+                    :title="row.environmentStatus !== 'valid' ? '环境检测有效后才能开关机' : ''" @click="togglePower(row)">
+                    {{ row.deviceStatus === 'online' ? '关机' : '开机' }}
+                  </el-button>
+                  <el-button link type="success" :disabled="!canSendMessage(row)" @click="openMessage(row)">发消息</el-button>
+                  <el-dropdown v-if="row.webStatus !== 'linked' || !row.twoFactorPassword || row.wsStatus === 'muted' || canDeleteDevice(row)" trigger="click">
+                    <el-button link type="primary">更多</el-button>
+                    <template #dropdown>
+                      <el-dropdown-menu>
+                        <el-dropdown-item v-if="row.webStatus !== 'linked'" :disabled="!canWebLink(row)" :title="webLinkDisabledReason(row)" @click="webLink(row)">网页关联</el-dropdown-item>
+                        <el-dropdown-item v-if="!row.twoFactorPassword" @click="setTwoFactor(row)">两步认证</el-dropdown-item>
+                        <el-dropdown-item v-if="row.wsStatus === 'muted'" @click="unmuteDevice(row)">解除禁言</el-dropdown-item>
+                        <el-dropdown-item v-if="canDeleteDevice(row)" divided @click="deleteDevice(row)">删除</el-dropdown-item>
+                      </el-dropdown-menu>
+                    </template>
+                  </el-dropdown>
+                </div>
+              </template>
+            </el-table-column>
             </template>
           </el-table>
           <div class="pager"><el-pagination v-model:current-page="devicePage" v-model:page-size="devicePageSize" :page-sizes="[10, 20, 50, 100]" :total="deviceTotal" layout="total, sizes, prev, pager, next, jumper" @size-change="fetchDevices" @current-change="fetchDevices" /></div>
@@ -151,7 +172,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowDown, Connection, Delete, DocumentCopy, Edit, Folder, Plus, Refresh } from '@element-plus/icons-vue'
 import api from '@/api'
@@ -159,7 +180,6 @@ import { copyToClipboard } from '@/utils/clipboard'
 import TableColumnSettings from '@/components/TableColumnSettings.vue'
 
 const loading = ref(false); const detailLoading = ref(false); const silentRefreshing = ref(false); let silentRefreshTimer
-const devicesTableRef = ref(null); const operationColumnWidth = ref(180)
 const devices = ref([]); const selectedDevices = ref([]); const deviceTotal = ref(0); const devicePage = ref(1); const devicePageSize = ref(20); const containers = ref([]); const proxyGroups = ref([])
 const details = ref([]); const detailVisible = ref(false); const createDeviceVisible = ref(false); const createDeviceLoading = ref(false); const editVisible = ref(false); const editLoading = ref(false); const editingContainer = ref(null)
 const matchVisible = ref(false); const matchLoading = ref(false); const matchDevice = ref(null); const matchRecords = ref([]); const matchPage = ref(1); const matchPageSize = ref(20); const matchTotal = ref(0); const matchTotalMatches = ref(0); const matchUniquePartners = ref(0)
@@ -261,18 +281,8 @@ const environmentStatusType = status => ({ not_started: 'info', checking: 'warni
 const wsStatusLabel = status => ({ unregistered: '未注册', normal: '正常', registered: '正常', logout: '登出', banned: '封禁', muted: '禁言', appealing: '申诉中' }[status] || status || '-')
 const deviceRowClassName = ({ row }) => `ws-row-${row?.wsStatus || 'unknown'}`
 
-const updateOperationColumnWidth = () => {
-  const cells = devicesTableRef.value?.$el?.querySelectorAll('.device-operation-column .cell') || []
-  let width = 180
-  cells.forEach(cell => {
-    const buttons = [...cell.querySelectorAll('.el-button')]
-    const buttonWidth = buttons.reduce((total, button) => total + button.getBoundingClientRect().width, 0)
-    width = Math.max(width, Math.ceil(buttonWidth + Math.max(0, buttons.length - 1) * 8 + 24))
-  })
-  operationColumnWidth.value = width
-}
 const fetchProviderStatus = async () => { try { const res = await api.get('/cloudphone/test/status'); providerStatuses.value = Array.isArray(res.data?.providers) ? res.data.providers : [] } catch (e) { providerStatuses.value = [] } }
-const fetchDevices = async (silent = false) => { if (!silent) loading.value = true; try { const [res] = await Promise.all([api.get('/devices/list', { params: { ...deviceFilters, page: devicePage.value, page_size: devicePageSize.value } }), fetchProviderStatus()]); devices.value = res.data.data || []; deviceTotal.value = res.data.total || 0; await nextTick(); updateOperationColumnWidth() } catch (e) { if (!silent) ElMessage.error(e.message || '获取设备失败') } finally { if (!silent) loading.value = false } }
+const fetchDevices = async (silent = false) => { if (!silent) loading.value = true; try { const [res] = await Promise.all([api.get('/devices/list', { params: { ...deviceFilters, page: devicePage.value, page_size: devicePageSize.value } }), fetchProviderStatus()]); devices.value = res.data.data || []; deviceTotal.value = res.data.total || 0 } catch (e) { if (!silent) ElMessage.error(e.message || '获取设备失败') } finally { if (!silent) loading.value = false } }
 const fetchContainers = async (silent = false) => { try { const res = await api.get('/containers/list'); containers.value = res.data || [] } catch (e) { if (!silent) ElMessage.error(e.message || '获取容器失败') } }
 const fetchProxyGroups = async () => { try { const res = await api.get('/proxies/groups'); proxyGroups.value = res.data || [] } catch (e) { ElMessage.error(e.message || '获取代理分组失败') } }
 const refreshCurrent = () => fetchDevices()
@@ -359,7 +369,10 @@ onBeforeUnmount(() => { if (silentRefreshTimer) window.clearInterval(silentRefre
 .device-table-toolbar { display:flex; align-items:center; justify-content:space-between; min-height:32px; margin-bottom:10px; color:var(--ink,#303133); font-size:14px; font-weight:600; }
 .devices-page { min-height:100%; }.page-card { margin-bottom:16px; }.page-toolbar { display:flex; align-items:center; justify-content:space-between; gap:20px; }.page-toolbar h3 { margin:0 0 6px; font-size:18px; }.page-toolbar p { margin:0; color:var(--muted,#9aa2af); font-size:13px; }.provider-status-item { display:inline-flex; align-items:center; gap:4px; margin-left:8px; }.toolbar-actions { display:flex; gap:10px; }.page-tabs { margin-top:12px; }.management-split { display:flex; min-height:520px; }.group-panel { width:220px; flex:0 0 220px; border-right:1px solid var(--line,#e8ebf0); padding-right:14px; }.group-panel-title { display:flex; align-items:center; justify-content:space-between; padding:8px 10px 16px; font-weight:600; color:var(--ink,#303133); }.group-panel-title small { color:var(--muted,#9aa2af); font-size:11px; font-weight:400; }.provider-group { margin-bottom:12px; }.provider-title { display:flex; align-items:center; justify-content:space-between; padding:8px 10px 5px; color:#687083; font-size:12px; font-weight:600; }.provider-title span { display:flex; align-items:center; gap:6px; }.provider-title .el-icon { color:#4f6ff2; }.provider-title b { color:#9aa2af; font-size:11px; }.group-item { width:100%; border:0; background:transparent; display:flex; justify-content:space-between; align-items:center; padding:14px 12px; margin-bottom:6px; border-radius:9px; color:var(--ink,#303133); cursor:pointer; text-align:left; }.group-item-main { display:flex; align-items:center; gap:10px; min-width:0; }.group-item-main strong { display:block; line-height:20px; }.container-capacity { display:block; margin-top:5px; color:var(--muted,#687083); font-size:11px; font-weight:400; white-space:nowrap; }.container-capacity b { margin-left:8px; color:var(--muted,#687083); font-weight:600; }.provider-heartbeat-time { margin-top:2px; color:var(--muted,#9aa2af); font-size:11px; line-height:1.2; }.receipt-countdown { margin: 4px 0 0 90px; color: var(--primary,#409eff); font-size: 13px; }.group-item-side { display:flex; align-items:center; gap:7px; margin-left:8px; }.group-item-side .el-button { padding:3px; }.group-item:hover,.group-item.active { background:var(--primary-light,#ecf5ff); color:#409eff; }.management-main { flex:1; min-width:0; padding-left:18px; }.filters { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:18px; }.filters .el-input { width:180px; }.filters .el-select { width:150px; }.pager { display:flex; justify-content:flex-end; margin-top:18px; }.form-tip { margin-top:6px; color:var(--muted,#9aa2af); font-size:12px; }:global(.dark) .group-panel { border-right-color:#353a45; }:global(.dark) .group-item { color:#e5e7eb; }:global(.dark) .group-item:hover { background:#2a303a; color:#ffffff; }:global(.dark) .group-item.active { background:#dbe8ff; color:#245dcc; }:global(.dark) .group-item.active .container-capacity { color:#4b6fb8; }:global(.dark) .group-panel-title { color:#f3f4f6; }:global(.dark) .provider-title { color:#aeb8c7; }@media(max-width:900px){.page-toolbar{align-items:flex-start;flex-direction:column}.toolbar-actions{width:100%;flex-wrap:wrap}.filters .el-input,.filters .el-select{width:100%}.management-split{display:block}.group-panel{width:auto;border-right:0;border-bottom:1px solid var(--line,#e8ebf0);padding:0 0 12px;margin-bottom:16px}.management-main{padding-left:0}}
  .copy-cell { display:flex; align-items:center; gap:4px; white-space:nowrap; }
- .copy-cell .el-button { padding:2px; }
+ .copy-cell .el-button { padding:2px; flex-shrink:0; }
+ .copy-cell > span { overflow:hidden; text-overflow:ellipsis; }
+ .device-actions { display:flex; align-items:center; gap:12px; white-space:nowrap; }
+ .device-actions .el-button { margin-left:0; }
  .devices-table :deep(.el-table__body-wrapper td), .devices-table :deep(.el-table__fixed-body-wrapper td) { height:48px; }
  .devices-table :deep(.el-table__body-wrapper .cell), .devices-table :deep(.el-table__fixed-right .cell) { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
  .devices-table :deep(.device-operation-column .cell) { white-space:nowrap; overflow:visible; }
