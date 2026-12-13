@@ -258,9 +258,19 @@ const isProviderExpanded = name => !collapsedProviders.value.has(name)
 const toggleProvider = name => { const next = new Set(collapsedProviders.value); if (next.has(name)) next.delete(name); else next.add(name); collapsedProviders.value = next }
 const containerByNumber = number => containers.value.find(item => item.containerNumber === number) || containerGroups.value.find(item => item.name === number)
 const createCapacity = item => Math.max(0, Number(item.availableSlots || 0))
-const formatDateTime = value => value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '-'
+const dateFromValue = value => {
+  if (value === null || value === undefined || value === '') return null
+  if (typeof value === 'number' || /^\d+$/.test(String(value).trim())) {
+    const timestamp = Number(value)
+    if (!Number.isFinite(timestamp) || timestamp <= 0) return null
+    return new Date(timestamp > 1_000_000_000_000 ? timestamp : timestamp * 1000)
+  }
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? null : date
+}
+const formatDateTime = value => { const date = dateFromValue(value); return date ? date.toLocaleString('zh-CN', { hour12: false }) : '-' }
 const muteCountdown = value => {
-  const end = new Date(value).getTime()
+  const end = dateFromValue(value)?.getTime() || 0
   const remaining = end - countdownNow.value
   if (!Number.isFinite(end)) return ''
   if (remaining <= 0) return '已结束'
