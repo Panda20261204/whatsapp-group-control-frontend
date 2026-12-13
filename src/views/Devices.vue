@@ -84,7 +84,7 @@
             <el-table-column v-if="column.key === 'proxyGroup'" label="代理分组" min-width="140"><template #default="{ row }"><span>{{ containerByNumber(row.containerNumber)?.proxyGroups?.[0] || '-' }}</span></template></el-table-column>
             <el-table-column v-if="column.key === 'pairingCode'" prop="pairingCode" label="配对码" width="120"><template #default="{ row }">{{ row.pairingCode || '-' }}</template></el-table-column>
             <el-table-column v-if="column.key === 'twoFactorPassword'" prop="twoFactorPassword" label="两步认证密码" width="140"><template #default="{ row }">{{ row.twoFactorPassword || '-' }}</template></el-table-column>
-            <el-table-column v-if="column.key === 'actions'" class-name="device-operation-column" label-class-name="device-operation-column" label="操作" :width="operationColumnWidth" :min-width="operationColumnWidth" fixed="right"><template #default="{ row }"><el-button link :type="normalizeRuntimeStatus(row.deviceStatus) === 'online' ? 'danger' : 'success'" :disabled="row.environmentStatus !== 'valid'" :title="row.environmentStatus !== 'valid' ? '环境检测有效后才能开关机' : ''" @click="togglePower(row)">{{ normalizeRuntimeStatus(row.deviceStatus) === 'online' ? '关机' : '开机' }}</el-button><el-button link type="success" :disabled="!canSendMessage(row)" @click="openMessage(row)">发消息</el-button><el-dropdown v-if="hasMoreActions(row)" trigger="click" @command="command => handleDeviceAction(command, row)"><el-button link type="primary">更多<el-icon class="el-icon--right"><MoreFilled /></el-icon></el-button><template #dropdown><el-dropdown-menu><el-dropdown-item v-if="row.webStatus !== 'linked'" command="webLink" :disabled="!canWebLink(row)">网页关联</el-dropdown-item><el-dropdown-item v-if="!row.twoFactorPassword" command="twoFactor">两步认证</el-dropdown-item><el-dropdown-item v-if="row.wsStatus === 'muted'" command="unmute">解除禁言</el-dropdown-item><el-dropdown-item v-if="canDeleteDevice(row)" command="delete" divided>删除</el-dropdown-item></el-dropdown-menu></template></el-dropdown></template></el-table-column>
+            <el-table-column v-if="column.key === 'actions'" class-name="device-operation-column" label-class-name="device-operation-column" label="操作" :width="operationColumnWidth" :min-width="operationColumnWidth" fixed="right"><template #default="{ row }"><el-button link :type="normalizeRuntimeStatus(row.deviceStatus) === 'online' ? 'danger' : 'success'" :disabled="row.environmentStatus !== 'valid'" :title="row.environmentStatus !== 'valid' ? '环境检测有效后才能开关机' : ''" @click="togglePower(row)">{{ normalizeRuntimeStatus(row.deviceStatus) === 'online' ? '关机' : '开机' }}</el-button><el-button link type="success" :disabled="!canSendMessage(row)" @click="openMessage(row)">发消息</el-button><el-dropdown v-if="hasMoreActions(row)" trigger="click" @command="command => handleDeviceAction(command, row)"><el-button link type="primary">更多<el-icon class="el-icon--right"><MoreFilled /></el-icon></el-button><template #dropdown><el-dropdown-menu><el-dropdown-item v-if="row.webStatus !== 'linked'" command="webLink" :disabled="!canWebLink(row)">网页关联</el-dropdown-item><el-dropdown-item v-if="!row.twoFactorPassword" command="twoFactor">两步认证</el-dropdown-item><el-dropdown-item v-if="canDeleteDevice(row)" command="delete" divided>删除</el-dropdown-item></el-dropdown-menu></template></el-dropdown></template></el-table-column>
             </template>
           </el-table>
           <div class="pager"><el-pagination v-model:current-page="devicePage" v-model:page-size="devicePageSize" :page-sizes="[10, 20, 50, 100]" :total="deviceTotal" layout="total, sizes, prev, pager, next, jumper" @size-change="fetchDevices" @current-change="fetchDevices" /></div>
@@ -330,7 +330,6 @@ const hasMoreActions = row => row.webStatus !== 'linked' || !row.twoFactorPasswo
 const handleDeviceAction = (command, row) => {
   if (command === 'webLink') return webLink(row)
   if (command === 'twoFactor') return setTwoFactor(row)
-  if (command === 'unmute') return unmuteDevice(row)
   if (command === 'delete') return deleteDevice(row)
 }
 const setTwoFactor = async row => {
@@ -348,14 +347,6 @@ const appealDevice = async row => {
     ElMessage.success('申诉命令已发布，等待云手机异步回传')
     await fetchDevices()
   } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '申诉云手机失败') }
-}
-const unmuteDevice = async row => {
-  try {
-    await ElMessageBox.confirm(`确定解除设备 ${row.serialNumber} 的禁言吗？最终状态以云手机回传为准。`, '解除禁言', { type: 'warning', confirmButtonText: '下发解除禁言', cancelButtonText: '取消' })
-    await api.post(`/devices/${encodeURIComponent(row.id)}/unmute`)
-    ElMessage.success('解除禁言命令已发布，等待云手机异步回传')
-    await fetchDevices()
-  } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '解除禁言失败') }
 }
 const deleteDevice = async row => {
   if (!canDeleteDevice(row)) { ElMessage.warning('仅封禁、未注册或登出设备可以删除'); return }

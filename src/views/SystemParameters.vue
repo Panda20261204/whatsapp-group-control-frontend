@@ -10,12 +10,6 @@
         <el-alert title="真机状态统计按整点推送；每天 0 点推送前一天最后一份统计。" type="info" :closable="false" show-icon />
       </el-form>
     </el-card>
-    <el-card class="parameter-card mute-parameter-card">
-      <template #header><div class="card-title"><div><strong>禁言配置</strong><span>WS 禁言未提供结束时间时使用</span></div><el-button type="primary" :loading="muteSaving" @click="saveMute">保存配置</el-button></div></template>
-      <el-form class="parameter-form" label-width="150px">
-        <el-form-item label="禁言默认时长"><el-input-number v-model="muteForm.defaultDurationHours" :min="1" :max="720" controls-position="right" /><span class="unit-text">小时</span><div class="tip">当状态同步为“禁言”且解除禁言时间戳为 0 或未提供时，自动按此时长计算结束时间。</div></el-form-item>
-      </el-form>
-    </el-card>
   </div>
 </template>
 
@@ -24,11 +18,10 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import api from '@/api'
 
-const saving = ref(false); const pushing = ref(false); const muteSaving = ref(false)
+const saving = ref(false); const pushing = ref(false)
 const form = reactive({ enabled: false, token: '', chatId: '', hasToken: false })
-const muteForm = reactive({ defaultDurationHours: 6 })
 const load = async () => {
-  try { const [telegram, mute] = await Promise.all([api.get('/system/parameters/telegram-bot'), api.get('/system/parameters/mute')]); Object.assign(form, telegram.data || {}); Object.assign(muteForm, mute.data || {}) } catch (e) { ElMessage.error(e.message || '获取参数配置失败') }
+  try { Object.assign(form, (await api.get('/system/parameters/telegram-bot')).data || {}) } catch (e) { ElMessage.error(e.message || '获取参数配置失败') }
 }
 const save = async () => {
   saving.value = true
@@ -37,10 +30,6 @@ const save = async () => {
 const pushStats = async () => {
   pushing.value = true
   try { await api.post('/system/parameters/telegram-bot/push'); ElMessage.success('真机统计已推送') } catch (e) { ElMessage.error(e.message || '推送真机统计失败') } finally { pushing.value = false }
-}
-const saveMute = async () => {
-  muteSaving.value = true
-  try { Object.assign(muteForm, (await api.put('/system/parameters/mute', { defaultDurationHours: muteForm.defaultDurationHours })).data || {}); ElMessage.success('禁言默认时长已保存') } catch (e) { ElMessage.error(e.message || '保存禁言参数失败') } finally { muteSaving.value = false }
 }
 onMounted(load)
 </script>
@@ -51,7 +40,6 @@ onMounted(load)
 .parameter-intro p { margin:0 0 4px; color:var(--ink,#202535); font-size:18px; font-weight:650; }
 .parameter-intro span { color:var(--muted,#9298a5); font-size:13px; }
 .parameter-card { width:100%; }
-.mute-parameter-card { margin-top:16px; }
 .card-title { display:flex; align-items:center; justify-content:space-between; gap:16px; }
 .card-title > div:first-child { display:flex; flex-direction:column; gap:4px; }
 .card-title strong { color:var(--ink,#202535); font-size:16px; }
