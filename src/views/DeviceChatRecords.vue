@@ -53,6 +53,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import dayjs from 'dayjs'
 import { Refresh, RefreshRight, Search } from '@element-plus/icons-vue'
 import api from '@/api'
 
@@ -65,7 +66,11 @@ const page = ref(1)
 const pageSize = ref(20)
 const loading = ref(false)
 
-const formatDate = value => value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '-'
+const formatDate = value => {
+  if (!value || String(value).startsWith('0001-01-01')) return '-'
+  const date = dayjs(value)
+  return date.isValid() ? date.format('YYYY-MM-DD HH:mm:ss') : '-'
+}
 const fetchRecords = async () => {
   loading.value = true
   try {
