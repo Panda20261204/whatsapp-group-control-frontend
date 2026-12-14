@@ -2,8 +2,8 @@
   <div class="device-chat-records">
     <el-card class="page-header" shadow="never">
       <div>
-        <h2>{{ isPairs ? '配对记录-真机' : '聊天记录-真机' }}</h2>
-        <p>{{ isPairs ? '查看真机账号之间已成功建立的互聊配对关系' : '查看云手机确认发送成功的真机互聊消息' }}</p>
+        <h2>{{ isPairs ? '搭档记录-真机' : '聊天记录-真机' }}</h2>
+        <p>{{ isPairs ? '查看真机账号的互聊搭档及消息统计' : '查看云手机确认发送成功的真机互聊消息' }}</p>
       </div>
       <el-button :icon="Refresh" :loading="loading" @click="fetchRecords">刷新</el-button>
     </el-card>
@@ -20,7 +20,7 @@
 
     <el-card shadow="never">
       <template #header>
-        <div class="table-title"><span>{{ isPairs ? '真机配对记录' : '真机聊天记录' }}</span><span>共 {{ total }} 条</span></div>
+        <div class="table-title"><span>{{ isPairs ? '真机搭档记录' : '真机聊天记录' }}</span><span>共 {{ total }} 条</span></div>
       </template>
       <el-table :data="rows" border stripe v-loading="loading" empty-text="暂无记录">
         <template v-if="isPairs">
@@ -30,7 +30,7 @@
           <el-table-column prop="aToBMessageCount" label="A→B消息数" width="110" align="center" />
           <el-table-column prop="bToAMessageCount" label="B→A消息数" width="110" align="center" />
           <el-table-column label="首次聊天时间" min-width="170"><template #default="{ row }">{{ formatDate(row.firstChatAt) }}</template></el-table-column>
-          <el-table-column label="配对成功时间" min-width="170"><template #default="{ row }">{{ formatDate(row.pairSuccessAt) }}</template></el-table-column>
+          <el-table-column label="建立搭档时间" min-width="170"><template #default="{ row }">{{ formatDate(row.pairSuccessAt) }}</template></el-table-column>
           <el-table-column label="A最后发送时间" min-width="170"><template #default="{ row }">{{ formatDate(row.aLastSendAt) }}</template></el-table-column>
           <el-table-column label="B最后发送时间" min-width="170"><template #default="{ row }">{{ formatDate(row.bLastSendAt) }}</template></el-table-column>
           <el-table-column label="最后聊天时间" min-width="170"><template #default="{ row }">{{ formatDate(row.lastChatAt) }}</template></el-table-column>

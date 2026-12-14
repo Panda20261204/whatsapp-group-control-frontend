@@ -64,7 +64,7 @@ const routes = [
         path: "device-chat/pairs",
         name: "DeviceChatPairs",
         component: () => import("../views/DeviceChatRecords.vue"),
-        meta: { title: "配对记录-真机", icon: Connection, roles: [1, 2, 3], group: "messages", recordType: "pairs" },
+        meta: { title: "搭档记录-真机", icon: Connection, roles: [1, 2, 3], group: "messages", recordType: "pairs" },
       },
       {
         path: "device-chat/messages",
