@@ -55,6 +55,7 @@ import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { CircleCheck, Monitor, Warning } from '@element-plus/icons-vue'
 import api from '@/api'
+import { canReuseRegistrationNumber } from '@/utils/registrationDevices'
 
 const form = reactive({ taskType: 'new_registration', platform: 'rentws', countryId: null, provider: '', containerNumber: '', serialNumber: '', phoneNumber: '', otp: '' })
 // 升级缓存版本，避免旧版流程状态（尤其是失效 taskId）阻塞真实测试。
@@ -130,7 +131,7 @@ const currentConditions = computed(() => {
     { label: '已选择容器', ready: hasContainer },
     { label: '容器已配置 Provider', ready: hasProvider }
   ]
-  const deviceCondition = { label: form.taskType === 'account_recovery' ? '已选择登出设备序列号' : '已回传未注册设备序列号', ready: Boolean(form.serialNumber) }
+  const deviceCondition = { label: form.taskType === 'account_recovery' ? '已选择可复用原 WS 号码的设备' : '已回传未注册设备序列号', ready: Boolean(form.serialNumber) }
   const environmentCondition = { label: '环境检测有效', ready: hasValidEnvironment }
   const onlineCondition = { label: '设备已开机', ready: hasDeviceOnline }
   if (form.taskType === 'account_recovery') return [...containerConditions, deviceCondition, onlineCondition]
@@ -157,10 +158,10 @@ const fetchUnregisteredDevices = async (silent = false) => {
   if (!form.containerNumber) { unregisteredDevices.value = []; form.serialNumber = ''; return }
   devicesLoading.value = true
   try {
-    const res = await api.get('/devices/list', { params: { containerNumber: form.containerNumber, wsStatus: form.taskType === 'account_recovery' ? 'logout' : 'unregistered', environmentStatus: 'valid', page: 1, page_size: 100 } })
-    unregisteredDevices.value = (res.data?.data || []).filter(item => item.agentStatus === 'online')
+    const res = await api.get('/devices/list', { params: { containerNumber: form.containerNumber, environmentStatus: 'valid', page: 1, page_size: 100 } })
+    unregisteredDevices.value = (res.data?.data || []).filter(item => form.taskType === 'account_recovery' ? canReuseRegistrationNumber(item) : item.wsStatus === 'unregistered')
     if (form.serialNumber && !unregisteredDevices.value.some(item => item.serialNumber === form.serialNumber)) form.serialNumber = ''
-  } catch (e) { if (!silent) ElMessage.error(e.message || '获取未注册设备失败') } finally { devicesLoading.value = false }
+  } catch (e) { if (!silent) ElMessage.error(e.message || '获取可用设备失败') } finally { devicesLoading.value = false }
 }
 const handleProviderChange = () => { form.containerNumber = ''; form.serialNumber = ''; unregisteredDevices.value = []; activeStep.value = 0 }
 const formatSMSManPrice = value => value && typeof value === 'object' ? (value.cost ?? value.price ?? '-') : (value ?? '-')
