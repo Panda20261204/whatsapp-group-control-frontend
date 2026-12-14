@@ -34,6 +34,7 @@
             <el-select v-model="deviceFilters.country" placeholder="国家" clearable><el-option label="巴西" value="巴西" /></el-select>
             <el-select v-model="deviceFilters.wsStatus" placeholder="WS状态" clearable>
               <el-option label="未注册" value="unregistered" /><el-option label="正常" value="normal" /><el-option label="登出" value="logout" /><el-option label="封禁" value="banned" /><el-option label="禁言" value="muted" />
+              <el-option label="申诉中" value="appealing" />
             </el-select>
             <el-select v-model="deviceFilters.deviceStatus" placeholder="设备状态" clearable>
               <el-option label="已开机" value="online" /><el-option label="已关机" value="offline" />
@@ -80,6 +81,7 @@
             <el-table-column v-if="column.key === 'mutedAt'" prop="mutedAt" label="禁言时间" min-width="170"><template #default="{ row }">{{ formatDateTime(row.mutedAt) }}</template></el-table-column>
             <el-table-column v-if="column.key === 'muteEndAt'" prop="muteEndAt" label="禁言结束时间" min-width="190"><template #default="{ row }"><span class="mute-end-time">{{ formatDateTime(row.muteEndAt) }}<small v-if="row.muteEndAt">{{ muteCountdown(row.muteEndAt) }}</small></span></template></el-table-column>
             <el-table-column v-if="column.key === 'bannedAt'" prop="bannedAt" label="封禁时间" min-width="170"><template #default="{ row }">{{ formatDateTime(row.bannedAt) }}</template></el-table-column>
+            <el-table-column v-if="column.key === 'appealAt'" prop="appealAt" label="状态申诉时间" min-width="170"><template #default="{ row }">{{ formatDateTime(row.appealAt) }}</template></el-table-column>
             <el-table-column v-if="column.key === 'logoutAt'" prop="logoutAt" label="登出时间" min-width="170"><template #default="{ row }">{{ formatDateTime(row.logoutAt) }}</template></el-table-column>
             <el-table-column v-if="column.key === 'provider'" prop="provider" label="第三方平台" min-width="130"><template #default="{ row }">{{ row.provider || '-' }}</template></el-table-column>
             <el-table-column v-if="column.key === 'containerNumber'" prop="containerNumber" label="容器编号" min-width="130" />
@@ -204,6 +206,7 @@ const deviceColumns = ref([
   { key: 'mutedAt', label: '禁言时间', visible: true },
   { key: 'muteEndAt', label: '禁言结束时间', visible: true },
   { key: 'bannedAt', label: '封禁时间', visible: true },
+  { key: 'appealAt', label: '状态申诉时间', visible: true },
   { key: 'logoutAt', label: '登出时间', visible: true },
   { key: 'provider', label: '第三方平台', visible: true },
   { key: 'containerNumber', label: '容器编号', visible: true },
