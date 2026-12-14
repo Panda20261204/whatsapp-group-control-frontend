@@ -138,7 +138,7 @@
       <el-table-column label="操作" width="380" fixed="right">
         <template #default="{ row }">
           <el-button size="small" type="primary" @click="showTaskDetail(row)">详情</el-button>
-          <el-button v-if="row.status === 'paused'" size="small" type="primary"
+          <el-button v-if="chatMode === 'web' && row.status === 'paused'" size="small" type="primary"
             @click="openManageAccounts(row)">管理账号</el-button>
           <el-button v-if="row.status === 'pending'" size="small" type="success"
             @click="handleStart(row)">启动</el-button>
@@ -146,7 +146,7 @@
             @click="handlePause(row)">暂停</el-button>
           <el-button v-if="row.status === 'paused'" size="small" type="success"
             @click="handleResume(row)">恢复</el-button>
-          <el-button v-if="row.status === 'running' || row.status === 'paused'" size="small" type="danger"
+          <el-button v-if="chatMode === 'web' && (row.status === 'running' || row.status === 'paused')" size="small" type="danger"
             @click="handleStop(row)">停止</el-button>
           <el-button v-if="chatMode !== 'device'" size="small" type="danger" plain @click="handleDelete(row)">删除</el-button>
         </template>
@@ -436,7 +436,7 @@
     <!-- ========================================== -->
     <!-- 管理账号对话框 -->
     <!-- ========================================== -->
-    <el-dialog v-model="showManageDialog" title="管理账号" width="700px" :close-on-click-modal="false">
+    <el-dialog v-if="chatMode === 'web'" v-model="showManageDialog" title="管理账号" width="700px" :close-on-click-modal="false">
       <div v-if="manageTask">
         <!-- 当前账号 -->
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
@@ -923,7 +923,7 @@
         <el-button type="primary" :disabled="editedDeviceContainers.length === 0" :loading="savingDeviceContainers" @click="saveDeviceContainers">保存</el-button>
       </template>
     </el-dialog>
-    <el-dialog v-model="showDeviceQuotaEditor" title="30 天配对额度" width="650px" append-to-body>
+    <el-dialog v-model="showDeviceQuotaEditor" title="30 天配对额度" width="min(900px, calc(100vw - 24px))" append-to-body>
       <el-form label-width="145px">
         <el-form-item label="单配对每日重复上限">
           <el-input-number v-model="editedDailyPairRepeatLimit" :min="0" :max="9999" :precision="0" :value-on-clear="3" />
