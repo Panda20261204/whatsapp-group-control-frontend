@@ -18,18 +18,9 @@
         </div>
       </template>
       <el-form v-loading="screenLoading" class="parameter-form" label-width="160px" @submit.prevent="saveScreen">
-        <el-form-item label="UIAutomator API 地址">
-          <el-input v-model.trim="screenForm.apiUrl" placeholder="https://screen.example.com" clearable />
-          <div class="tip">填写后台可访问的服务根地址。保存空地址可停用投屏。</div>
-        </el-form-item>
-        <el-form-item label="WebSocket 信令地址">
-          <el-input v-model.trim="screenForm.signalingUrl" placeholder="wss://screen.example.com/screenlink" clearable />
-          <div class="tip">填写浏览器可访问的完整地址。留空时根据 API 地址生成。</div>
-        </el-form-item>
-        <el-form-item label="服务 Token">
-          <el-input v-model="screenForm.token" type="password" show-password clearable placeholder="选填，留空保留已有 Token">
-            <template #append>{{ screenForm.hasToken ? '已配置' : '未配置' }}</template>
-          </el-input>
+        <el-form-item label="STUN 地址">
+          <el-input v-model.trim="screenForm.stunUrl" placeholder="stun:stun.example.com:3478" clearable />
+          <div class="tip">可选。跨网络投屏时填写手机和浏览器均可访问的 STUN 地址。</div>
         </el-form-item>
       </el-form>
     </el-card>
@@ -58,7 +49,7 @@ const screenEndpoint = '/system/parameters/cloudphone-screenlink'
 const screenLoading = ref(false)
 const screenLoaded = ref(false)
 const screenSaving = ref(false)
-const screenForm = reactive({ apiUrl: '', signalingUrl: '', token: '', hasToken: false })
+const screenForm = reactive({ stunUrl: '' })
 
 async function loadScreen() {
   screenLoading.value = true
@@ -76,9 +67,7 @@ async function saveScreen() {
   if (!screenLoaded.value || screenSaving.value) return
   screenSaving.value = true
   try {
-    const { apiUrl, signalingUrl, token } = screenForm
-    Object.assign(screenForm, (await api.put(screenEndpoint, { apiUrl, signalingUrl, token })).data)
-    screenForm.token = ''
+    Object.assign(screenForm, (await api.put(screenEndpoint, { stunUrl: screenForm.stunUrl })).data)
     ElMessage.success('云手机投屏参数已保存')
   } catch (error) {
     ElMessage.error(error.message || '保存云手机投屏参数失败')

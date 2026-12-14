@@ -25,6 +25,10 @@ export default defineConfig({
   server: {
     port: 3000,
     proxy: {
+      '/screenlink': {
+        target: 'ws://localhost:8090',
+        ws: true,
+      },
       '/api': {
         target: 'http://localhost:8090',
         changeOrigin: true

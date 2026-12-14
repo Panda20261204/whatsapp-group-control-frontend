@@ -9,7 +9,6 @@ services:
     environment:
       SERVER_NAME: ${SERVER_NAME:-_}
       BACKEND_UPSTREAM: ${BACKEND_UPSTREAM:-backend:8090}
-      SCREENLINK_UPSTREAM: ${SCREENLINK_UPSTREAM:-}
       SSL_ENABLED: ${SSL_ENABLED:-false}
     volumes:
       - ${SSL_CERT_DIR:-./certs}:/etc/nginx/certs:ro

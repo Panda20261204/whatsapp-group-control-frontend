@@ -59,7 +59,7 @@ function disconnect() {
   current.stream?.getTracks().forEach(track => track.stop())
   if (video.value) video.value.srcObject = null
   if (current.begin) {
-    ending = current.begin.then(() => api.post(current.endpoint + '/end')).catch(() => {})
+    ending = current.begin.then(({ data }) => api.post(current.endpoint + '/end', { sessionId: data.sessionId, ticket: data.ticket })).catch(() => {})
   }
   return ending
 }
@@ -83,7 +83,6 @@ async function connect() {
   status.value = '正在启动手机投屏…'
   failed.value = false
   const current = { endpoint: '/devices/' + encodeURIComponent(props.device.id) + '/screen-link', pending: [] }
-  const serial = props.device.serialNumber.trim()
   session = current
   try {
     if (!window.RTCPeerConnection) throw new Error('当前浏览器环境不支持 WebRTC')
@@ -92,17 +91,15 @@ async function connect() {
     current.begin = api.post(current.endpoint + '/begin')
     const { data } = await current.begin
     if (session !== current) return
-    const signaling = new URL(data.signalingUrl, window.location.href)
-    if (!['ws:', 'wss:'].includes(signaling.protocol) || (location.protocol === 'https:' && signaling.protocol !== 'wss:')) {
-      throw new Error('投屏信令地址无效，HTTPS 页面需要使用 WSS')
-    }
+    const signaling = new URL('/screenlink', window.location.href)
+    signaling.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
+    signaling.search = new URLSearchParams({ sessionId: data.sessionId, ticket: data.ticket }).toString()
     const socket = new WebSocket(signaling)
     current.socket = socket
     current.timeout = setTimeout(() => fail(current, '等待手机画面超时'), 30000)
     socket.onopen = () => {
       if (session !== current) return
       status.value = '正在等待手机画面…'
-      socket.send(JSON.stringify({ type: 'join', code: serial }))
     }
     let handling = Promise.resolve()
     socket.onmessage = event => {
@@ -117,7 +114,7 @@ async function connect() {
 }
 
 function openPeer(current, iceServers) {
-  const peer = new RTCPeerConnection({ iceServers: [{ urls: iceServers }] })
+  const peer = new RTCPeerConnection({ iceServers: iceServers.length ? [{ urls: iceServers }] : [] })
   current.peer = peer
   peer.onicecandidate = ({ candidate }) => {
     if (candidate && session === current && current.socket.readyState === WebSocket.OPEN) {
@@ -143,8 +140,6 @@ async function receive(current, iceServers, payload) {
   const message = JSON.parse(payload)
   if (message.type === 'peer-left' || message.type === 'error') {
     fail(current, message.type === 'peer-left' ? '手机已断开投屏' : message.message || '投屏信令错误')
-  } else if (message.type === 'joined' && !current.peer) {
-    openPeer(current, iceServers)
   } else if (message.type === 'offer' && message.sdp) {
     const peer = current.peer || openPeer(current, iceServers)
     await peer.setRemoteDescription({ type: 'offer', sdp: message.sdp })
