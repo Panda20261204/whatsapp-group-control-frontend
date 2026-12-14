@@ -376,6 +376,10 @@
 
         <div v-if="chatMode === 'device_task'" class="form-section">
           <div class="section-title"><span class="section-line"></span>30 天配对额度</div>
+          <el-form-item label="单配对每日重复上限">
+            <el-input-number v-model="dailyPairRepeatLimit" :min="0" :max="9999" :precision="0" :value-on-clear="3" />
+            <div class="form-tip">同一对账号共用此上限，从首次配对起每满 24 小时重新计数。0 表示不限。</div>
+          </el-form-item>
           <DeviceChatQuotaTable v-model="deviceQuotaSchedule" />
         </div>
         <!-- 配对间隔 -->
@@ -912,6 +916,11 @@
       </template>
     </el-dialog>
     <el-dialog v-model="showDeviceQuotaEditor" title="30 天配对额度" width="650px" append-to-body>
+      <el-form label-width="145px">
+        <el-form-item label="单配对每日重复上限">
+          <el-input-number v-model="editedDailyPairRepeatLimit" :min="0" :max="9999" :precision="0" :value-on-clear="3" />
+        </el-form-item>
+      </el-form>
       <DeviceChatQuotaTable v-model="editedDeviceQuotaSchedule" />
       <template #footer>
         <el-button @click="showDeviceQuotaEditor = false">取消</el-button>
@@ -1027,16 +1036,18 @@ const makeDeviceQuotaSchedule = task => Array.from({ length: 30 }, (_, index) =>
   const existing = task?.quotaSchedule?.[index]
   return {
     day,
-    maxPairsPerAccount: existing?.maxPairsPerAccount ?? task?.maxPairsPerAccount ?? day,
-    maxRepeatPairs: existing?.maxRepeatPairs ?? task?.maxRepeatPairs ?? (day <= 10 ? 10 : day <= 20 ? 8 : 5)
+    maxPairsPerAccount: existing?.maxPairsPerAccount ?? task?.maxPairsPerAccount ?? day
   }
 })
 const deviceQuotaSchedule = ref(makeDeviceQuotaSchedule())
+const dailyPairRepeatLimit = ref(3)
+const editedDailyPairRepeatLimit = ref(3)
 const editedDeviceQuotaSchedule = ref([])
 const showDeviceQuotaEditor = ref(false)
 const savingDeviceQuotaSchedule = ref(false)
 const openDeviceQuotaEditor = () => {
   editedDeviceQuotaSchedule.value = makeDeviceQuotaSchedule(detailTask.value)
+  editedDailyPairRepeatLimit.value = detailTask.value?.dailyPairRepeatLimit ?? 3
   showDeviceQuotaEditor.value = true
 }
 const saveDeviceQuotaSchedule = async () => {
@@ -1044,9 +1055,15 @@ const saveDeviceQuotaSchedule = async () => {
   if (!id) return
   savingDeviceQuotaSchedule.value = true
   try {
-    const res = await api.put(`/chat/tasks/${id}/quota-schedule`, { quotaSchedule: editedDeviceQuotaSchedule.value })
+    const repeatLimit = editedDailyPairRepeatLimit.value
+    const res = await api.put(`/chat/tasks/${id}/quota-schedule`, {
+      quotaSchedule: editedDeviceQuotaSchedule.value, dailyPairRepeatLimit: repeatLimit
+    })
     if (res.code === 0) {
-      if (detailTask.value?.id === id) detailTask.value.quotaSchedule = res.data
+      if (detailTask.value?.id === id) {
+        detailTask.value.quotaSchedule = res.data
+        detailTask.value.dailyPairRepeatLimit = repeatLimit
+      }
       showDeviceQuotaEditor.value = false
       ElMessage.success('配对额度已保存')
     }
@@ -1878,6 +1895,7 @@ const fetchContainers = async () => {
 const openCreateDialog = async () => {
   if (chatMode.value === 'device_task') {
     Object.assign(createForm, deviceChatTimingDefaults)
+    dailyPairRepeatLimit.value = 3
     deviceQuotaSchedule.value = makeDeviceQuotaSchedule()
     await fetchContainers()
   } else if (chatMode.value === 'web') {
@@ -2058,6 +2076,7 @@ const handleCreate = async () => {
       accountGroup: createForm.accountGroups.join(','),
       containers: chatMode.value === 'device' ? [] : createForm.containers,
       quotaSchedule: chatMode.value === 'device_task' ? deviceQuotaSchedule.value : undefined,
+      dailyPairRepeatLimit: chatMode.value === 'device_task' ? dailyPairRepeatLimit.value : undefined,
       dailyConfigs: chatMode.value === 'device' ? createForm.dailyConfigs : undefined
     })
     if (res.code === 0) {
