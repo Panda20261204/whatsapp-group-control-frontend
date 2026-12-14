@@ -74,7 +74,15 @@
 
     <!-- 网页互聊：保持原有任务列表 -->
     <el-table v-else class="chat-task-table" :data="tasks" v-loading="loading" border>
-      <el-table-column prop="name" label="任务名称" width="140" />
+      <el-table-column prop="name" label="任务名称" width="140">
+        <template #default="{ row }">
+          <span class="chat-task-name">
+            <span v-if="chatMode === 'device_task'" class="chat-task-status-dot" :data-status="row.status"
+              role="img" :aria-label="getStatusLabel(row.status)" :title="getStatusLabel(row.status)" />
+            <span>{{ row.name }}</span>
+          </span>
+        </template>
+      </el-table-column>
       <el-table-column :prop="chatMode !== 'web' ? 'containers' : 'accountGroup'" :label="chatMode !== 'web' ? '容器' : '账号分组'" width="160">
         <template #default="{ row }">
           <el-tag size="small" type="primary">
@@ -115,7 +123,7 @@
       <el-table-column prop="activeSessions" label="会话数" width="70" align="center" />
       <el-table-column prop="totalMessages" label="消息数" width="70" align="center" />
       <el-table-column prop="totalPairs" label="配对数" width="70" align="center" />
-      <el-table-column prop="status" label="状态" width="90">
+      <el-table-column v-if="chatMode !== 'device_task'" prop="status" label="状态" width="90">
         <template #default="{ row }">
           <el-tag :type="getStatusType(row.status)" size="small">
             {{ getStatusLabel(row.status) }}
@@ -2817,4 +2825,10 @@ onBeforeUnmount(() => {
     width: 100%;
   }
 }
+.chat-task-name { display: inline-flex; align-items: center; gap: 8px; }
+.chat-task-status-dot { width: 9px; height: 9px; flex: 0 0 9px; border-radius: 50%; background: var(--el-color-info); }
+.chat-task-status-dot[data-status="running"] { background: var(--el-color-success); }
+.chat-task-status-dot[data-status="paused"], .chat-task-status-dot[data-status="syncing"] { background: var(--el-color-warning); }
+.chat-task-status-dot[data-status="completed"] { background: var(--el-color-primary); }
+.chat-task-status-dot[data-status="stopped"] { background: var(--el-color-danger); }
 </style>
