@@ -65,7 +65,7 @@
             <el-table-column v-if="column.key === 'selection'" type="selection" width="48" />
             <el-table-column v-if="column.key === 'serialNumber'" prop="serialNumber" label="序列号" min-width="210" fixed="left"><template #default="{ row }"><span class="copy-cell"><span>{{ row.serialNumber || '-' }}</span><el-button link size="small" title="复制序列号" :disabled="!row.serialNumber" @click="copyToClipboard(row.serialNumber, '已复制序列号')"><el-icon><DocumentCopy /></el-icon></el-button></span></template></el-table-column>
             <el-table-column v-if="column.key === 'wsNumber'" prop="wsNumber" label="WS号码" min-width="180" fixed="left"><template #default="{ row }"><span class="copy-cell"><span>{{ row.wsNumber || '-' }}</span><el-button link size="small" title="复制 WS 号码" :disabled="!row.wsNumber" @click="copyToClipboard(row.wsNumber, '已复制 WS 号码')"><el-icon><DocumentCopy /></el-icon></el-button></span></template></el-table-column>
-            <el-table-column v-if="column.key === 'matchCount'" prop="matchCount" label="互聊配对" width="100" align="center"><template #default="{ row }"><el-button link type="primary" :disabled="!row.matchCount" @click="openMatchRecords(row)">{{ row.matchCount || 0 }}</el-button></template></el-table-column>
+            <el-table-column v-if="column.key === 'matchCount'" prop="matchCount" label="互聊搭档" width="100" align="center"><template #default="{ row }"><el-button link type="primary" :disabled="!row.matchCount" @click="openMatchRecords(row)">{{ row.matchCount || 0 }}</el-button></template></el-table-column>
             <el-table-column v-if="column.key === 'wsStatus'" prop="wsStatus" label="WS状态" width="100"><template #default="{ row }"><el-tag :type="row.wsStatus === 'banned' ? 'danger' : row.wsStatus === 'appealing' ? 'warning' : row.wsStatus === 'muted' ? 'warning' : row.wsStatus === 'logout' ? 'warning' : row.wsStatus === 'unregistered' ? 'info' : 'success'">{{ row.wsStatus === 'banned' ? '封禁' : row.wsStatus === 'appealing' ? '申诉中' : row.wsStatus === 'muted' ? '禁言' : row.wsStatus === 'logout' ? '登出' : row.wsStatus === 'unregistered' ? '未注册' : '正常' }}</el-tag></template></el-table-column>
             <el-table-column v-if="column.key === 'environmentStatus'" prop="environmentStatus" label="环境检测" width="110"><template #default="{ row }"><el-tag :type="environmentStatusType(row.environmentStatus)">{{ environmentStatusLabel(row.environmentStatus) }}</el-tag></template></el-table-column>
             <el-table-column v-if="column.key === 'deviceStatus'" prop="deviceStatus" label="设备状态" width="110"><template #default="{ row }"><el-tag :type="normalizeRuntimeStatus(row.deviceStatus) === 'online' ? 'success' : 'info'">{{ deviceStatusLabel(row.deviceStatus) }}</el-tag></template></el-table-column>
@@ -143,9 +143,9 @@
         </el-table-column>
       </el-table>
     </el-dialog>
-    <el-dialog v-model="matchVisible" title="互聊配对记录-真机" width="1400px">
-      <div class="match-header">设备：{{ matchDevice?.serialNumber || '-' }}　WS号码：{{ matchDevice?.wsNumber || '-' }}<span class="match-stats">发起互聊配对总次数：<b>{{ matchTotalMatches }}</b>　|　已配对不同号码数：<b>{{ matchUniquePartners }}</b></span></div>
-      <el-table :data="matchRecords" v-loading="matchLoading" empty-text="暂无互聊配对记录">
+    <el-dialog v-model="matchVisible" title="互聊搭档记录-真机" width="1400px">
+      <div class="match-header">设备：{{ matchDevice?.serialNumber || '-' }}　WS号码：{{ matchDevice?.wsNumber || '-' }}<span class="match-stats">配对记录数：<b>{{ matchTotalMatches }}</b>　|　不同搭档数：<b>{{ matchUniquePartners }}</b></span></div>
+      <el-table :data="matchRecords" v-loading="matchLoading" empty-text="暂无互聊搭档记录">
         <el-table-column prop="partnerSerialNumber" label="序列号" min-width="175">
           <template #default="{ row }"><el-tag :type="matchWSStatusType(row.partnerWsStatus)" size="small">{{ row.partnerSerialNumber || '—' }}</el-tag></template>
         </el-table-column>
@@ -197,7 +197,7 @@ const deviceColumns = ref([
   { key: 'selection', label: '选择', visible: true },
   { key: 'serialNumber', label: '序列号', visible: true },
   { key: 'wsNumber', label: 'WS号码', visible: true },
-  { key: 'matchCount', label: '互聊配对', visible: true },
+  { key: 'matchCount', label: '互聊搭档', visible: true },
   { key: 'wsStatus', label: 'WS状态', visible: true },
   { key: 'environmentStatus', label: '环境检测', visible: true },
   { key: 'deviceStatus', label: '设备状态', visible: true },
@@ -426,7 +426,7 @@ const deleteBannedDevices = async () => { try { await ElMessageBox.confirm('确�
 const deleteInvalidEnvironmentDevices = async () => { try { await ElMessageBox.confirm('确定向所有容器下发删除环境检测为无效的云手机命令吗？删除结果将由云手机异步回传。', '批量删除无效环境设备', { type: 'warning', confirmButtonText: '下发删除', cancelButtonText: '取消' }); const res = await api.post('/devices/batch-delete-invalid-environment'); ElMessage.success(`已下发 ${res.data?.deviceCount || 0} 台无效环境设备的删除命令`); selectedDevices.value = []; await fetchDevices() } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '批量删除无效环境设备失败') } }
 const handleBatchDelete = command => { if (command === 'invalid-environment') return deleteInvalidEnvironmentDevices(); return deleteBannedDevices() }
 const detailLabel = status => ({ queued: '队列中', in_progress: '进行中', completed: '已完成', failed: '失败' }[status] || status)
-const fetchMatchRecords = async () => { if (!matchDevice.value) return; matchLoading.value = true; try { const res = await api.get(`/devices/${encodeURIComponent(matchDevice.value.id)}/match-records`, { params: { page: matchPage.value, page_size: matchPageSize.value } }); matchRecords.value = res.data?.data || []; matchTotal.value = res.data?.total || 0; matchTotalMatches.value = res.data?.totalMatches || 0; matchUniquePartners.value = res.data?.uniquePartners || 0 } catch (e) { ElMessage.error(e.message || '获取互聊配对记录失败') } finally { matchLoading.value = false } }
+const fetchMatchRecords = async () => { if (!matchDevice.value) return; matchLoading.value = true; try { const res = await api.get(`/devices/${encodeURIComponent(matchDevice.value.id)}/match-records`, { params: { page: matchPage.value, page_size: matchPageSize.value } }); matchRecords.value = res.data?.data || []; matchTotal.value = res.data?.total || 0; matchTotalMatches.value = res.data?.totalMatches || 0; matchUniquePartners.value = res.data?.uniquePartners || 0 } catch (e) { ElMessage.error(e.message || '获取互聊搭档记录失败') } finally { matchLoading.value = false } }
 const openMatchRecords = async row => { matchDevice.value = row; matchPage.value = 1; matchTotalMatches.value = 0; matchUniquePartners.value = 0; matchVisible.value = true; await fetchMatchRecords() }
 onMounted(async () => {
   countdownTimer = window.setInterval(() => { countdownNow.value = Date.now() }, 1000)

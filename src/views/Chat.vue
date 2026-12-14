@@ -495,7 +495,10 @@
         </div>
         <div v-else class="chat-detail-metrics">
           <div><span>参与号码</span><strong>{{ detailParticipantAccounts.length }}</strong></div>
-          <div><span>互聊配对</span><strong>{{ detailTask.totalPairs || 0 }}</strong></div>
+          <div>
+            <span>{{ chatMode === 'device_task' ? '互聊搭档' : '互聊配对' }}</span>
+            <strong>{{ chatMode === 'device_task' ? devicePartnerPairCount : (detailTask.totalPairs || 0) }}</strong>
+          </div>
           <div><span>发送消息</span><strong>{{ detailTask.totalMessages || 0 }}</strong></div>
           <div><span>进行中会话</span><strong class="is-active">{{ activeSessions.length }}</strong></div>
         </div>
@@ -1144,6 +1147,9 @@ const selectChatSession = (session) => {
 
 const removeFilterGroups = ref([])
 const accountUniquePairs = ref({})
+const devicePartnerPairCount = computed(() =>
+  Object.values(accountUniquePairs.value).reduce((total, count) => total + Number(count), 0) / 2
+)
 
 // ============ 状态 ============
 const tasks = ref([])
