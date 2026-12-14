@@ -61,7 +61,7 @@ const detailSteps = [
   { key: 'prepare', title: '准备云手机', description: '关机并确认设备', detail: '查询容器内在线设备并逐台关机，随后确认环境检测有效且符合号码状态的已有云手机。' },
   { key: 'number', title: '请求平台号码', description: '本平台请求注册平台', detail: '向任务配置的注册平台请求可用号码，并保存租用信息。' },
   { key: 'register', title: '下发注册', description: '云手机开始注册', detail: '设备确认开机后，下发 device.register.start，等待云手机进入注册流程。' },
-  { key: 'otp-request', title: '请求 OTP', description: '云手机请求验证码', detail: '云手机发起 OTP 请求，本平台持续向注册平台查询验证码，最长 90 秒。' },
+  { key: 'otp-request', title: '请求 OTP', description: '云手机请求验证码', detail: '云手机发起 OTP 请求，本平台持续向注册平台查询验证码，最长 3 分钟。' },
   { key: 'otp-push', title: '推送 OTP', description: '平台下发验证码', detail: '获取 OTP 后向云手机下发 device.otp.push，并等待注册结果。' },
   { key: 'result', title: '注册结果', description: '云手机回传结果', detail: '处理 task.completed 或 task.failed；成功后自动下发关机并等待设备离线回传。' }
 ]
