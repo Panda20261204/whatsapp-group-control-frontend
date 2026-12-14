@@ -1078,17 +1078,28 @@ const handleSearchChat = () => {
 // 手动刷新列表
 const manualRefreshList = async () => {
   if (!detailTask.value) return
+  const taskId = detailTask.value.id
   listRefreshing.value = true
   try {
-    await fetchChatSessions(detailTask.value.id)
+    await fetchChatSessions(taskId, true)
+    if (detailTask.value?.id !== taskId || !showDetailDialog.value) return
     const refreshParams = detailRegistrationDay.value ? { registration_day: detailRegistrationDay.value } : {}
-    const res = await api.get(`/chat/tasks/${detailTask.value.id}`, { params: refreshParams })
+    const res = await api.get(`/chat/tasks/${taskId}`, { params: refreshParams })
+    if (detailTask.value?.id !== taskId || !showDetailDialog.value) return
     if (res.code === 0) {
       sessions.value = res.data.sessions || []
       detailTask.value = res.data.task
       accountPairs.value = res.data.account_pairs || {}
       accountUniquePairs.value = res.data.account_unique_pairs || {}
+      accountTaskTotalPairs.value = res.data.account_task_total_pairs || {}
+      groupedAccounts.value = res.data.grouped_accounts || []
+      deviceAccountStatuses.value = res.data.device_account_statuses || {}
+    } else {
+      throw new Error(res.message || '获取任务详情失败')
     }
+    const selected = chatSessionList.value.find(session => session.id === currentChatSessionId.value)
+    if (selected) currentChatSessionInfo.value = selected
+    await fetchChatMessagesOnly(true)
     ElMessage.success('列表已刷新')
   } catch (e) {
     ElMessage.error('刷新失败')
@@ -1097,7 +1108,7 @@ const manualRefreshList = async () => {
   }
 }
 
-const fetchChatSessions = async (taskId) => {
+const fetchChatSessions = async (taskId, throwOnFailure = false) => {
   try {
     const params = {
       page: sessionListPage.value,
@@ -1110,11 +1121,13 @@ const fetchChatSessions = async (taskId) => {
     const res = await api.get(`/chat/tasks/${taskId}/sessions`, {
       params
     })
-    if (res.code === 0) {
+    if (res.code !== 0) throw new Error(res.message || '获取会话列表失败')
+    if (detailTask.value?.id === taskId) {
       chatSessionList.value = res.data.data || []
       sessionListTotal.value = res.data.total || 0
     }
   } catch (e) {
+    if (throwOnFailure) throw e
     console.error('获取会话列表失败', e)
   }
 }
@@ -2264,8 +2277,9 @@ const showTaskDetail = async (row) => {
   }, 60000)
 }
 
-const fetchChatMessagesOnly = async () => {
+const fetchChatMessagesOnly = async (throwOnFailure = false) => {
   if (!detailTask.value || !currentChatSessionId.value) return
+  const taskId = detailTask.value.id
   try {
     const params = {
       session_id: currentChatSessionId.value,
@@ -2276,12 +2290,17 @@ const fetchChatMessagesOnly = async () => {
     const relatedIds = currentChatSessionInfo.value?.relatedSessionIds || []
     if (relatedIds.length > 0) params.session_ids = relatedIds.join(',')
 
-    const res = await api.get(`/chat/tasks/${detailTask.value.id}/messages`, { params })
-    if (res.code === 0) {
+    const res = await api.get(`/chat/tasks/${taskId}/messages`, { params })
+    if (res.code !== 0) throw new Error(res.message || '获取会话消息失败')
+    if (detailTask.value?.id === taskId && currentChatSessionId.value === params.session_id &&
+      messagePage.value === params.page && messagePageSize.value === params.page_size &&
+      (messageFilterStatus.value || '') === (params.status || '')) {
       detailMessages.value = res.data.messages || []
       messageTotal.value = res.data.total || 0
     }
-  } catch (error) { }
+  } catch (error) {
+    if (throwOnFailure) throw error
+  }
 }
 
 const closeDetail = () => {
