@@ -1558,7 +1558,10 @@ const getMessageStatusType = (status) => {
   return map[status] || 'info'
 }
 
-const getMessageStatusIcon = (status) => ({ failed: '!', sent: '✓', delivered: '✓✓', read: '✓✓', received: '✓✓' }[status] || '✓')
+const getMessageStatusIcon = (status) => ({
+  failed: '!', sent: chatMode.value === 'device_task' ? '✓✓' : '✓',
+  delivered: '✓✓', read: '✓✓', received: '✓✓'
+}[status] || '✓')
 const getMessageStatusLabel = (status) => {
   const map = { sent: '发送成功', delivered: '送达成功', read: '已读', failed: '发送失败', received: '已读' }
   return map[status] || '发送成功'
