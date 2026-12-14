@@ -602,7 +602,7 @@
                   {{ chatMode === 'device_task' ? getAccountStatus(acc).label : getAccountStatusShort(acc) }}
 
                   <!-- 1. 账号全局总次数（灰色） -->
-                  <span v-if="chatMode === 'device_task'"> 历史 {{ accountPairs[acc] ?? 0 }} · 本任务 {{ accountTaskTotalPairs[acc] ?? 0 }}</span>
+                  <span v-if="chatMode === 'device_task'"> 历史 {{ accountPairs[acc] ?? 0 }} · 本任务搭档 {{ accountUniquePairs[acc] ?? 0 }}</span>
                   <span v-else-if="accountPairs[acc] !== undefined"> {{ accountPairs[acc] }}</span>
 
                   <!-- 2. 任务内配了几个不同的人（蓝色） -->
@@ -933,9 +933,9 @@
     <!-- ========================================== -->
     <!-- 修改会话上限对话框 -->
     <!-- ========================================== -->
-    <el-dialog v-model="showEditMaxPairsDialog" :title="chatMode === 'device_task' ? '修改单账号配对上限' : '修改会话上限'" width="400px">
+    <el-dialog v-model="showEditMaxPairsDialog" :title="chatMode === 'device_task' ? '修改单账号搭档上限' : '修改会话上限'" width="400px">
       <el-form label-width="120px">
-        <el-form-item :label="chatMode === 'device_task' ? '单账号配对上限' : '会话上限'">
+        <el-form-item :label="chatMode === 'device_task' ? '单账号搭档上限' : '会话上限'">
           <el-input-number v-model="editMaxPairsValue" :min="0" :max="9999" style="width:100%" />
           <div style="font-size:12px;color:#999;margin-top:4px;">
             0 表示不限制；已配对的账号不受影响，只影响新配对
