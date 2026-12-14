@@ -1,6 +1,6 @@
 <template>
   <div class="parameter-page">
-    <div class="parameter-intro"><p>第三方服务</p><span>配置系统级通知和统计推送参数</span></div>
+    <div class="parameter-intro"><p>第三方服务</p><span>配置云手机投屏和统计推送参数</span></div>
     <el-card class="parameter-card">
       <template #header><div class="card-title"><div><strong>Telegram Bot</strong><span>真机状态统计推送</span></div><div class="card-actions"><el-tag :type="form.enabled ? 'success' : 'info'">{{ form.enabled ? '已启用' : '已停用' }}</el-tag><el-button size="small" :loading="pushing" @click="pushStats">立即推送</el-button><el-button size="small" type="primary" :loading="saving" @click="save">保存配置</el-button></div></div></template>
       <el-form class="parameter-form" label-width="110px">
@@ -8,6 +8,29 @@
         <el-form-item label="Bot Token"><el-input v-model="form.token" type="password" show-password clearable placeholder="留空表示保持原 Token"><template #append><span v-if="form.hasToken">已配置</span><span v-else>未配置</span></template></el-input><div class="tip">Token 仅用于后端调用 Telegram Bot API，不会在列表中明文展示。</div></el-form-item>
         <el-form-item label="Chat ID"><el-input v-model="form.chatId" placeholder="填写接收统计消息的 Chat ID" /></el-form-item>
         <el-alert title="真机状态统计按整点推送；每天 0 点推送前一天最后一份统计。" type="info" :closable="false" show-icon />
+      </el-form>
+    </el-card>
+    <el-card class="parameter-card">
+      <template #header>
+        <div class="card-title">
+          <div><strong>云手机投屏</strong></div>
+          <el-button size="small" type="primary" :loading="screenSaving" :disabled="screenLoading || !screenLoaded" @click="saveScreen">保存配置</el-button>
+        </div>
+      </template>
+      <el-form v-loading="screenLoading" class="parameter-form" label-width="160px" @submit.prevent="saveScreen">
+        <el-form-item label="UIAutomator API 地址">
+          <el-input v-model.trim="screenForm.apiUrl" placeholder="https://screen.example.com" clearable />
+          <div class="tip">填写后台可访问的服务根地址。保存空地址可停用投屏。</div>
+        </el-form-item>
+        <el-form-item label="WebSocket 信令地址">
+          <el-input v-model.trim="screenForm.signalingUrl" placeholder="wss://screen.example.com/screenlink" clearable />
+          <div class="tip">填写浏览器可访问的完整地址。留空时根据 API 地址生成。</div>
+        </el-form-item>
+        <el-form-item label="服务 Token">
+          <el-input v-model="screenForm.token" type="password" show-password clearable placeholder="选填，留空保留已有 Token">
+            <template #append>{{ screenForm.hasToken ? '已配置' : '未配置' }}</template>
+          </el-input>
+        </el-form-item>
       </el-form>
     </el-card>
   </div>
@@ -31,7 +54,43 @@ const pushStats = async () => {
   pushing.value = true
   try { await api.post('/system/parameters/telegram-bot/push'); ElMessage.success('真机统计已推送') } catch (e) { ElMessage.error(e.message || '推送真机统计失败') } finally { pushing.value = false }
 }
-onMounted(load)
+const screenEndpoint = '/system/parameters/cloudphone-screenlink'
+const screenLoading = ref(false)
+const screenLoaded = ref(false)
+const screenSaving = ref(false)
+const screenForm = reactive({ apiUrl: '', signalingUrl: '', token: '', hasToken: false })
+
+async function loadScreen() {
+  screenLoading.value = true
+  try {
+    Object.assign(screenForm, (await api.get(screenEndpoint)).data)
+    screenLoaded.value = true
+  } catch (error) {
+    ElMessage.error(error.message || '获取云手机投屏参数失败')
+  } finally {
+    screenLoading.value = false
+  }
+}
+
+async function saveScreen() {
+  if (!screenLoaded.value || screenSaving.value) return
+  screenSaving.value = true
+  try {
+    const { apiUrl, signalingUrl, token } = screenForm
+    Object.assign(screenForm, (await api.put(screenEndpoint, { apiUrl, signalingUrl, token })).data)
+    screenForm.token = ''
+    ElMessage.success('云手机投屏参数已保存')
+  } catch (error) {
+    ElMessage.error(error.message || '保存云手机投屏参数失败')
+  } finally {
+    screenSaving.value = false
+  }
+}
+
+onMounted(() => {
+  void load()
+  void loadScreen()
+})
 </script>
 
 <style scoped>
@@ -40,6 +99,7 @@ onMounted(load)
 .parameter-intro p { margin:0 0 4px; color:var(--ink,#202535); font-size:18px; font-weight:650; }
 .parameter-intro span { color:var(--muted,#9298a5); font-size:13px; }
 .parameter-card { width:100%; }
+.parameter-card + .parameter-card { margin-top:16px; }
 .card-title { display:flex; align-items:center; justify-content:space-between; gap:16px; }
 .card-title > div:first-child { display:flex; flex-direction:column; gap:4px; }
 .card-title strong { color:var(--ink,#202535); font-size:16px; }
