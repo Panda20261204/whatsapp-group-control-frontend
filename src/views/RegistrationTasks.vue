@@ -2,7 +2,9 @@
   <div class="tasks-page">
     <el-card class="page-card"><div class="page-toolbar"><div><h3>真机注册任务</h3><p>从已选择的容器中分配环境有效的云手机。未注册设备可注册新号；登出或申诉满 24 小时的设备可复用原 WS 号码</p></div><div class="toolbar-actions"><el-button @click="$router.push('/registration-tasks/test')">流程测试</el-button><el-button type="primary" @click="openCreateTask"><el-icon><Plus /></el-icon>新建任务</el-button><el-button @click="fetchTasks"><el-icon><Refresh /></el-icon>刷新</el-button></div></div></el-card>
     <el-card>
-      <el-table :data="tasks" v-loading="loading">
+      <div class="batch-toolbar"><el-button type="danger" plain :disabled="!selectedTasks.length" @click="deleteSelectedTasks">批量删除</el-button><span v-if="selectedTasks.length" class="batch-hint">已选择 {{ selectedTasks.length }} 个任务</span></div>
+      <el-table :data="tasks" v-loading="loading" @selection-change="selectedTasks = $event">
+        <el-table-column type="selection" width="48" />
         <el-table-column prop="id" label="任务ID" min-width="230" show-overflow-tooltip />
         <el-table-column prop="platform" label="注册平台" width="110" />
         <el-table-column prop="country" label="国家" width="90"><template #default="{ row }">{{ row.country || '-' }}</template></el-table-column>
@@ -116,7 +118,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Refresh } from '@element-plus/icons-vue'
 import api from '@/api'
 import { canReuseRegistrationNumber } from '@/utils/registrationDevices'
-const tasks = ref([]); const loading = ref(false); const page = ref(1); const pageSize = ref(20); const total = ref(0); const details = ref([]); const detailVisible = ref(false); const detailLoading = ref(false); const selectedDetail = ref(null); const detailStep = ref(0); let detailTimer
+const tasks = ref([]); const selectedTasks = ref([]); const loading = ref(false); const page = ref(1); const pageSize = ref(20); const total = ref(0); const details = ref([]); const detailVisible = ref(false); const detailLoading = ref(false); const selectedDetail = ref(null); const detailStep = ref(0); let detailTimer
 const createVisible = ref(false); const createLoading = ref(false); const platforms = ref([]); const taskPlatform = ref(''); const taskCountry = ref(''); const countryOptions = ref([]); const countryOptionsLoading = ref(false); const containers = ref([]); const selectedContainerNumbers = ref([]); const devicesByContainer = ref({}); const selectedTaskDeviceIds = ref([]); const taskDevicesLoading = ref(false); const smsmanCountries = ref([]); const smsmanCountriesLoading = ref(false); const smsmanCountryId = ref(null); const dddOptions = ref([11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 24, 27, 28, 31, 32, 33, 34, 35, 37, 38, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 53, 54, 55, 61, 62, 63, 64, 65, 66, 67, 68, 69, 71, 73, 74, 75, 77, 79, 81, 82, 83, 84, 85, 86, 87, 88, 89, 91, 92, 93, 94, 95, 96, 97, 98, 99]); const taskDDD = ref([...dddOptions.value]); const dddSupported = ref(false); const dddPickerOpen = ref(false); const dddSearch = ref('')
 const defaultNumberRetryLimit = 5
 const createNumberRetryLimit = ref(defaultNumberRetryLimit)
@@ -206,6 +208,18 @@ let refreshTimer
 const fetchTasks = async (showLoading = false) => { if (showLoading) loading.value = true; try { const res = await api.get('/registration/tasks', { params: { page: page.value, page_size: pageSize.value } }); tasks.value = res.data.data || []; total.value = res.data.total || 0 } catch (e) { if (showLoading) ElMessage.error(e.message || '获取任务失败') } finally { if (showLoading) loading.value = false } }
 const setTaskStatus = async (row, status) => { if (status === 'running' && taskStatus(row) === 'completed') { ElMessage.warning('已完成的任务不能重新启动'); return }; try { await api.put(`/registration/tasks/${row.id}/status`, null, { params: { status } }); ElMessage.success(status === 'running' ? '任务已启动' : '任务已暂停'); fetchTasks() } catch (e) { ElMessage.error(e.message || '更新任务状态失败') } }
 const deleteTask = async row => { try { await ElMessageBox.confirm('删除后任务及其注册明细不可恢复，是否继续？', '确认删除注册任务', { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }); await api.delete(`/registration/tasks/${row.id}`); ElMessage.success('注册任务已删除'); await fetchTasks() } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '删除注册任务失败') } }
+const deleteSelectedTasks = async () => {
+  const deletable = selectedTasks.value.filter(row => ['completed', 'stopped'].includes(taskStatus(row)))
+  const skipped = selectedTasks.value.length - deletable.length
+  if (!deletable.length) { ElMessage.warning('选中的任务没有可删除的任务'); return }
+  await ElMessageBox.confirm(`将删除 ${deletable.length} 个可删除任务${skipped ? `，跳过 ${skipped} 个未完成任务` : ''}。删除后不可恢复，是否继续？`, '确认批量删除', { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' })
+  const results = await Promise.allSettled(deletable.map(row => api.delete(`/registration/tasks/${row.id}`)))
+  const failed = results.filter(result => result.status === 'rejected').length
+  selectedTasks.value = []
+  await fetchTasks()
+  if (failed) ElMessage.warning(`${deletable.length - failed} 个任务已删除，${failed} 个删除失败`)
+  else ElMessage.success(`${deletable.length} 个任务已删除`)
+}
 const detailSteps = [
   { key: 'prepare', title: '准备云手机', description: '确认设备和在线容量', detail: '确认设备符合条件；需要开机且容量已满时才释放一个在线名额。' },
   { key: 'number', title: '请求平台号码', description: '本平台请求注册平台', detail: '向任务配置的注册平台请求可用号码，并保存租用信息。' },
