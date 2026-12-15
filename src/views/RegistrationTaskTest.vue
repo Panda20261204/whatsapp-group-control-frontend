@@ -98,8 +98,10 @@ const inputReadyStep = computed(() => {
   if (form.taskType === 'account_recovery') return 2
   // 号码已经填写时仍须先完成设备准备，之后直接进入注册下发。
   if (!form.phoneNumber) return activeStep.value === 0 ? 0 : 1
-  if (!form.otp) return activeStep.value === 0 ? 0 : 2
-  return 4
+  if (activeStep.value === 0) return 0
+  if (activeStep.value <= 1) return 2
+  if (!form.otp) return activeStep.value <= 2 ? 2 : 3
+  return activeStep.value <= 2 ? 2 : 4
 })
 const actionLabel = computed(() => {
   if (activeStep.value === steps.length - 1) return sessionId.value ? '读取注册结果' : '流程已结束'
@@ -140,9 +142,9 @@ const currentConditions = computed(() => {
   if (form.taskType === 'account_recovery') return [...containerConditions, deviceCondition, onlineCondition]
   if (activeStep.value === 0) return containerConditions
   if (activeStep.value === 1) return [...containerConditions, { label: '已选择 SMS-Man 国家', ready: hasSMSManCountry }, deviceCondition, environmentCondition, onlineCondition]
-  if (activeStep.value === 2) return [...containerConditions, deviceCondition, environmentCondition, onlineCondition, { label: '已取得平台注册号码', ready: hasNumber }]
+  if (activeStep.value === 2) return [...containerConditions, deviceCondition, environmentCondition, onlineCondition, { label: '已填写注册号码', ready: hasNumber }]
   if (activeStep.value === 3) return [...containerConditions, { label: '已创建注册流程会话', ready: hasSession }, deviceCondition, environmentCondition, onlineCondition, { label: '已取得平台注册号码', ready: hasNumber }]
-  if (activeStep.value === 4) return [...containerConditions, { label: '已创建注册流程会话', ready: hasSession }, { label: '云手机已请求验证码', ready: true }, deviceCondition, environmentCondition, onlineCondition, { label: '已取得平台注册号码', ready: hasNumber }, { label: '已取得验证码', ready: hasOTP }]
+  if (activeStep.value === 4) return [...containerConditions, { label: '已创建注册流程会话', ready: hasSession }, { label: '已取得注册号码', ready: hasNumber }, deviceCondition, environmentCondition, onlineCondition, { label: '已填写验证码', ready: hasOTP }]
   return [...containerConditions, deviceCondition, environmentCondition, onlineCondition]
 })
 const missingConditions = computed(() => currentConditions.value.filter(item => !item.ready).map(item => item.label))
@@ -254,13 +256,13 @@ const startOrRefresh = async () => {
       const shutdownRequired = prepared.data?.shutdownRequired
       logs.value.push({ time: new Date().toLocaleTimeString(), text: shutdownRequired === false ? '已执行准备云手机：目标设备已开机或在线名额未满，跳过关机' : '已执行准备云手机：完成在线设备关机检查', subject: currentSubject.value })
     } else if (activeStep.value === 1) {
-      if (form.phoneNumber) { activeStep.value = 2 } else { const body = await api.post(`/registration/test-sessions/${sessionId.value}/rent`); form.phoneNumber = body.data?.detail?.number || ''; if (!form.phoneNumber) throw new Error('注册平台没有返回号码'); activeStep.value = 2 }
-      logs.value.push({ time: new Date().toLocaleTimeString(), text: `已执行请求平台号码，获得 ${form.phoneNumber}`, subject: currentSubject.value })
+      if (form.phoneNumber) { await api.put(`/registration/test-sessions/${sessionId.value}/number`, { phoneNumber: form.phoneNumber }); activeStep.value = 2; logs.value.push({ time: new Date().toLocaleTimeString(), text: `已填写注册号码 ${form.phoneNumber}，跳过请求平台号码`, subject: currentSubject.value }) }
+      else { const body = await api.post(`/registration/test-sessions/${sessionId.value}/rent`); form.phoneNumber = body.data?.detail?.number || ''; if (!form.phoneNumber) throw new Error('注册平台没有返回号码'); activeStep.value = 2; logs.value.push({ time: new Date().toLocaleTimeString(), text: `已执行请求平台号码，获得 ${form.phoneNumber}`, subject: currentSubject.value }) }
     } else if (activeStep.value === 2) {
       await api.post(`/registration/test-sessions/${sessionId.value}/register`); activeStep.value = form.taskType === 'account_recovery' ? 5 : 3
       logs.value.push({ time: new Date().toLocaleTimeString(), text: '已执行下发注册/重新登录，等待云手机回传', subject: currentSubject.value })
     } else if (activeStep.value === 3) {
-      if (form.otp) activeStep.value = 4; else await pollDetails()
+      if (form.otp) { await api.put(`/registration/test-sessions/${sessionId.value}/otp`, { otp: form.otp }); activeStep.value = 4; logs.value.push({ time: new Date().toLocaleTimeString(), text: '已填写验证码，跳过请求验证码', subject: currentSubject.value }) } else await pollDetails()
     } else if (activeStep.value === 4) {
       if (!form.otp) throw new Error('请先填写验证码或等待云手机请求验证码')
       await api.post(`/registration/test-sessions/${sessionId.value}/otp`, { otp: form.otp }); activeStep.value = 5
@@ -339,6 +341,18 @@ watch(() => [form.provider, form.containerNumber, form.serialNumber, form.phoneN
   }
   if (!form.phoneNumber) {
     activeStep.value = Math.min(activeStep.value, 1)
+    return
+  }
+  if (activeStep.value === 1) {
+    activeStep.value = 2
+    return
+  }
+  if (form.otp && activeStep.value === 3) {
+    activeStep.value = 4
+    return
+  }
+  if (form.otp && activeStep.value === 3) {
+    activeStep.value = 4
     return
   }
   if (!form.otp && activeStep.value >= 4 && activeStep.value < steps.length - 1) {
