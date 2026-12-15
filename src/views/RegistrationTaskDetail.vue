@@ -7,21 +7,56 @@
       </div>
     </el-card>
     <el-card class="summary-card" v-if="task">
-      <div class="summary-grid"><div><label>任务编号</label><span>{{ task.id }}</span></div><div><label>注册类型</label><span>{{ taskKindLabel(task.taskType) }}</span></div><div><label>注册平台</label><span>{{ task.platform || '未配置' }}</span></div><div><label>容器编号</label><span>{{ task.containerNumber || '自动分配' }}</span></div><div><label>任务状态</label><el-tag :type="taskType(task.status)">{{ taskLabel(task.status) }}</el-tag></div><div><label>完成进度</label><span>{{ finished }}/{{ task.total || 0 }}</span></div></div>
+      <div class="summary-grid"><div><label>任务编号</label><span>{{ task.id }}</span></div><div><label>注册类型</label><span>{{ taskKindLabel(task.taskType) }}</span></div><div><label>注册平台</label><span>{{ task.platform || '未配置' }}</span></div><div><label>容器编号</label><span>{{ task.containerNumbers?.length ? task.containerNumbers.join('、') : task.containerNumber || '自动分配' }}</span></div><div><label>任务状态</label><el-tag :type="taskType(task.status)">{{ taskLabel(task.status) }}</el-tag></div><div><label>完成进度</label><span>{{ finished }}/{{ task.total || 0 }}</span></div></div>
     </el-card>
     <el-card>
-      <div class="section-title"><strong>设备注册明细</strong><span>共 {{ total }} 条</span></div>
-      <el-table :data="details" v-loading="loading" stripe>
-        <el-table-column type="index" label="序号" width="70" />
-        <el-table-column label="注册类型" width="110"><template #default="{ row }">{{ taskKindLabel(row.taskType || task?.taskType) }}</template></el-table-column>
-        <el-table-column prop="deviceSerial" label="设备序列号" min-width="180" show-overflow-tooltip />
-        <el-table-column prop="number" label="注册号码" min-width="150" show-overflow-tooltip />
-        <el-table-column prop="currentStep" label="当前步骤" min-width="150" />
-        <el-table-column prop="deviceStatus" label="设备状态" width="100"><template #default="{ row }">{{ deviceStatusLabel(row.deviceStatus) }}</template></el-table-column>
-        <el-table-column prop="wsStatus" label="号码状态" width="110"><template #default="{ row }">{{ wsStatusLabel(row.wsStatus) }}</template></el-table-column>
-        <el-table-column prop="errorMessage" label="错误信息" min-width="220" show-overflow-tooltip />
-        <el-table-column prop="status" label="任务状态" width="100"><template #default="{ row }"><el-tag :type="detailType(row.status)">{{ detailLabel(row.status) }}</el-tag></template></el-table-column>
-        <el-table-column label="操作" width="120" fixed="right"><template #default="{ row }"><el-button link type="primary" @click="openSteps(row)">查看步骤</el-button></template></el-table-column>
+      <div class="section-title"><strong>设备注册明细</strong><span>共 {{ total }} 组</span></div>
+      <el-table :data="deviceGroups" row-key="key" :expand-row-keys="expandedKeys"
+                v-loading="loading" stripe @expand-change="updateExpandedGroups">
+        <el-table-column type="expand" width="48">
+          <template #default="{ row }">
+            <div class="attempt-history">
+              <el-table :data="row.attempts" row-key="id" size="small">
+                <el-table-column type="index" label="尝试" width="66" />
+                <el-table-column prop="number" label="注册号码" min-width="145" show-overflow-tooltip />
+                <el-table-column prop="currentStep" label="步骤" min-width="135" />
+                <el-table-column label="结果" width="92">
+                  <template #default="{ row: attempt }"><el-tag :type="detailType(attempt.status)" size="small">{{ detailLabel(attempt.status) }}</el-tag></template>
+                </el-table-column>
+                <el-table-column prop="errorMessage" label="错误信息" min-width="220" show-overflow-tooltip />
+                <el-table-column label="最近更新" min-width="158">
+                  <template #default="{ row: attempt }">{{ formatDetailTime(attempt.updatedAt) }}</template>
+                </el-table-column>
+                <el-table-column label="操作" width="100">
+                  <template #default="{ row: attempt }"><el-button link type="primary" @click="openSteps(attempt)">查看步骤</el-button></template>
+                </el-table-column>
+              </el-table>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column type="index" label="序号" width="62" :index="index => (page - 1) * pageSize + index + 1" />
+        <el-table-column label="设备序列号" min-width="170" show-overflow-tooltip>
+          <template #default="{ row }">{{ row.latest.deviceSerial || '待分配' }}</template>
+        </el-table-column>
+        <el-table-column v-if="task?.containerNumbers?.length > 1" prop="latest.containerNumber" label="容器编号" width="96" />
+        <el-table-column label="注册类型" width="105">
+          <template #default="{ row }">{{ taskKindLabel(row.latest.taskType || task?.taskType) }}</template>
+        </el-table-column>
+        <el-table-column prop="attemptCount" label="尝试数" width="80" />
+        <el-table-column prop="failedAttempts" label="失败数" width="80" />
+        <el-table-column label="换号次数" width="88">
+          <template #default="{ row }">{{ (row.latest.numberRetryCount || 0) + (row.latest.otpRetries || 0) }}</template>
+        </el-table-column>
+        <el-table-column prop="latest.currentStep" label="当前步骤" min-width="136" />
+        <el-table-column label="设备状态" width="95">
+          <template #default="{ row }">{{ deviceStatusLabel(row.latest.deviceStatus) }}</template>
+        </el-table-column>
+        <el-table-column label="号码状态" width="95">
+          <template #default="{ row }">{{ wsStatusLabel(row.latest.wsStatus) }}</template>
+        </el-table-column>
+        <el-table-column label="任务状态" width="98">
+          <template #default="{ row }"><el-tag :type="detailType(row.latest.status)">{{ detailLabel(row.latest.status) }}</el-tag></template>
+        </el-table-column>
       </el-table>
       <div class="pager"><el-pagination v-model:current-page="page" v-model:page-size="pageSize" :page-sizes="[10,20,50,100]" :total="total" layout="total, sizes, prev, pager, next, jumper" @size-change="fetchData(true)" @current-change="fetchData(true)" /></div>
     </el-card>
@@ -53,7 +88,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { Cellphone, CircleCheck, Key, Monitor, Refresh, Setting, Upload } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import api from '@/api'
-const route = useRoute(); const router = useRouter(); const task = ref(null); const details = ref([]); const total = ref(0); const page = ref(1); const pageSize = ref(20); const loading = ref(false); const selected = ref(null); const stepsVisible = ref(false); const viewedStep = ref(0); let timer, countdownTimer
+const route = useRoute(); const router = useRouter(); const task = ref(null); const deviceGroups = ref([]); const expandedKeys = ref([]); const total = ref(0); const page = ref(1); const pageSize = ref(20); const loading = ref(false); const selected = ref(null); const stepsVisible = ref(false); const viewedStep = ref(0); let timer, countdownTimer
 const countdownNow = ref(Date.now())
 const serverClockOffset = ref(0)
 const steps = [{ key: 'prepare', title: '准备云手机', description: '确认设备和在线容量', icon: Monitor, detail: '确认设备符合条件；需要开机且容量已满时才释放一个在线名额。' }, { key: 'number', title: '请求平台号码', description: '请求注册号码', icon: Cellphone, detail: '向任务配置的注册平台请求可用号码，并保存租用信息。' }, { key: 'register', title: '下发注册', description: '云手机开始注册', icon: Upload, detail: '设备确认开机后，下发注册指令并等待云手机进入注册流程。' }, { key: 'otp-request', title: '请求 OTP', description: '请求验证码', icon: Key, detail: '云手机发起 OTP 请求，本平台持续向注册平台查询验证码。' }, { key: 'otp-push', title: '推送 OTP', description: '下发验证码', icon: Setting, detail: '获取 OTP 后向云手机下发验证码，并等待注册结果。' }, { key: 'result', title: '注册结果', description: '等待云手机回传', icon: CircleCheck, detail: '只有注册成功才计入目标数量。开启换号重试时，已有租赁的注册失败后会在原设备上调用平台换号接口。' }]
@@ -74,7 +109,40 @@ const stepCountdown = index => {
   }
   return `待开始 · ${formatCountdown((selected.value?.stepTimeoutMinutes || task.value?.stepTimeoutMinutes || 3) * 60)}`
 }
-const fetchData = async (showLoading = false) => { if (showLoading) loading.value = true; try { const [taskRes, detailRes] = await Promise.all([api.get('/registration/tasks', { params: { page: 1, page_size: 100 } }), api.get(`/registration/tasks/${route.params.id}/details`, { params: { page: page.value, page_size: pageSize.value } })]); task.value = (taskRes.data.data || []).find(item => String(item.id) === String(route.params.id)) || { id: route.params.id }; const serverNow = Date.parse(detailRes.data.serverTime); if (Number.isFinite(serverNow)) serverClockOffset.value = serverNow - Date.now(); details.value = detailRes.data.data || []; total.value = detailRes.data.total || 0; if (selected.value) selected.value = details.value.find(item => item.id === selected.value.id) || selected.value } catch (e) { if (showLoading) ElMessage.error(e.message || '获取任务详情失败') } finally { if (showLoading) loading.value = false } }
+let requestVersion = 0
+const updateExpandedGroups = (_row, expanded) => {
+  const pageKeys = new Set(deviceGroups.value.map(group => group.key))
+  expandedKeys.value = [...expandedKeys.value.filter(key => !pageKeys.has(key)), ...expanded.map(group => group.key)]
+}
+const fetchData = async (showLoading = false) => {
+  if (!showLoading && loading.value) return
+  const request = ++requestVersion
+  if (showLoading) loading.value = true
+  try {
+    const taskID = route.params.id
+    const [taskRes, detailRes] = await Promise.all([
+      api.get('/registration/tasks', { params: { page: 1, page_size: 100 } }),
+      api.get(`/registration/tasks/${taskID}/details`, {
+        params: { page: page.value, page_size: pageSize.value, group_by: 'device_serial' }
+      })
+    ])
+    if (request !== requestVersion) return
+    task.value = (taskRes.data.data || []).find(item => String(item.id) === String(taskID)) || { id: taskID }
+    const serverNow = Date.parse(detailRes.data.serverTime)
+    if (Number.isFinite(serverNow)) serverClockOffset.value = serverNow - Date.now()
+    deviceGroups.value = detailRes.data.data || []
+    total.value = detailRes.data.total || 0
+    if (selected.value) {
+      const updated = deviceGroups.value.flatMap(group => group.attempts).find(attempt => attempt.id === selected.value.id)
+      if (updated) selected.value = updated
+    }
+  } catch (error) {
+    if (showLoading && request === requestVersion) ElMessage.error(error.message || '获取任务详情失败')
+  } finally {
+    if (request === requestVersion) loading.value = false
+  }
+}
+const formatDetailTime = value => value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '—'
 // Failed registrations must open on the result node.  Do not leave the
 // dialog on the previously selected/default preparation node when the row has
 // already reached a terminal failure state.
@@ -92,4 +160,7 @@ onMounted(async () => { await fetchData(true); timer = window.setInterval(() => 
 <style scoped>.flow-grid{grid-template-columns:repeat(5,minmax(118px,1fr));grid-template-rows:auto auto;column-gap:0;row-gap:38px;min-width:760px;position:relative}.flow-grid button.flow-node:nth-of-type(1){grid-column:1;grid-row:1}.flow-grid button.flow-node:nth-of-type(2){grid-column:3;grid-row:1}.flow-grid button.flow-node:nth-of-type(3){grid-column:5;grid-row:1}.flow-grid button.flow-node:nth-of-type(4){grid-column:5;grid-row:2}.flow-grid button.flow-node:nth-of-type(5){grid-column:3;grid-row:2}.flow-grid button.flow-node:nth-of-type(6){grid-column:1;grid-row:2}.flow-grid span.flow-connector:nth-of-type(1){grid-column:2;grid-row:1}.flow-grid span.flow-connector:nth-of-type(2){grid-column:4;grid-row:1}.flow-grid span.flow-connector:nth-of-type(3){grid-column:4;grid-row:2;transform:scaleX(-1)}.flow-grid span.flow-connector:nth-of-type(4){grid-column:2;grid-row:2;transform:scaleX(-1)}.flow-grid span.flow-connector.vertical{grid-column:5;grid-row:1 / span 2;width:3px;height:auto;align-self:stretch;justify-self:center;margin:43px 0 43px;background:repeating-linear-gradient(180deg,#94a3b8 0 8px,transparent 8px 15px)}.flow-grid span.flow-connector.vertical.active{background:repeating-linear-gradient(180deg,#2563eb 0 8px,transparent 8px 15px);background-size:3px 30px;animation:flow-run-vertical .8s linear infinite}@keyframes flow-run-vertical{to{background-position:0 30px}}</style>
 <style scoped>.flow-dot{position:relative}.flow-dot .el-icon{font-size:21px}.flow-dot em{position:absolute;top:-9px;right:-9px;display:grid;place-items:center;width:18px;height:18px;border:2px solid var(--el-bg-color,#fff);border-radius:50%;background:#475569;color:#fff;font-size:9px;font-weight:700;font-style:normal;line-height:1;box-shadow:0 2px 5px rgba(15,23,42,.18)}.flow-node:hover .flow-dot{transform:translateY(-3px) scale(1.08)}.flow-node:hover strong{color:var(--el-color-primary,#409eff)}.flow-node.flow-done .flow-dot em{background:#1d4ed8}.flow-node.flow-active .flow-dot em{background:#15803d}.flow-node.flow-error .flow-dot em{background:#dc2626}</style>
 
-<style scoped>.step-countdown { font-variant-numeric: tabular-nums; font-weight: 650; }</style>
+<style scoped>
+.step-countdown { font-variant-numeric: tabular-nums; font-weight: 650; }
+.attempt-history { padding: 8px 16px 12px 52px; }
+</style>

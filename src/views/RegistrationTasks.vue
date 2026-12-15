@@ -37,11 +37,11 @@
         <el-form-item label="指定设备">
           <el-select v-model="selectedTaskDeviceIds" class="registration-device-select" multiple clearable filterable
                      :loading="taskDevicesLoading" :disabled="createLoading || !taskDevices.length"
-                     placeholder="不指定时自动分配" :multiple-limit="maxRegistrationDevices">
+                     placeholder="不指定时分配所选容器的可用设备">
             <el-option v-for="item in taskDevices" :key="item.id" :value="item.id"
                        :label="`${item.containerNumber} / ${item.serialNumber}（${wsStatusLabel(item.wsStatus)}）`" />
           </el-select>
-          <div class="form-tip">可同时选择同一容器内的新号注册和老号找回设备。</div>
+          <div class="form-tip">可跨容器选择新号注册和老号找回设备。</div>
         </el-form-item>
         <el-form-item label="目标成功数" class="registration-target" required>
           <el-input class="registration-target-count" :model-value="targetCount" readonly />
@@ -172,7 +172,6 @@ const saveRetry = async () => {
     savingRetry.value = false
   }
 }
-const maxRegistrationDevices = 100
 const candidatesForContainer = containerNumber => {
   const devices = devicesByContainer.value[containerNumber] || []
   return {
@@ -186,18 +185,9 @@ const containerOptionLabel = containerNumber => {
   const breakdown = registration.length && recovery.length ? `，新号 ${registration.length} / 找回 ${recovery.length}` : ''
   return `${containerNumber}（可选 ${total} 台${breakdown}）`
 }
-const automaticTaskDevices = computed(() => {
-  let best = []
-  for (const { containerNumber } of effectiveTaskContainers.value) {
-    const { registration, recovery } = candidatesForContainer(containerNumber)
-    const devices = [...registration, ...recovery].slice(0, maxRegistrationDevices)
-    if (devices.length > best.length) best = devices
-  }
-  return best
-})
 const registrationDevices = computed(() => selectedTaskDevices.value.length
   ? selectedTaskDevices.value
-  : automaticTaskDevices.value)
+  : taskDevices.value.filter(device => isRegistrationCandidate(device)))
 const recoveryCount = computed(() => registrationDevices.value.filter(device => canReuseRegistrationNumber(device)).length)
 const targetCount = computed(() => registrationDevices.value.length)
 const newRegistrationCount = computed(() => targetCount.value - recoveryCount.value)
@@ -323,13 +313,9 @@ const createTask = async () => {
     return
   }
   const selectedDevices = registrationDevices.value
-  if (new Set(selectedDevices.map(device => device.containerNumber)).size > 1) {
-    ElMessage.warning('请从同一容器选择设备')
-    return
-  }
   const count = targetCount.value
-  if (!count || count > maxRegistrationDevices) {
-    ElMessage.warning(count ? `每个任务最多指定 ${maxRegistrationDevices} 台设备` : '当前范围内没有可用设备')
+  if (!count) {
+    ElMessage.warning('当前范围内没有可用设备')
     return
   }
   try {
