@@ -5,12 +5,31 @@
       <header class="screen-header">
         <h2 class="screen-handle" @pointerdown="startDrag" @pointermove="moveDrag"
           @lostpointercapture="drag = null">手机画面 · {{ device?.serialNumber }}</h2>
-        <el-button v-if="failed" size="small" type="primary" @click="connect">重新连接</el-button>
+        <el-button size="small" @click="showSetup">连接配置</el-button>
+        <el-button v-if="failed && !setupVisible" size="small" type="primary" @click="connect">重新连接</el-button>
         <el-button size="small" @click="emit('update:modelValue', false)">关闭</el-button>
       </header>
-      <div class="screen-preview">
-        <video v-show="playing" ref="video" autoplay playsinline muted @playing="onPlaying" />
+      <div v-if="setupVisible" class="screen-setup">
+        <p>首次连接请下载并运行对应脚本，按提示输入 <code>{{ origin }}</code>，完成后重启 Chrome。</p>
+        <div class="screen-actions">
+          <a :href="setupAsset('chrome-udp.bat')" download>Windows 脚本</a>
+          <a :href="setupAsset('chrome-udp.command')" download>macOS 脚本</a>
+        </div>
+        <p>Windows 使用 Chrome 所在账号以管理员身份运行。macOS 在「终端」用 <code>bash</code> 运行下载的脚本，再到系统设置确认安装描述文件。</p>
+        <el-button size="small" type="primary" @click="finishSetup">已配置，连接画面</el-button>
+      </div>
+      <div v-else class="screen-preview">
+        <video v-show="playing" ref="video" autoplay playsinline muted :class="{ 'screen-controlling': controlling }"
+          @playing="onPlaying" @pointerdown="startTouch" @pointermove="moveTouch"
+          @pointerup="endTouch" @pointercancel="endTouch" @lostpointercapture="endTouch" />
         <div v-if="!playing" class="screen-status" role="status">{{ status }}</div>
+      </div>
+      <div v-if="playing && !setupVisible" class="screen-actions screen-controls">
+        <el-button size="small" :disabled="!controlReady" @click="toggleControl">{{ controlling ? '停止操作' : '手动操作' }}</el-button>
+        <template v-if="controlling">
+          <el-button v-for="button in navigation" :key="button.action" size="small" @click="sendControl({ action: button.action })">{{ button.label }}</el-button>
+        </template>
+        <small v-else-if="!controlReady">设备未启用手动操作</small>
       </div>
     </section>
   </Teleport>
@@ -26,6 +45,84 @@ const panel = ref(null)
 const position = ref(null)
 const video = ref(null)
 let drag = null
+
+const origin = window.location.origin
+const setupKey = 'geekws.screenlink.setup.v1'
+const setupVisible = ref(false)
+const controlReady = ref(false)
+const controlling = ref(false)
+const navigation = [{ action: 'back', label: '返回' }, { action: 'home', label: '主页' }, { action: 'recents', label: '最近任务' }]
+let touch = null
+
+function setupAsset(file) {
+  return import.meta.env.BASE_URL + 'screen-setup/' + file
+}
+
+function needsSetup() {
+  if (!/Windows|Macintosh/.test(navigator.userAgent)) return false
+  try { return localStorage.getItem(setupKey) !== '1' } catch { return true }
+}
+
+function showSetup() {
+  disconnect()
+  setupVisible.value = true
+}
+
+function finishSetup() {
+  try { localStorage.setItem(setupKey, '1') } catch { /* Storage can be disabled. */ }
+  setupVisible.value = false
+  void connect()
+}
+
+function sendControl(event) {
+  const socket = session?.socket
+  if (!playing.value || !controlling.value || socket?.readyState !== WebSocket.OPEN) return
+  socket.send(JSON.stringify({ type: 'control', ...event }))
+}
+
+function touchPoint(event, clamp = false) {
+  const bounds = video.value?.getBoundingClientRect()
+  if (!bounds?.width || !bounds.height || !video.value.videoWidth || !video.value.videoHeight) return null
+  const scale = Math.min(bounds.width / video.value.videoWidth, bounds.height / video.value.videoHeight)
+  const width = video.value.videoWidth * scale
+  const height = video.value.videoHeight * scale
+  const x = (event.clientX - bounds.left - (bounds.width - width) / 2) / width
+  const y = (event.clientY - bounds.top - (bounds.height - height) / 2) / height
+  if (!clamp && (x < 0 || x > 1 || y < 0 || y > 1)) return null
+  return { x: Math.min(1, Math.max(0, x)), y: Math.min(1, Math.max(0, y)) }
+}
+
+function startTouch(event) {
+  if (!controlling.value || !event.isPrimary || event.button !== 0 || touch) return
+  const point = touchPoint(event)
+  if (!point) return
+  event.preventDefault()
+  event.currentTarget.setPointerCapture(event.pointerId)
+  touch = { id: event.pointerId, point, lastSent: 0 }
+  sendControl({ action: 'touch', phase: 'down', ...point })
+}
+
+function moveTouch(event) {
+  if (touch?.id !== event.pointerId) return
+  const point = touchPoint(event, true)
+  if (!point) return
+  touch.point = point
+  if (event.timeStamp - touch.lastSent < 16) return
+  touch.lastSent = event.timeStamp
+  sendControl({ action: 'touch', phase: 'move', ...point })
+}
+
+function endTouch(event) {
+  if (!touch || (event && touch.id !== event.pointerId)) return
+  const point = event?.type === 'pointerup' ? touchPoint(event, true) : touch.point
+  sendControl({ action: 'touch', phase: 'up', ...(point || touch.point) })
+  touch = null
+}
+
+function toggleControl() {
+  if (controlling.value) endTouch()
+  controlling.value = !controlling.value
+}
 
 function startDrag(event) {
   if (!event.isPrimary || event.button !== 0) return
@@ -50,6 +147,9 @@ let ending = Promise.resolve()
 
 function disconnect() {
   const current = session
+  endTouch()
+  controlReady.value = false
+  controlling.value = false
   session = undefined
   playing.value = false
   if (!current) return ending
@@ -140,6 +240,8 @@ async function receive(current, iceServers, payload) {
   const message = JSON.parse(payload)
   if (message.type === 'peer-left' || message.type === 'error') {
     fail(current, message.type === 'peer-left' ? '手机已断开投屏' : message.message || '投屏信令错误')
+  } else if (message.type === 'control-ready') {
+    controlReady.value = true
   } else if (message.type === 'offer' && message.sdp) {
     const peer = current.peer || openPeer(current, iceServers)
     await peer.setRemoteDescription({ type: 'offer', sdp: message.sdp })
@@ -157,7 +259,11 @@ async function receive(current, iceServers, payload) {
 }
 
 watch(() => [props.modelValue, props.device?.id], ([visible]) => {
-  if (visible) void connect()
+  if (visible && needsSetup()) showSetup()
+  else if (visible) {
+    setupVisible.value = false
+    void connect()
+  }
   else {
     drag = null
     position.value = null
@@ -200,5 +306,12 @@ onBeforeUnmount(disconnect)
 .screen-handle:active { cursor: grabbing; }
 .screen-preview { background: #111827; border-radius: 8px; display: grid; place-items: center; min-height: min(180px, 42vh); }
 .screen-preview video { display: block; max-width: 100%; max-height: 58vh; object-fit: contain; }
+.screen-setup { padding: 0 8px 8px; font-size: 13px; line-height: 1.5; }
+.screen-setup code { overflow-wrap: anywhere; }
+.screen-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.screen-actions :deep(.el-button) { margin-left: 0; }
+.screen-actions a { color: var(--el-color-primary); }
+.screen-controls { padding: 8px 2px 0; }
+.screen-preview video.screen-controlling { touch-action: none; cursor: crosshair; user-select: none; }
 .screen-status { padding: 16px; color: #e5e7eb; text-align: center; }
 </style>
