@@ -29,11 +29,10 @@
         <div v-if="!playing" class="screen-status" role="status">{{ status }}</div>
       </div>
       <div v-if="playing && !setupVisible" class="screen-actions screen-controls">
-        <el-button size="small" :disabled="!controlReady" @click="toggleControl">{{ controlling ? '停止操作' : '手动操作' }}</el-button>
+        <el-button size="small" @click="toggleControl">{{ controlling ? '停止操作' : '手动操作' }}</el-button>
         <template v-if="controlling">
           <el-button v-for="button in navigation" :key="button.action" size="small" @click="sendControl({ action: button.action })">{{ button.label }}</el-button>
         </template>
-        <small v-else-if="!controlReady">设备未启用手动操作</small>
       </div>
     </section>
   </Teleport>
@@ -58,7 +57,6 @@ const setupVisible = ref(false)
 const checkingNetwork = ref(false)
 const networkResult = ref('')
 let networkCheck
-const controlReady = ref(false)
 const controlling = ref(false)
 const navigation = [{ action: 'back', label: '返回' }, { action: 'home', label: '主页' }, { action: 'recents', label: '最近任务' }]
 let touch = null
@@ -224,7 +222,6 @@ let ending = Promise.resolve()
 function disconnect() {
   const current = session
   endTouch()
-  controlReady.value = false
   controlling.value = false
   session = undefined
   playing.value = false
@@ -316,8 +313,6 @@ async function receive(current, iceServers, payload) {
   const message = JSON.parse(payload)
   if (message.type === 'peer-left' || message.type === 'error') {
     fail(current, message.type === 'peer-left' ? '手机已断开投屏' : message.message || '投屏信令错误')
-  } else if (message.type === 'control-ready') {
-    controlReady.value = true
   } else if (message.type === 'offer' && message.sdp) {
     const peer = current.peer || openPeer(current, iceServers)
     await peer.setRemoteDescription({ type: 'offer', sdp: message.sdp })
