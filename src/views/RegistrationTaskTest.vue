@@ -248,7 +248,7 @@ const startOrRefresh = async () => {
       await fetchUnregisteredDevices()
       if (prepared.data?.detail?.deviceSerial) {
         form.serialNumber = prepared.data.detail.deviceSerial
-        activeStep.value = form.taskType === 'account_recovery' ? 2 : 1
+        activeStep.value = form.taskType === 'account_recovery' ? 2 : (form.phoneNumber ? 2 : 1)
       }
       const shutdownRequired = prepared.data?.shutdownRequired
       logs.value.push({ time: new Date().toLocaleTimeString(), text: shutdownRequired === false ? '已执行准备云手机：目标设备已开机或在线名额未满，跳过关机' : '已执行准备云手机：完成在线设备关机检查', subject: currentSubject.value })
