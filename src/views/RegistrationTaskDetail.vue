@@ -13,7 +13,7 @@
       <div class="section-title"><strong>设备注册明细</strong><span>共 {{ total }} 条</span></div>
       <el-table :data="details" v-loading="loading" stripe>
         <el-table-column type="index" label="序号" width="70" />
-        <el-table-column label="注册类型" width="110"><template #default>{{ taskKindLabel(task?.taskType) }}</template></el-table-column>
+        <el-table-column label="注册类型" width="110"><template #default="{ row }">{{ taskKindLabel(row.taskType || task?.taskType) }}</template></el-table-column>
         <el-table-column prop="deviceSerial" label="设备序列号" min-width="180" show-overflow-tooltip />
         <el-table-column prop="number" label="注册号码" min-width="150" show-overflow-tooltip />
         <el-table-column prop="currentStep" label="当前步骤" min-width="150" />
@@ -27,7 +27,7 @@
     </el-card>
     <el-dialog v-model="stepsVisible" title="注册步骤详情" width="1000px" top="6vh">
       <template v-if="selected">
-        <div class="device-title"><span>设备：{{ selected.deviceSerial || '待分配' }}　注册类型：{{ taskKindLabel(task?.taskType) }}</span><el-tag :type="detailType(selected.status)">{{ detailLabel(selected.status) }}</el-tag></div>
+        <div class="device-title"><span>设备：{{ selected.deviceSerial || '待分配' }}　注册类型：{{ taskKindLabel(selected.taskType || task?.taskType) }}</span><el-tag :type="detailType(selected.status)">{{ detailLabel(selected.status) }}</el-tag></div>
         <div class="flow-board">
           <div class="flow-grid">
             <template v-for="(step, index) in steps" :key="step.key">
@@ -80,7 +80,7 @@ const fetchData = async (showLoading = false) => { if (showLoading) loading.valu
 const openSteps = row => { selected.value = row; viewedStep.value = row?.status === 'failed' ? steps.length - 1 : detailStepIndex(row); stepsVisible.value = true }
 const selectStep = index => { viewedStep.value = index }
 const detailStepIndex = detail => { if (!detail) return 0; if (detail.status === 'completed') return 5; return stepIndexForText(detail.currentStep, detail.status, detail.errorMessage) }
-const taskLabel = s => ({ running: '进行中', stopped: '已停止', completed: '已完成', failed: '失败' }[s] || s || '未知'); const taskKindLabel = s => s === 'account_recovery' ? '老号找回' : '新号注册'; const taskType = s => s === 'completed' ? 'success' : s === 'failed' ? 'danger' : s === 'running' ? 'primary' : 'warning'; const detailLabel = s => ({ queued: '排队中', in_progress: '进行中', completed: '已完成', failed: '失败' }[s] || s || '未知'); const detailType = s => s === 'completed' ? 'success' : s === 'failed' ? 'danger' : s === 'in_progress' ? 'primary' : 'info'
+const taskLabel = s => ({ running: '进行中', stopped: '已停止', completed: '已完成', failed: '失败' }[s] || s || '未知'); const taskKindLabel = s => ({ account_recovery: '老号找回', mixed: '新号注册及老号找回' }[s] || '新号注册'); const taskType = s => s === 'completed' ? 'success' : s === 'failed' ? 'danger' : s === 'running' ? 'primary' : 'warning'; const detailLabel = s => ({ queued: '排队中', in_progress: '进行中', completed: '已完成', failed: '失败' }[s] || s || '未知'); const detailType = s => s === 'completed' ? 'success' : s === 'failed' ? 'danger' : s === 'in_progress' ? 'primary' : 'info'
 const deviceStatusLabel = s => ({ online: '已开机', offline: '已关机', starting: '开机中', stopping: '关机中' }[s] || s || '未分配')
 const wsStatusLabel = s => ({ unregistered: '未注册', normal: '正常', registered: '正常', banned: '封禁', muted: '禁言', logout: '登出', logged_out: '登出' }[s] || s || '未同步')
 const backToTaskList = () => router.push({ name: 'RegistrationTasks' })

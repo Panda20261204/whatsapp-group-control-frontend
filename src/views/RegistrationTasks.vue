@@ -41,21 +41,21 @@
             <el-option v-for="item in taskDevices" :key="item.id" :value="item.id"
                        :label="`${item.containerNumber} / ${item.serialNumber}（${wsStatusLabel(item.wsStatus)}）`" />
           </el-select>
-          <div class="form-tip">指定设备时请选择同一容器内的设备。新号注册和老号找回需分别创建任务。</div>
+          <div class="form-tip">可同时选择同一容器内的新号注册和老号找回设备。</div>
         </el-form-item>
         <el-form-item label="目标成功数" class="registration-target" required>
           <el-input class="registration-target-count" :model-value="targetCount" readonly />
           <span class="field-unit">台</span>
           <div class="form-tip">{{ targetCountHint }}</div>
         </el-form-item>
-        <el-form-item v-if="!isRecoverySelection" label="注册平台" required>
-          <el-select v-model="taskPlatform" :loading="createLoading" :disabled="createLoading || !platforms.length" @change="refreshDDD">
+        <el-form-item label="注册平台" :required="!isRecoverySelection">
+          <el-select v-model="taskPlatform" :loading="createLoading" :disabled="createLoading || isRecoverySelection || !platforms.length" @change="refreshDDD">
             <el-option v-for="item in platforms" :key="item.code" :label="item.name" :value="item.code" />
           </el-select>
         </el-form-item>
-        <el-form-item v-if="!isRecoverySelection" label="国家" required>
-          <el-input v-if="taskPlatform === 'rentws'" :model-value="rentWSCountry" readonly />
-          <el-select v-else v-model="taskCountry" :loading="countryOptionsLoading" :disabled="!countryOptions.length"
+        <el-form-item label="国家" :required="!isRecoverySelection">
+          <el-input v-if="taskPlatform === 'rentws'" :model-value="rentWSCountry" :disabled="isRecoverySelection" readonly />
+          <el-select v-else v-model="taskCountry" :loading="countryOptionsLoading" :disabled="isRecoverySelection || !countryOptions.length"
                      placeholder="请选择国家" @change="syncSelectedCountry">
             <el-option v-for="item in countryOptions" :key="item.id" :label="countryOptionLabel(item)" :value="item.title || item.name" />
           </el-select>
@@ -64,19 +64,19 @@
           <el-input-number v-model="createStepTimeout" :min="1" :precision="0" controls-position="right" />
           <span class="field-unit">分钟</span>
         </el-form-item>
-        <el-form-item v-if="!isRecoverySelection" label="换号重试">
-          <el-switch v-model="createRetryOnFailure" />
-          <div class="form-tip">RentWS 注册失败后可在原设备上换号重试。</div>
+        <el-form-item label="换号重试">
+          <el-switch v-model="createRetryOnFailure" :disabled="isRecoverySelection" />
+          <div class="form-tip">适用于 RentWS 新号注册，老号找回使用原 WS 号码。</div>
         </el-form-item>
-        <el-form-item v-if="!isRecoverySelection && createRetryOnFailure" label="单设备重试上限">
-          <el-input-number v-model="createNumberRetryLimit" :min="1" :precision="0" controls-position="right" />
+        <el-form-item label="单设备重试上限">
+          <el-input-number v-model="createNumberRetryLimit" :disabled="isRecoverySelection || !createRetryOnFailure" :min="1" :precision="0" controls-position="right" />
           <span class="field-unit">次，不含首次注册</span>
         </el-form-item>
-        <template v-if="dddSupported && !isRecoverySelection">
+        <template v-if="dddSupported">
           <el-form-item label="优先区号">
             <div class="ddd-picker">
-              <button type="button" class="ddd-trigger" @click="dddPickerOpen = !dddPickerOpen"><span>{{ taskDDD.length === dddOptions.length ? '全部区号 — 不限地区' : `已选择 ${taskDDD.length} 个区号` }}</span><span class="ddd-chevron">⌃</span></button>
-              <div v-if="dddPickerOpen" class="ddd-panel" @click.stop>
+              <button type="button" class="ddd-trigger" :disabled="isRecoverySelection" @click="dddPickerOpen = !dddPickerOpen"><span>{{ taskDDD.length === dddOptions.length ? '全部区号 — 不限地区' : `已选择 ${taskDDD.length} 个区号` }}</span><span class="ddd-chevron">⌃</span></button>
+              <div v-if="dddPickerOpen && !isRecoverySelection" class="ddd-panel" @click.stop>
                 <div class="ddd-panel-toolbar"><el-input v-model="dddSearch" size="small" placeholder="区号" clearable /><el-button link type="primary" @click="taskDDD = [...dddOptions]">全选</el-button><el-button link @click="taskDDD = []">全不选</el-button></div>
                 <div class="ddd-grid"><label v-for="item in filteredDDDOptions" :key="item" class="ddd-option"><input v-model="taskDDD" type="checkbox" :value="item" /> <span>{{ item }}</span></label></div>
               </div>
@@ -93,12 +93,12 @@
           <span class="field-unit">分钟</span>
           <div class="form-tip">新设置从下一次注册尝试起生效。</div>
         </el-form-item>
-        <el-form-item v-if="editSupportsRetry" label="换号重试">
-          <el-switch v-model="editRetryOnFailure" />
+        <el-form-item label="换号重试">
+          <el-switch v-model="editRetryOnFailure" :disabled="!editSupportsRetry" />
           <div class="form-tip">保存后对后续失败生效，已安排的尝试会继续执行。</div>
         </el-form-item>
-        <el-form-item v-if="editSupportsRetry && editRetryOnFailure" label="单设备重试上限">
-          <el-input-number v-model="editNumberRetryLimit" :min="1" :precision="0" controls-position="right" />
+        <el-form-item label="单设备重试上限">
+          <el-input-number v-model="editNumberRetryLimit" :disabled="!editSupportsRetry || !editRetryOnFailure" :min="1" :precision="0" controls-position="right" />
           <span class="field-unit">次，不含首次注册</span>
         </el-form-item>
       </el-form>
@@ -186,35 +186,30 @@ const containerOptionLabel = containerNumber => {
   const breakdown = registration.length && recovery.length ? `，新号 ${registration.length} / 找回 ${recovery.length}` : ''
   return `${containerNumber}（可选 ${total} 台${breakdown}）`
 }
-const automaticTask = computed(() => {
-  let best = { devices: [], recovery: false }
+const automaticTaskDevices = computed(() => {
+  let best = []
   for (const { containerNumber } of effectiveTaskContainers.value) {
-    const candidates = candidatesForContainer(containerNumber)
-    const registration = candidates.registration.slice(0, maxRegistrationDevices)
-    const recovery = candidates.recovery.slice(0, maxRegistrationDevices)
-    if (registration.length > best.devices.length ||
-        (registration.length > 0 && registration.length === best.devices.length && best.recovery)) {
-      best = { devices: registration, recovery: false }
-    }
-    if (recovery.length > best.devices.length) {
-      best = { devices: recovery, recovery: true }
-    }
+    const { registration, recovery } = candidatesForContainer(containerNumber)
+    const devices = [...registration, ...recovery].slice(0, maxRegistrationDevices)
+    if (devices.length > best.length) best = devices
   }
   return best
 })
 const registrationDevices = computed(() => selectedTaskDevices.value.length
   ? selectedTaskDevices.value
-  : automaticTask.value.devices)
-const isRecoverySelection = computed(() => selectedTaskDevices.value.length
-  ? selectedTaskDevices.value.some(device => canReuseRegistrationNumber(device))
-  : automaticTask.value.recovery)
+  : automaticTaskDevices.value)
+const recoveryCount = computed(() => registrationDevices.value.filter(device => canReuseRegistrationNumber(device)).length)
 const targetCount = computed(() => registrationDevices.value.length)
+const newRegistrationCount = computed(() => targetCount.value - recoveryCount.value)
+const isRecoverySelection = computed(() => recoveryCount.value > 0 && newRegistrationCount.value === 0)
+const taskCountSummary = computed(() => [
+  newRegistrationCount.value ? `新号注册 ${newRegistrationCount.value} 台` : '',
+  recoveryCount.value ? `老号找回 ${recoveryCount.value} 台` : ''
+].filter(Boolean).join('，'))
 const targetCountHint = computed(() => {
-  if (selectedTaskDevices.value.length) return `按指定的 ${targetCount.value} 台设备计算。`
   if (!targetCount.value) return '当前范围内没有可自动分配的设备。'
-  const containerNumber = automaticTask.value.devices[0].containerNumber
-  const taskLabel = isRecoverySelection.value ? '老号找回' : '新号注册'
-  return `自动分配容器 ${containerNumber} 的 ${targetCount.value} 台设备执行${taskLabel}。`
+  if (selectedTaskDevices.value.length) return `已指定 ${targetCount.value} 台，${taskCountSummary.value}。`
+  return `自动分配容器 ${automaticTaskDevices.value[0].containerNumber} 的 ${targetCount.value} 台设备，${taskCountSummary.value}。`
 })
 const filteredDDDOptions = computed(() => dddOptions.value.filter(item => String(item).includes(dddSearch.value.trim())))
 let refreshTimer
@@ -332,20 +327,13 @@ const createTask = async () => {
     ElMessage.warning('请从同一容器选择设备')
     return
   }
-  if (isRecoverySelection.value && !selectedDevices.every(device => canReuseRegistrationNumber(device))) {
-    ElMessage.warning('新号注册与老号找回请分别创建任务')
-    return
-  }
   const count = targetCount.value
   if (!count || count > maxRegistrationDevices) {
     ElMessage.warning(count ? `每个任务最多指定 ${maxRegistrationDevices} 台设备` : '当前范围内没有可用设备')
     return
   }
   try {
-    const action = isRecoverySelection.value
-      ? `将在 ${count} 台设备上分别使用原 WS 号码重新登录`
-      : `将在 ${count} 台设备上执行新号注册`
-    await ElMessageBox.confirm(`${action}，确定创建任务吗？`, '新建注册任务')
+    await ElMessageBox.confirm(`${taskCountSummary.value}。确定创建任务吗？`, '新建注册任务')
     const payload = {
       count,
       stepTimeoutMinutes: createStepTimeout.value,
@@ -355,7 +343,7 @@ const createTask = async () => {
     if (isRecoverySelection.value) {
       payload.taskType = 'account_recovery'
     } else {
-      payload.taskType = 'new_registration'
+      payload.taskType = recoveryCount.value ? 'mixed' : 'new_registration'
       payload.retryOnFailure = createRetryOnFailure.value
       if (createRetryOnFailure.value) payload.numberRetryLimit = createNumberRetryLimit.value
       payload.platform = taskPlatform.value
@@ -387,6 +375,7 @@ onBeforeUnmount(() => { if (refreshTimer) window.clearInterval(refreshTimer); if
 .registration-create-form :deep(.el-select) { width: 100%; }
 .registration-create-form :deep(.form-tip) { flex-basis: 100%; margin-top: 4px; line-height: 1.5; }
 .registration-target-count { width: 112px; }
+.ddd-trigger:disabled { cursor: not-allowed; opacity: .6; }
 .registration-device-select :deep(.el-select__selection) {
   min-width: 0;
   max-height: 120px;
