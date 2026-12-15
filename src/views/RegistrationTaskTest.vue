@@ -3,7 +3,7 @@
     <el-card class="page-card">
       <div class="page-toolbar">
         <div><h3>注册流程测试</h3><p>按注册协议模拟云手机与本平台之间的完整交互流程</p></div>
-        <div class="toolbar-actions"><el-button @click="$router.push('/registration-tasks')">返回注册任务</el-button><el-button @click="resetFlow">重置流程</el-button></div>
+        <div class="toolbar-actions"><el-button @click="$router.push('/registration-tasks')">返回注册任务</el-button><el-button :disabled="starting || polling || stopping" @click="resetFlow">重置流程</el-button></div>
       </div>
     </el-card>
 
@@ -41,8 +41,8 @@
           <div v-if="missingConditions.length" class="missing-hint">缺少：{{ missingConditions.join('、') }}</div>
         </div>
         <div class="step-timer">当前步骤耗时：{{ stepElapsedText }}</div>
-        <el-button type="primary" :loading="starting" :disabled="!canProceed || starting || polling || stopped || activeStep >= steps.length - 1" @click="startOrRefresh">{{ stopped ? '测试已停止' : (polling ? '读取真实回传' : actionLabel) }}</el-button>
-        <el-button v-if="sessionId && !stopped && activeStep < steps.length - 1" type="danger" plain :loading="stopping" @click="stopTest">手动停止</el-button>
+        <el-button type="primary" :loading="starting" :disabled="!canProceed || starting || polling || stopping || stopped || (activeStep === steps.length - 1 && !sessionId)" @click="startOrRefresh">{{ stopped ? '测试已停止' : (polling ? '读取真实回传' : actionLabel) }}</el-button>
+        <el-button v-if="sessionId && !stopped" type="danger" plain :loading="stopping" :disabled="starting || polling" @click="stopTest">手动停止</el-button>
       </div>
       <el-divider />
       <div class="event-log"><div class="event-log-title">流程事件</div><el-timeline><el-timeline-item v-for="(item, index) in logs" :key="index" :type="index === logs.length - 1 ? 'primary' : 'success'" :timestamp="item.time">{{ item.text }}<code v-if="item.subject">{{ item.subject }}</code></el-timeline-item></el-timeline><el-empty v-if="!logs.length" description="点击开始真实测试，然后手动点击下一步测试" :image-size="60" /></div>
@@ -101,7 +101,7 @@ const inputReadyStep = computed(() => {
   return 4
 })
 const actionLabel = computed(() => {
-  if (activeStep.value >= steps.length - 1) return '流程已结束'
+  if (activeStep.value === steps.length - 1) return sessionId.value ? '读取注册结果' : '流程已结束'
   if (activeStep.value === 0) return sessionId.value ? '刷新未注册设备' : '执行准备云手机'
   if (activeStep.value === 1) return '执行请求平台号码'
   if (activeStep.value === 2) return form.taskType === 'account_recovery' ? '执行重新登录' : '执行下发注册'
@@ -134,6 +134,7 @@ const currentConditions = computed(() => {
   const deviceCondition = { label: form.taskType === 'account_recovery' ? '已选择可复用原 WS 号码的设备' : '已回传未注册设备序列号', ready: Boolean(form.serialNumber) }
   const environmentCondition = { label: '环境检测有效', ready: hasValidEnvironment }
   const onlineCondition = { label: '设备已开机', ready: hasDeviceOnline }
+  if (activeStep.value === steps.length - 1) return []
   if (form.taskType === 'account_recovery') return [...containerConditions, deviceCondition, onlineCondition]
   if (activeStep.value === 0) return containerConditions
   if (activeStep.value === 1) return [...containerConditions, { label: '已选择 SMS-Man 国家', ready: hasSMSManCountry }, deviceCondition, environmentCondition, onlineCondition]
@@ -160,7 +161,7 @@ const fetchUnregisteredDevices = async (silent = false) => {
   try {
     const res = await api.get('/devices/list', { params: { containerNumber: form.containerNumber, environmentStatus: 'valid', page: 1, page_size: 100 } })
     unregisteredDevices.value = (res.data?.data || []).filter(item => form.taskType === 'account_recovery' ? canReuseRegistrationNumber(item) : item.wsStatus === 'unregistered')
-    if (form.serialNumber && !unregisteredDevices.value.some(item => item.serialNumber === form.serialNumber)) form.serialNumber = ''
+    if (!sessionId.value && form.serialNumber && !unregisteredDevices.value.some(item => item.serialNumber === form.serialNumber)) form.serialNumber = ''
   } catch (e) { if (!silent) ElMessage.error(e.message || '获取可用设备失败') } finally { devicesLoading.value = false }
 }
 const handleProviderChange = () => { form.containerNumber = ''; form.serialNumber = ''; unregisteredDevices.value = []; activeStep.value = 0 }
@@ -180,21 +181,60 @@ const syncDetail = detail => {
   const stepText = detail.currentStep || ''
   const recordedAt = detail.updatedAt ? Date.parse(detail.updatedAt) : 0
   const setStepFromRecord = index => { pendingStepStartedAt = Number.isFinite(recordedAt) && recordedAt > 0 ? recordedAt : 0; activeStep.value = index }
-  if (detail.status === 'completed' || stepText.includes('完成')) setStepFromRecord(steps.length - 1)
-  else if (detail.status === 'failed' || stepText.includes('失败')) setStepFromRecord(Math.min(steps.length - 1, 5))
+  if (detail.status === 'completed' || detail.status === 'failed') setStepFromRecord(steps.length - 1)
+  else if (stepText === '准备完成') setStepFromRecord(form.taskType === 'account_recovery' ? 2 : 1)
   else if (stepText.includes('准备') || stepText.includes('设备开机')) setStepFromRecord(0)
   else if (stepText.includes('租号')) setStepFromRecord(1)
   else if (stepText.includes('等待下发注册')) setStepFromRecord(2)
   else if (stepText.includes('等待云手机') || stepText.includes('未注册云手机')) setStepFromRecord(3)
   else if (stepText.includes('推送OTP')) setStepFromRecord(4)
-  else if (stepText.includes('等待注册结果')) setStepFromRecord(5)
+  else if (stepText.includes('等待注册结果') || stepText.includes('等待重新登录结果')) setStepFromRecord(5)
   else if (stepText.includes('重新登录')) setStepFromRecord(2)
   logs.value = [{ time: new Date().toLocaleTimeString(), text: `${currentStep.value.title}：${stepText || detail.status}`, subject: currentSubject.value }]
 }
-const pollDetails = async () => { if (!sessionId.value) return; polling.value = true; try { const body = await api.get(`/registration/test-sessions/${sessionId.value}/details`); const detail = body.data?.data?.[0]; syncDetail(detail); if (detail && ['completed', 'failed'].includes(detail.status)) { const finishedSession = sessionId.value; try { await api.put(`/registration/test-sessions/${finishedSession}/status`) } catch (_) {} sessionId.value = ''; localStorage.removeItem(flowCacheKey); return } } catch (e) { lastError.value = e.message || '读取真实注册进度失败'; ElMessage.error(lastError.value) } finally { polling.value = false } }
+const discardExpiredSession = error => {
+  if (error?.code !== 404 || error.message !== '注册流程测试会话不存在或已结束') return false
+  sessionId.value = ''
+  activeStep.value = 0
+  form.phoneNumber = ''
+  form.otp = ''
+  logs.value = []
+  stopped.value = false
+  lastError.value = ''
+  clearInterval(stepTimer)
+  stepStartedAt = 0
+  pendingStepStartedAt = 0
+  stepElapsedSeconds.value = 0
+  Object.keys(stepStartedAtByKey).forEach(key => delete stepStartedAtByKey[key])
+  localStorage.removeItem(flowCacheKey)
+  ElMessage.warning('上次注册测试会话已失效，请从准备云手机重新开始')
+  return true
+}
+const pollDetails = async (silent = false) => {
+  if (!sessionId.value) return
+  polling.value = true
+  try {
+    const body = await api.get(`/registration/test-sessions/${sessionId.value}/details`)
+    const detail = body.data?.data?.[0]
+    syncDetail(detail)
+    if (detail && ['completed', 'failed'].includes(detail.status)) {
+      try { await api.put(`/registration/test-sessions/${sessionId.value}/status`) } catch (_) {}
+      sessionId.value = ''
+      clearInterval(stepTimer)
+    }
+  } catch (e) {
+    if (!discardExpiredSession(e) && !silent) {
+      lastError.value = e.message || '读取真实注册进度失败'
+      ElMessage.error(lastError.value)
+    }
+  } finally {
+    polling.value = false
+  }
+}
 const startOrRefresh = async () => {
   if (!canProceed.value) { ElMessage.warning(`当前步骤无法继续：缺少${missingConditions.value.join('、')}`); return }
   starting.value = true
+  lastError.value = ''
   try {
     if (!sessionId.value) {
       const created = await api.post('/registration/test-sessions', { taskType: form.taskType, containerNumber: form.containerNumber, serialNumber: form.serialNumber, provider: form.provider, platform: form.platform, ddd: form.platform === 'smsman' && form.countryId ? [form.countryId] : [] })
@@ -204,7 +244,11 @@ const startOrRefresh = async () => {
     }
     if (activeStep.value === 0) {
       const prepared = await api.post(`/registration/test-sessions/${sessionId.value}/prepare`)
-      await fetchUnregisteredDevices(); if (form.serialNumber) activeStep.value = 1
+      await fetchUnregisteredDevices()
+      if (prepared.data?.detail?.deviceSerial) {
+        form.serialNumber = prepared.data.detail.deviceSerial
+        activeStep.value = form.taskType === 'account_recovery' ? 2 : 1
+      }
       const shutdownRequired = prepared.data?.shutdownRequired
       logs.value.push({ time: new Date().toLocaleTimeString(), text: shutdownRequired === false ? '已执行准备云手机：目标设备已开机或在线名额未满，跳过关机' : '已执行准备云手机：完成在线设备关机检查', subject: currentSubject.value })
     } else if (activeStep.value === 1) {
@@ -220,7 +264,7 @@ const startOrRefresh = async () => {
       await api.post(`/registration/test-sessions/${sessionId.value}/otp`, { otp: form.otp }); activeStep.value = 5
       logs.value.push({ time: new Date().toLocaleTimeString(), text: '已执行推送验证码，等待注册结果', subject: currentSubject.value })
     } else await pollDetails()
-  } catch (e) { lastError.value = e.message || '执行注册流程失败'; ElMessage.error(lastError.value) } finally { starting.value = false }
+  } catch (e) { if (!discardExpiredSession(e)) { lastError.value = e.message || '执行注册流程失败'; ElMessage.error(lastError.value) } } finally { starting.value = false }
 }
 const stopTest = async () => {
   if (!sessionId.value || stopping.value || stopped.value) return
@@ -232,7 +276,7 @@ const stopTest = async () => {
     localStorage.removeItem(flowCacheKey)
     logs.value.push({ time: new Date().toLocaleTimeString(), text: '已手动停止注册测试，后台不再继续推进后续步骤', subject: currentSubject.value })
     ElMessage.success('注册测试已停止')
-  } catch (e) { ElMessage.error(e.message || '停止注册测试失败') } finally { stopping.value = false }
+  } catch (e) { if (!discardExpiredSession(e)) ElMessage.error(e.message || '停止注册测试失败') } finally { stopping.value = false }
 }
 const persistFlow = () => {
   localStorage.setItem(flowCacheKey, JSON.stringify({ form: { ...form }, sessionId: sessionId.value, activeStep: activeStep.value, logs: logs.value, stopped: stopped.value, stepStartedAt, stepStartedAtByKey: { ...stepStartedAtByKey } }))
@@ -257,7 +301,6 @@ const resetFlow = async () => {
     await ElMessageBox.confirm('重置将清除本页面缓存、任务进度和已填写参数，是否继续？', '确认重置流程', { type: 'warning', confirmButtonText: '继续重置', cancelButtonText: '取消' })
     await ElMessageBox.confirm('这是第二次确认：确定要清除注册流程测试缓存吗？', '再次确认', { type: 'warning', confirmButtonText: '确认清除', cancelButtonText: '取消' })
   } catch (_) { return }
-  if (pollTimer) clearInterval(pollTimer)
   if (stepTimer) clearInterval(stepTimer)
   if (sessionId.value) { try { await api.put(`/registration/test-sessions/${sessionId.value}/status`) } catch (_) {} }
   sessionId.value = ''; polling.value = false; stopped.value = false; lastError.value = ''; stepStartedAt = 0; stepElapsedSeconds.value = 0; Object.keys(stepStartedAtByKey).forEach(key => delete stepStartedAtByKey[key]); activeStep.value = 0; logs.value = []
@@ -267,6 +310,7 @@ const resetFlow = async () => {
 }
 onMounted(async () => {
   restoreFlow()
+  await pollDetails(true)
   registrationPlatformsLoading.value = true
   try { const res = await api.get('/system/registration-platforms'); registrationPlatforms.value = (res.data || []).filter(item => item.enabled); if (!registrationPlatforms.value.some(item => item.code === form.platform)) form.platform = registrationPlatforms.value[0]?.code || 'rentws'; if (form.platform === 'smsman') await loadSMSManCountries() } catch (e) { ElMessage.error(e.message || '获取平台注册配置失败') } finally { registrationPlatformsLoading.value = false }
   await fetchContainers()
@@ -281,7 +325,7 @@ onMounted(async () => {
 watch([form, sessionId, activeStep, logs, stopped], persistFlow, { deep: true })
 watch(activeStep, () => { if (sessionId.value && !stopped.value) { resetStepTimer(); persistFlow() } })
 watch(() => [form.provider, form.containerNumber, form.serialNumber, form.phoneNumber, form.otp, form.countryId], () => {
-  if (starting.value || polling.value || stopped.value) return
+  if (starting.value || polling.value || stopped.value || activeStep.value === steps.length - 1) return
   // 清空前置参数时自动回退到对应步骤；注册结果页保留最终结果，不因输入框仍有值回退。
   if (!form.containerNumber || !form.provider) {
     activeStep.value = 0
