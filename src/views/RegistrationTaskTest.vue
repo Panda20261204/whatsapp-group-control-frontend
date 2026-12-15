@@ -96,8 +96,9 @@ const inputReadyStep = computed(() => {
   if (!form.provider || !form.containerNumber) return 0
   if (!form.serialNumber) return 0
   if (form.taskType === 'account_recovery') return 2
-  if (!form.phoneNumber) return 1
-  if (!form.otp) return 2
+  // 号码已经填写时仍须先完成设备准备，之后直接进入注册下发。
+  if (!form.phoneNumber) return activeStep.value === 0 ? 0 : 1
+  if (!form.otp) return activeStep.value === 0 ? 0 : 2
   return 4
 })
 const actionLabel = computed(() => {
@@ -171,7 +172,7 @@ const loadSMSManCountries = async () => { smsmanCountriesLoading.value = true; t
 const handleRegistrationPlatformChange = async () => { form.countryId = null; smsmanCountries.value = []; if (form.platform === 'smsman') await loadSMSManCountries(); if (!form.phoneNumber) activeStep.value = Math.min(activeStep.value, 1) }
 const handleContainerChange = async () => { form.serialNumber = ''; activeStep.value = 0; await fetchUnregisteredDevices() }
 const handleTaskTypeChange = async () => { form.serialNumber = ''; form.phoneNumber = ''; form.otp = ''; activeStep.value = form.taskType === 'account_recovery' ? 2 : 0; await fetchUnregisteredDevices() }
-const handleSerialChange = value => { if (value && selectedContainer.value?.provider) activeStep.value = form.taskType === 'account_recovery' ? 2 : 1 }
+const handleSerialChange = value => { if (value && selectedContainer.value?.provider) activeStep.value = form.taskType === 'account_recovery' ? 2 : (form.phoneNumber ? 0 : 1) }
 const syncDetail = detail => {
   if (!detail) return
   form.phoneNumber = detail.number || ''
