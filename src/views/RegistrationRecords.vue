@@ -29,6 +29,9 @@
         <el-table-column prop="taskId" label="任务ID" min-width="220" show-overflow-tooltip />
         <el-table-column prop="taskType" label="注册类型" width="110"><template #default="{ row }">{{ taskTypeLabel(row.taskType) }}</template></el-table-column>
         <el-table-column prop="platform" label="注册平台" width="110" />
+        <el-table-column prop="containerNumber" label="容器" width="105" show-overflow-tooltip>
+          <template #default="{ row }">{{ row.containerNumber || "-" }}</template>
+        </el-table-column>
         <el-table-column prop="deviceSerial" label="设备序列号" min-width="180" />
         <el-table-column prop="number" label="注册号码" min-width="145" />
         <el-table-column prop="country" label="国家" width="90"><template #default="{ row }">{{ row.country || '-' }}</template></el-table-column>
