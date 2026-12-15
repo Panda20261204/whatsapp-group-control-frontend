@@ -6,14 +6,20 @@
         <el-table-column prop="id" label="任务ID" min-width="230" show-overflow-tooltip />
         <el-table-column prop="platform" label="注册平台" width="110" />
         <el-table-column prop="country" label="国家" width="90"><template #default="{ row }">{{ row.country || '-' }}</template></el-table-column>
-        <el-table-column prop="total" label="注册数量" width="100" />
+        <el-table-column prop="total" label="目标成功数" width="100" />
         <el-table-column prop="queued" label="队列中" width="90" /><el-table-column prop="inProgress" label="进行中" width="90" /><el-table-column prop="completed" label="已完成" width="90" /><el-table-column prop="failed" label="失败" width="80" />
         <el-table-column label="进度" width="190"><template #default="{ row }"><div class="progress-cell"><el-progress :percentage="taskProgress(row)" :status="taskStatus(row) === 'completed' ? 'success' : undefined" :stroke-width="8" /><span>{{ taskFinished(row) }}/{{ row.total || 0 }}</span></div></template></el-table-column>
         <el-table-column label="创建时间" width="170"><template #default="{ row }">{{ formatTime(row.createdAt) }}</template></el-table-column>
         <el-table-column label="完成时间" width="170"><template #default="{ row }">{{ formatTime(row.completedAt || (taskStatus(row) === 'completed' ? row.updatedAt : '')) }}</template></el-table-column>
         <el-table-column label="状态" width="100"><template #default="{ row }"><el-tag :type="taskType(taskStatus(row))">{{ taskLabel(taskStatus(row)) }}</el-tag></template></el-table-column>
         <el-table-column label="错误描述" min-width="240" show-overflow-tooltip><template #default="{ row }"><span v-if="row.errorMessage" class="task-error">{{ row.errorMessage }}</span><span v-else class="empty-error">-</span></template></el-table-column>
-        <el-table-column label="操作" width="360" fixed="right"><template #default="{ row }"><el-button link type="primary" @click="$router.push(`/registration-tasks/${row.id}`)">查看详情</el-button><el-button v-if="taskStatus(row) !== 'running' && taskStatus(row) !== 'completed'" link type="success" @click="setTaskStatus(row, 'running')">启动</el-button><el-button v-if="taskStatus(row) === 'running'" link type="warning" @click="setTaskStatus(row, 'stopped')">暂停</el-button><el-button v-if="taskStatus(row) === 'completed' || row.status === 'stopped'" link type="danger" @click="deleteTask(row)">删除</el-button></template></el-table-column>
+        <el-table-column label="每步超时" width="105">
+          <template #default="{ row }">{{ row.stepTimeoutMinutes || 3 }} 分钟</template>
+        </el-table-column>
+        <el-table-column label="换号重试" width="100">
+          <template #default="{ row }">{{ row.taskType === 'account_recovery' ? '—' : row.retryOnFailure !== false ? '开启' : '关闭' }}</template>
+        </el-table-column>
+        <el-table-column label="操作" width="360" fixed="right"><template #default="{ row }"><el-button link type="primary" @click="$router.push(`/registration-tasks/${row.id}`)">查看详情</el-button><el-button v-if="taskStatus(row) !== 'completed'" link type="primary" @click="openEditRetry(row)">修改</el-button><el-button v-if="taskStatus(row) !== 'running' && taskStatus(row) !== 'completed'" link type="success" @click="setTaskStatus(row, 'running')">启动</el-button><el-button v-if="taskStatus(row) === 'running'" link type="warning" @click="setTaskStatus(row, 'stopped')">暂停</el-button><el-button v-if="taskStatus(row) === 'completed' || row.status === 'stopped'" link type="danger" @click="deleteTask(row)">删除</el-button></template></el-table-column>
       </el-table>
       <div class="pager"><el-pagination v-model:current-page="page" v-model:page-size="pageSize" :page-sizes="[10, 20, 50, 100]" :total="total" layout="total, sizes, prev, pager, next, jumper" @size-change="fetchTasks" @current-change="fetchTasks" /></div>
     </el-card>
@@ -24,7 +30,15 @@
         <el-form-item label="国家" required><el-select v-model="taskCountry" style="width:100%" :loading="countryOptionsLoading" :disabled="taskPlatform === 'rentws' || !countryOptions.length" placeholder="请选择国家" @change="syncSelectedCountry"><el-option v-for="item in countryOptions" :key="item.id" :label="countryOptionLabel(item)" :value="item.title || item.name" /></el-select><div class="form-tip">不同注册平台使用各自的国家库存接口；RentWS 固定国家为巴西。</div></el-form-item>
         <template v-if="taskKind === 'account_recovery'"><el-form-item label="容器编号" required><el-select v-model="recoveryContainer" style="width:100%" :loading="recoveryLoading" @change="loadRecoveryDevices"><el-option v-for="item in containers" :key="item.containerNumber" :label="item.containerNumber" :value="item.containerNumber" /></el-select></el-form-item><el-form-item label="设备序列号" required><el-select v-model="recoverySerial" style="width:100%" :loading="recoveryLoading" :disabled="!recoveryContainer"><el-option v-for="item in recoveryDevices" :key="item.serialNumber" :label="`${item.serialNumber}（${item.wsNumber || '无号码'}）`" :value="item.serialNumber" /></el-select></el-form-item></template>
         <el-form-item label="指定设备"><el-select v-model="selectedTaskDeviceIds" multiple collapse-tags collapse-tags-tooltip clearable filterable :loading="taskDevicesLoading" :disabled="!selectedContainerNumbers.length" style="width:100%" placeholder="可多选；不选择时按数量自动分配" @change="syncTaskCountFromDevices"><el-option v-for="item in taskDevices" :key="item.id" :label="`${item.containerNumber} / ${item.serialNumber}（${wsStatusLabel(item.wsStatus)}）`" :value="item.id" /></el-select><div class="form-tip">新号注册可指定多台设备；老号找回每次选一台已有 WS 号码的登出设备或申诉满 24 小时的设备。</div></el-form-item>
-        <el-form-item label="注册数量" required><el-input-number v-model="taskCount" :min="taskCountMin" :max="taskMaxCount" :disabled="selectedTaskDeviceIds.length > 0" controls-position="right" style="width:100%" /><div class="form-tip">{{ selectedTaskDeviceIds.length ? `已指定 ${selectedTaskDeviceIds.length} 台设备，注册数量已自动确定。` : `未指定设备时，系统会在所选容器中自动分配；当前最多可用 ${taskMaxCount} 台。` }}</div></el-form-item>
+        <el-form-item label="每步超时" required>
+          <el-input-number v-model="createStepTimeout" :min="1" :precision="0" controls-position="right" />
+          <span class="field-unit">分钟</span>
+        </el-form-item>
+        <el-form-item v-if="!isRecoverySelection" label="换号重试">
+          <el-switch v-model="createRetryOnFailure" />
+          <div class="form-tip">新号注册失败时自动换号补足目标成功数。</div>
+        </el-form-item>
+        <el-form-item label="目标成功数" required><el-input-number v-model="taskCount" :min="taskCountMin" :max="taskMaxCount" :disabled="selectedTaskDeviceIds.length > 0" controls-position="right" style="width:100%" /><div class="form-tip">{{ selectedTaskDeviceIds.length ? `已指定 ${selectedTaskDeviceIds.length} 台设备，注册数量已自动确定。` : `未指定设备时，系统会在所选容器中自动分配；当前最多可用 ${taskMaxCount} 台。` }}</div></el-form-item>
         <el-form-item label="任务容器" required><el-select v-model="selectedContainerNumbers" multiple collapse-tags collapse-tags-tooltip clearable style="width:100%" placeholder="默认选择全部容器" @change="handleTaskContainersChange"><el-option v-for="item in containers" :key="item.containerNumber" :label="`${item.containerNumber}（可用 ${availability[item.containerNumber] || 0} 台）`" :value="item.containerNumber" /></el-select><div class="form-tip">可多选容器，默认全选。设备须环境有效，适配器离线也可选择。</div></el-form-item>
         <template v-if="dddSupported">
           <el-form-item label="优先区号（可选）" required>
@@ -40,6 +54,24 @@
       </el-form>
       <template #footer><el-button @click="createVisible = false">取消</el-button><el-button type="primary" :loading="createLoading" :disabled="createLoading || !taskPlatform || !taskCount || !taskMaxCount || taskCount > taskMaxCount || (dddSupported && taskDDD.length === 0) || (taskPlatform === 'smsman' && !smsmanCountryId)" @click="createTask">创建任务</el-button></template>
     </el-dialog>
+    <el-dialog v-model="editRetryVisible" title="修改注册任务" width="460px">
+      <el-form label-width="90px">
+        <el-form-item label="每步超时" required>
+          <el-input-number v-model="editStepTimeout" :min="1" :precision="0" controls-position="right" />
+          <span class="field-unit">分钟</span>
+          <div class="form-tip">新设置从下一次注册尝试起生效。</div>
+        </el-form-item>
+        <el-form-item v-if="editSupportsRetry" label="换号重试">
+          <el-switch v-model="editRetryOnFailure" />
+          <div class="form-tip">保存后对后续失败生效，已安排的尝试会继续执行。</div>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="editRetryVisible = false">取消</el-button>
+        <el-button type="primary" :loading="savingRetry" @click="saveRetry">保存</el-button>
+      </template>
+    </el-dialog>
+
   </div>
 </template>
 <script setup>
@@ -50,6 +82,45 @@ import api from '@/api'
 import { canReuseRegistrationNumber } from '@/utils/registrationDevices'
 const tasks = ref([]); const loading = ref(false); const page = ref(1); const pageSize = ref(20); const total = ref(0); const details = ref([]); const detailVisible = ref(false); const detailLoading = ref(false); const selectedDetail = ref(null); const detailStep = ref(0); let detailTimer
 const createVisible = ref(false); const createLoading = ref(false); const platforms = ref([]); const taskKind = ref('new_registration'); const taskPlatform = ref(''); const taskCountry = ref(''); const countryOptions = ref([]); const countryOptionsLoading = ref(false); const taskCount = ref(1); const containers = ref([]); const selectedContainerNumbers = ref([]); const taskDevices = ref([]); const selectedTaskDeviceIds = ref([]); const taskDevicesLoading = ref(false); const recoveryContainer = ref(''); const recoverySerial = ref(''); const recoveryDevices = ref([]); const recoveryLoading = ref(false); const availability = ref({}); const smsmanCountries = ref([]); const smsmanCountriesLoading = ref(false); const smsmanCountryId = ref(null); const dddOptions = ref([11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 24, 27, 28, 31, 32, 33, 34, 35, 37, 38, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 53, 54, 55, 61, 62, 63, 64, 65, 66, 67, 68, 69, 71, 73, 74, 75, 77, 79, 81, 82, 83, 84, 85, 86, 87, 88, 89, 91, 92, 93, 94, 95, 96, 97, 98, 99]); const taskDDD = ref([...dddOptions.value]); const dddSupported = ref(false); const dddPickerOpen = ref(false); const dddSearch = ref('')
+const createRetryOnFailure = ref(true)
+const createStepTimeout = ref(3)
+const editRetryVisible = ref(false)
+const editRetryOnFailure = ref(true)
+const editStepTimeout = ref(3)
+const editSupportsRetry = ref(true)
+const editingTaskId = ref('')
+const savingRetry = ref(false)
+const isRecoverySelection = computed(() => taskKind.value === 'account_recovery' ||
+  taskDevices.value.some(device => selectedTaskDeviceIds.value.includes(device.id) && canReuseRegistrationNumber(device)))
+
+const openEditRetry = row => {
+  editingTaskId.value = row.id
+  editRetryOnFailure.value = row.retryOnFailure !== false
+  editStepTimeout.value = row.stepTimeoutMinutes || 3
+  editSupportsRetry.value = row.taskType !== 'account_recovery'
+  editRetryVisible.value = true
+}
+
+const saveRetry = async () => {
+  if (!editingTaskId.value || savingRetry.value) return
+  if (!Number.isInteger(editStepTimeout.value) || editStepTimeout.value < 1) {
+    ElMessage.warning('每步超时必须为正整数分钟')
+    return
+  }
+  savingRetry.value = true
+  try {
+    const options = { stepTimeoutMinutes: editStepTimeout.value }
+    if (editSupportsRetry.value) options.retryOnFailure = editRetryOnFailure.value
+    await api.put(`/registration/tasks/${editingTaskId.value}`, options)
+    editRetryVisible.value = false
+    ElMessage.success('注册任务配置已保存')
+    await fetchTasks(true)
+  } catch (error) {
+    ElMessage.error(error.message || '保存注册任务配置失败')
+  } finally {
+    savingRetry.value = false
+  }
+}
 const taskMaxCount = computed(() => { const selected = selectedContainerNumbers.value.length ? selectedContainerNumbers.value : Object.keys(availability.value); return Math.max(0, ...selected.map(number => Number(availability.value[number] || 0)), 0) })
 const taskCountMin = computed(() => taskMaxCount.value > 0 ? 1 : 0)
 const filteredDDDOptions = computed(() => dddOptions.value.filter(item => String(item).includes(dddSearch.value.trim())))
@@ -58,12 +129,12 @@ const fetchTasks = async (showLoading = false) => { if (showLoading) loading.val
 const setTaskStatus = async (row, status) => { if (status === 'running' && taskStatus(row) === 'completed') { ElMessage.warning('已完成的任务不能重新启动'); return }; try { await api.put(`/registration/tasks/${row.id}/status`, null, { params: { status } }); ElMessage.success(status === 'running' ? '任务已启动' : '任务已暂停'); fetchTasks() } catch (e) { ElMessage.error(e.message || '更新任务状态失败') } }
 const deleteTask = async row => { try { await ElMessageBox.confirm('删除后任务及其注册明细不可恢复，是否继续？', '确认删除注册任务', { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }); await api.delete(`/registration/tasks/${row.id}`); ElMessage.success('注册任务已删除'); await fetchTasks() } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '删除注册任务失败') } }
 const detailSteps = [
-  { key: 'prepare', title: '准备云手机', description: '关机并确认设备', detail: '查询容器内在线设备并逐台关机，随后确认环境检测有效且符合号码状态的已有云手机。' },
+  { key: 'prepare', title: '准备云手机', description: '确认设备和在线容量', detail: '确认设备符合条件；需要开机且容量已满时才释放一个在线名额。' },
   { key: 'number', title: '请求平台号码', description: '本平台请求注册平台', detail: '向任务配置的注册平台请求可用号码，并保存租用信息。' },
   { key: 'register', title: '下发注册', description: '云手机开始注册', detail: '设备确认开机后，下发 device.register.start，等待云手机进入注册流程。' },
-  { key: 'otp-request', title: '请求 OTP', description: '云手机请求验证码', detail: '云手机发起 OTP 请求，本平台持续向注册平台查询验证码，最长 3 分钟。' },
+  { key: 'otp-request', title: '请求 OTP', description: '云手机请求验证码', detail: '云手机发起 OTP 请求，本平台持续向注册平台查询验证码，等待上限以任务配置为准。' },
   { key: 'otp-push', title: '推送 OTP', description: '平台下发验证码', detail: '获取 OTP 后向云手机下发 device.otp.push，并等待注册结果。' },
-  { key: 'result', title: '注册结果', description: '云手机回传结果', detail: '处理 task.completed 或 task.failed；成功后自动下发关机并等待设备离线回传。' }
+  { key: 'result', title: '注册结果', description: '云手机回传结果', detail: '只有注册成功才计入目标数量。开启换号重试时，新号注册失败后会另租号码。' }
 ]
 const detailActiveStep = computed(() => detailStepIndex(selectedDetail.value))
 const stepIndexForText = (currentStep, status) => { const text = String(currentStep || '').replace(/\s+/g, ''); if (status === 'failed' || text.includes('注册失败') || text.includes('等待注册结果') || text.includes('注册完成')) return 5; if (text.includes('等待未注册云手机') || text.includes('等待适配器在线') || text.includes('准备') || text.includes('设备开机') || text.includes('设备准备完成')) return 0; if (text.includes('租号') || text.includes('平台号码') || text.includes('注册号码')) return 1; if (text.includes('等待下发注册') || text.includes('下发注册') || text.includes('云手机开始注册') || text.includes('等待云手机请求OTP') || text.includes('重新登录')) return 2; if (text.includes('请求OTP') || text.includes('请求验证码')) return 3; if (text.includes('推送OTP') || text.includes('下发验证码')) return 4; if (text.includes('结果') || text.includes('注册结果')) return 5; return 0 }
@@ -95,14 +166,16 @@ const normalizeTaskCount = () => { if (selectedTaskDeviceIds.value.length) { tas
 const handleTaskKindChange = async () => { taskCount.value = 1; recoveryContainer.value = ''; recoverySerial.value = ''; recoveryDevices.value = []; refreshDDD(); if (containers.value.length) await loadAvailability() }
 const loadRecoveryDevices = async () => { recoverySerial.value = ''; recoveryDevices.value = []; if (!recoveryContainer.value) return; recoveryLoading.value = true; try { const res = await api.get('/devices/list', { params: { containerNumber: recoveryContainer.value, environmentStatus: 'valid', page: 1, page_size: 100 } }); recoveryDevices.value = (res.data?.data || []).filter(device => canReuseRegistrationNumber(device)) } catch (e) { ElMessage.error(e.message || '获取可复用原 WS 号码的设备失败') } finally { recoveryLoading.value = false } }
 const formatSMSManPrice = value => { if (value && typeof value === 'object') return value.cost ?? value.price ?? '-'; return value ?? '-' }
-const openCreateTask = async () => { createVisible.value = true; createLoading.value = true; platforms.value = []; taskKind.value = 'new_registration'; taskPlatform.value = ''; taskCountry.value = ''; countryOptions.value = []; taskCount.value = 1; selectedContainerNumbers.value = []; taskDevices.value = []; selectedTaskDeviceIds.value = []; recoveryContainer.value = ''; recoverySerial.value = ''; recoveryDevices.value = []; availability.value = {}; smsmanCountries.value = []; smsmanCountryId.value = null; taskDDD.value = [...dddOptions.value]; dddSupported.value = false; dddPickerOpen.value = false; dddSearch.value = ''; try { const [platformRes, containerRes] = await Promise.all([api.get('/system/registration-platforms'), api.get('/containers/list')]); platforms.value = (platformRes.data || []).filter(item => item.enabled); containers.value = containerRes.data || []; taskPlatform.value = platforms.value[0]?.code || ''; if (taskPlatform.value) await refreshDDD(); await loadAvailability(); await loadTaskDevices() } catch (e) { ElMessage.error(e.message || '获取平台注册配置失败') } finally { createLoading.value = false } }
-const createTask = async () => { if (!selectedContainerNumbers.value.length) { ElMessage.warning('请至少选择一个容器'); return }; if (!taskCountry.value) { ElMessage.warning('请选择国家'); return }; const selectedDevices = taskDevices.value.filter(device => selectedTaskDeviceIds.value.includes(device.id)); if (selectedDevices.some(device => canReuseRegistrationNumber(device)) && selectedDevices.length > 1) { ElMessage.warning('复用原 WS 号码时，请单独选择一台设备创建老号找回任务'); return }; const count = selectedTaskDeviceIds.value.length || taskCount.value; if (!count || count > taskMaxCount.value) { ElMessage.warning(`所选容器当前最多可用 ${taskMaxCount.value} 台设备`); return }; try { await ElMessageBox.confirm(`将在所选 ${selectedTaskDeviceIds.value.length ? `指定的 ${selectedTaskDeviceIds.value.length} 台设备` : `${selectedContainerNumbers.value.length} 个容器中分配 ${count} 台设备`}，确定创建任务吗？`, '新建注册任务'); await api.post('/registration/tasks', { count, deviceIds: selectedTaskDeviceIds.value, containerNumbers: selectedContainerNumbers.value, platform: taskPlatform.value, country: taskCountry.value, ddd: taskPlatform.value === 'smsman' ? [smsmanCountryId.value] : (dddSupported.value ? taskDDD.value : []) }); ElMessage.success('注册任务创建成功'); createVisible.value = false; await fetchTasks(true) } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '创建任务失败') } }
-const taskFinished = row => Number(row.completed || 0) + Number(row.failed || 0)
+const openCreateTask = async () => { createStepTimeout.value = 3; createRetryOnFailure.value = true; createVisible.value = true; createLoading.value = true; platforms.value = []; taskKind.value = 'new_registration'; taskPlatform.value = ''; taskCountry.value = ''; countryOptions.value = []; taskCount.value = 1; selectedContainerNumbers.value = []; taskDevices.value = []; selectedTaskDeviceIds.value = []; recoveryContainer.value = ''; recoverySerial.value = ''; recoveryDevices.value = []; availability.value = {}; smsmanCountries.value = []; smsmanCountryId.value = null; taskDDD.value = [...dddOptions.value]; dddSupported.value = false; dddPickerOpen.value = false; dddSearch.value = ''; try { const [platformRes, containerRes] = await Promise.all([api.get('/system/registration-platforms'), api.get('/containers/list')]); platforms.value = (platformRes.data || []).filter(item => item.enabled); containers.value = containerRes.data || []; taskPlatform.value = platforms.value[0]?.code || ''; if (taskPlatform.value) await refreshDDD(); await loadAvailability(); await loadTaskDevices() } catch (e) { ElMessage.error(e.message || '获取平台注册配置失败') } finally { createLoading.value = false } }
+const createTask = async () => { if (!Number.isInteger(createStepTimeout.value) || createStepTimeout.value < 1) { ElMessage.warning('每步超时必须为正整数分钟'); return }; if (!selectedContainerNumbers.value.length) { ElMessage.warning('请至少选择一个容器'); return }; if (!taskCountry.value) { ElMessage.warning('请选择国家'); return }; const selectedDevices = taskDevices.value.filter(device => selectedTaskDeviceIds.value.includes(device.id)); if (selectedDevices.some(device => canReuseRegistrationNumber(device)) && selectedDevices.length > 1) { ElMessage.warning('复用原 WS 号码时，请单独选择一台设备创建老号找回任务'); return }; const count = selectedTaskDeviceIds.value.length || taskCount.value; if (!count || count > taskMaxCount.value) { ElMessage.warning(`所选容器当前最多可用 ${taskMaxCount.value} 台设备`); return }; try { await ElMessageBox.confirm(`将在所选 ${selectedTaskDeviceIds.value.length ? `指定的 ${selectedTaskDeviceIds.value.length} 台设备` : `${selectedContainerNumbers.value.length} 个容器中分配 ${count} 台设备`}，确定创建任务吗？`, '新建注册任务'); await api.post('/registration/tasks', { count, stepTimeoutMinutes: createStepTimeout.value, retryOnFailure: !isRecoverySelection.value && createRetryOnFailure.value, deviceIds: selectedTaskDeviceIds.value, containerNumbers: selectedContainerNumbers.value, platform: taskPlatform.value, country: taskCountry.value, ddd: taskPlatform.value === 'smsman' ? [smsmanCountryId.value] : (dddSupported.value ? taskDDD.value : []) }); ElMessage.success('注册任务创建成功'); createVisible.value = false; await fetchTasks(true) } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '创建任务失败') } }
+const taskFinished = row => Number(row.completed || 0)
 const taskProgress = row => { const totalCount = Number(row.total || 0); return totalCount > 0 ? Math.min(100, Math.round(taskFinished(row) / totalCount * 100)) : 0 }
-const taskStatus = row => row.status === 'completed' || (Number(row.total || 0) > 0 && taskFinished(row) >= Number(row.total || 0)) ? 'completed' : row.status
+const taskStatus = row => (Number(row.total || 0) > 0 && taskFinished(row) >= Number(row.total || 0)) ? 'completed' : row.status === 'completed' ? 'stopped' : row.status
 const taskLabel = status => ({ running: '进行中', stopped: '已停止', completed: '已完成' }[status] || status || '未知'); const taskType = status => status === 'running' ? 'success' : status === 'completed' ? 'info' : 'warning'
 const formatTime = value => value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '-'
 onMounted(async () => { await fetchTasks(true); refreshTimer = window.setInterval(() => fetchTasks(false), 5000) })
 onBeforeUnmount(() => { if (refreshTimer) window.clearInterval(refreshTimer); if (detailTimer) window.clearInterval(detailTimer) })
 </script>
 <style scoped>.tasks-page{min-height:100%}.page-card{margin-bottom:16px}.page-toolbar{display:flex;align-items:center;justify-content:space-between}.toolbar-actions{display:flex;gap:10px}.page-toolbar h3{margin:0 0 6px;font-size:18px}.page-toolbar p{margin:0;color:var(--muted,#9aa2af);font-size:13px}.progress-cell{display:flex;align-items:center;gap:8px}.progress-cell :deep(.el-progress){flex:1}.progress-cell>span{min-width:38px;color:var(--muted,#8b95a5);font-size:12px}.task-error{color:var(--el-color-danger,#f56c6c)}.empty-error{color:var(--muted,#9aa2af)}.form-tip{color:var(--muted,#8b95a5);font-size:13px}.ddd-picker{width:100%}.ddd-trigger{width:100%;height:40px;display:flex;align-items:center;justify-content:space-between;border:1px solid #c8c8c8;border-radius:18px;background:var(--el-bg-color,#fff);padding:0 14px;color:var(--el-text-color-primary,#303133);cursor:pointer;font-size:14px}.ddd-trigger:hover{border-color:#409eff}.ddd-chevron{color:#909399;font-size:18px;line-height:1}.ddd-panel{width:100%;box-sizing:border-box;margin-top:4px;padding:8px;border:1px solid #c8c8c8;border-radius:8px;background:var(--el-bg-color,#fff);box-shadow:0 4px 14px rgba(0,0,0,.12)}.ddd-panel-toolbar{display:flex;align-items:center;gap:6px;padding-bottom:7px;border-bottom:1px solid var(--el-border-color,#dcdfe6)}.ddd-panel-toolbar .el-input{flex:1}.ddd-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;margin-top:7px;max-height:230px;overflow-y:auto}.ddd-option{display:flex;align-items:center;gap:7px;min-height:34px;padding:0 9px;border:1px solid #dcdcdc;border-radius:12px;background:#f1f1f1;color:var(--el-text-color-primary,#303133);cursor:pointer}.ddd-option:hover{background:#e8f1ff}.ddd-option input{width:15px;height:15px;accent-color:#202020}.detail-progress{margin-top:20px;padding-top:18px;border-top:1px solid var(--el-border-color-lighter,#ebeef5)}.detail-progress-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}.detail-device{margin-left:14px;color:var(--el-text-color-secondary,#909399);font-size:13px}.detail-steps{margin:0 10px 18px}.detail-steps :deep(.el-step){cursor:pointer}.detail-step-buttons{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px}.detail-step-buttons button{border:1px solid var(--el-border-color,#dcdfe6);border-radius:6px;background:var(--el-fill-color-blank,#fff);padding:7px 10px;color:var(--el-text-color-regular,#606266);cursor:pointer}.detail-step-buttons button.active{border-color:var(--el-color-primary,#409eff);background:var(--el-color-primary-light-9,#ecf5ff);color:var(--el-color-primary,#409eff)}.step-detail-panel{padding:16px;border:1px solid var(--el-border-color-lighter,#ebeef5);border-radius:10px;background:var(--el-fill-color-light,#f8f9fb)}.step-detail-title{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600}.step-detail-panel p{margin:9px 0 14px;color:var(--el-text-color-secondary,#909399);font-size:13px}.detail-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.detail-fields>div{display:flex;flex-direction:column;gap:4px;min-width:0}.detail-fields label{color:var(--el-text-color-secondary,#909399);font-size:12px}.detail-fields span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--el-text-color-primary,#303133);font-size:13px}.detail-fields .error-field{grid-column:1/-1}.detail-fields .error-field span{white-space:normal;color:var(--el-color-danger,#f56c6c)}@media(max-width:900px){.detail-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:700px){.ddd-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.detail-steps :deep(.el-step__description){display:none}.detail-fields{grid-template-columns:1fr}}</style>
+
+<style scoped>.field-unit { margin-left: 8px; }</style>
