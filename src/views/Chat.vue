@@ -800,6 +800,9 @@
                     <span style="color: #409eff; font-weight: 600;">{{ formatAccount(item.session.accountA) }}</span>
                     <span style="color:#909399; font-weight: normal; margin: 0 4px;">↔</span>
                     <span style="color: #67c23a; font-weight: 600;">{{ formatAccount(item.session.accountB) }}</span>
+                    <span v-if="chatMode === 'device_task'" class="chat-session-count">
+                      {{ item.session.relatedSessionIds?.length || 1 }} 次会话
+                    </span>
                   </span>
                   <el-tag size="small" style="flex-shrink: 0;" :type="item.session.status === 'active' ? 'warning' :
                     (item.session.status === 'failed' ? 'danger' :
@@ -2831,4 +2834,11 @@ onBeforeUnmount(() => {
 .chat-task-status-dot[data-status="paused"], .chat-task-status-dot[data-status="syncing"] { background: var(--el-color-warning); }
 .chat-task-status-dot[data-status="completed"] { background: var(--el-color-primary); }
 .chat-task-status-dot[data-status="stopped"] { background: var(--el-color-danger); }
+.chat-session-count {
+  margin-inline-start: 8px;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  font-weight: normal;
+  white-space: nowrap;
+}
 </style>
