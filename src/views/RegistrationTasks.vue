@@ -70,9 +70,9 @@
           <el-switch v-model="createRetryOnFailure" :disabled="isRecoverySelection" />
           <div class="form-tip">适用于 RentWS 新号注册，老号找回使用原 WS 号码。</div>
         </el-form-item>
-        <el-form-item label="单设备重试上限">
-          <el-input-number v-model="createNumberRetryLimit" :disabled="isRecoverySelection || !createRetryOnFailure" :min="1" :precision="0" controls-position="right" />
-          <span class="field-unit">次，不含首次注册</span>
+        <el-form-item label="每台设备尝试次数">
+          <el-input-number v-model="createNumberAttemptLimit" :disabled="isRecoverySelection || !createRetryOnFailure" :min="1" :precision="0" controls-position="right" />
+          <span class="field-unit">次，包含首次注册</span>
         </el-form-item>
         <template v-if="dddSupported">
           <el-form-item label="优先区号">
@@ -99,9 +99,9 @@
           <el-switch v-model="editRetryOnFailure" :disabled="!editSupportsRetry" />
           <div class="form-tip">保存后对后续失败生效，已安排的尝试会继续执行。</div>
         </el-form-item>
-        <el-form-item label="单设备重试上限">
-          <el-input-number v-model="editNumberRetryLimit" :disabled="!editSupportsRetry || !editRetryOnFailure" :min="1" :precision="0" controls-position="right" />
-          <span class="field-unit">次，不含首次注册</span>
+        <el-form-item label="每台设备尝试次数">
+          <el-input-number v-model="editNumberAttemptLimit" :disabled="!editSupportsRetry || !editRetryOnFailure" :min="1" :precision="0" controls-position="right" />
+          <span class="field-unit">次，包含首次注册</span>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -120,13 +120,13 @@ import api from '@/api'
 import { canReuseRegistrationNumber } from '@/utils/registrationDevices'
 const tasks = ref([]); const selectedTasks = ref([]); const loading = ref(false); const page = ref(1); const pageSize = ref(20); const total = ref(0); const details = ref([]); const detailVisible = ref(false); const detailLoading = ref(false); const selectedDetail = ref(null); const detailStep = ref(0); let detailTimer
 const createVisible = ref(false); const createLoading = ref(false); const platforms = ref([]); const taskPlatform = ref(''); const taskCountry = ref(''); const countryOptions = ref([]); const countryOptionsLoading = ref(false); const containers = ref([]); const selectedContainerNumbers = ref([]); const devicesByContainer = ref({}); const selectedTaskDeviceIds = ref([]); const taskDevicesLoading = ref(false); const smsmanCountries = ref([]); const smsmanCountriesLoading = ref(false); const smsmanCountryId = ref(null); const dddOptions = ref([11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 24, 27, 28, 31, 32, 33, 34, 35, 37, 38, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 53, 54, 55, 61, 62, 63, 64, 65, 66, 67, 68, 69, 71, 73, 74, 75, 77, 79, 81, 82, 83, 84, 85, 86, 87, 88, 89, 91, 92, 93, 94, 95, 96, 97, 98, 99]); const taskDDD = ref([...dddOptions.value]); const dddSupported = ref(false); const dddPickerOpen = ref(false); const dddSearch = ref('')
-const defaultNumberRetryLimit = 5
-const createNumberRetryLimit = ref(defaultNumberRetryLimit)
+const defaultNumberAttemptLimit = 5
+const createNumberAttemptLimit = ref(defaultNumberAttemptLimit)
 const createRetryOnFailure = ref(true)
 const createStepTimeout = ref(3)
 const editRetryVisible = ref(false)
 const editRetryOnFailure = ref(true)
-const editNumberRetryLimit = ref(defaultNumberRetryLimit)
+const editNumberAttemptLimit = ref(defaultNumberAttemptLimit)
 const editStepTimeout = ref(3)
 const editSupportsRetry = ref(true)
 const editingTaskId = ref('')
@@ -141,7 +141,7 @@ const selectedTaskDevices = computed(() => taskDevices.value.filter(device => se
 const openEditRetry = row => {
   editingTaskId.value = row.id
   editRetryOnFailure.value = row.retryOnFailure !== false
-  editNumberRetryLimit.value = row.numberRetryLimit || defaultNumberRetryLimit
+  editNumberAttemptLimit.value = row.numberRetryLimit || defaultNumberAttemptLimit
   editStepTimeout.value = row.stepTimeoutMinutes || 3
   editSupportsRetry.value = row.taskType !== 'account_recovery'
   editRetryVisible.value = true
@@ -153,8 +153,8 @@ const saveRetry = async () => {
     ElMessage.warning('每步超时必须为正整数分钟')
     return
   }
-  if (editSupportsRetry.value && editRetryOnFailure.value && (!Number.isInteger(editNumberRetryLimit.value) || editNumberRetryLimit.value < 1)) {
-    ElMessage.warning('单设备重试上限必须为正整数')
+  if (editSupportsRetry.value && editRetryOnFailure.value && (!Number.isInteger(editNumberAttemptLimit.value) || editNumberAttemptLimit.value < 1)) {
+    ElMessage.warning('每台设备尝试次数必须为正整数')
     return
   }
   savingRetry.value = true
@@ -162,7 +162,7 @@ const saveRetry = async () => {
     const options = { stepTimeoutMinutes: editStepTimeout.value }
     if (editSupportsRetry.value) {
       options.retryOnFailure = editRetryOnFailure.value
-      if (editRetryOnFailure.value) options.numberRetryLimit = editNumberRetryLimit.value
+      if (editRetryOnFailure.value) options.numberRetryLimit = editNumberAttemptLimit.value
     }
     await api.put(`/registration/tasks/${editingTaskId.value}`, options)
     editRetryVisible.value = false
@@ -314,10 +314,10 @@ const handleTaskContainersChange = () => {
   const eligibleIDs = new Set(taskDevices.value.map(device => device.id))
   selectedTaskDeviceIds.value = selectedTaskDeviceIds.value.filter(id => eligibleIDs.has(id))
 }
-const openCreateTask = async () => { createStepTimeout.value = 3; createRetryOnFailure.value = true; createNumberRetryLimit.value = defaultNumberRetryLimit; createVisible.value = true; createLoading.value = true; platforms.value = []; taskPlatform.value = ''; taskCountry.value = ''; countryOptions.value = []; selectedContainerNumbers.value = []; devicesByContainer.value = {}; selectedTaskDeviceIds.value = []; smsmanCountries.value = []; smsmanCountryId.value = null; taskDDD.value = [...dddOptions.value]; dddSupported.value = false; dddPickerOpen.value = false; dddSearch.value = ''; try { const [platformRes, containerRes] = await Promise.all([api.get('/system/registration-platforms'), api.get('/containers/list')]); platforms.value = (platformRes.data || []).filter(item => item.enabled); containers.value = containerRes.data || []; taskPlatform.value = platforms.value[0]?.code || ''; if (taskPlatform.value) await refreshDDD(); await loadTaskDevices() } catch (e) { ElMessage.error(e.message || '获取平台注册配置失败') } finally { createLoading.value = false } }
+const openCreateTask = async () => { createStepTimeout.value = 3; createRetryOnFailure.value = true; createNumberAttemptLimit.value = defaultNumberAttemptLimit; createVisible.value = true; createLoading.value = true; platforms.value = []; taskPlatform.value = ''; taskCountry.value = ''; countryOptions.value = []; selectedContainerNumbers.value = []; devicesByContainer.value = {}; selectedTaskDeviceIds.value = []; smsmanCountries.value = []; smsmanCountryId.value = null; taskDDD.value = [...dddOptions.value]; dddSupported.value = false; dddPickerOpen.value = false; dddSearch.value = ''; try { const [platformRes, containerRes] = await Promise.all([api.get('/system/registration-platforms'), api.get('/containers/list')]); platforms.value = (platformRes.data || []).filter(item => item.enabled); containers.value = containerRes.data || []; taskPlatform.value = platforms.value[0]?.code || ''; if (taskPlatform.value) await refreshDDD(); await loadTaskDevices() } catch (e) { ElMessage.error(e.message || '获取平台注册配置失败') } finally { createLoading.value = false } }
 const createTask = async () => {
-  if (!isRecoverySelection.value && createRetryOnFailure.value && (!Number.isInteger(createNumberRetryLimit.value) || createNumberRetryLimit.value < 1)) {
-    ElMessage.warning('单设备重试上限必须为正整数')
+  if (!isRecoverySelection.value && createRetryOnFailure.value && (!Number.isInteger(createNumberAttemptLimit.value) || createNumberAttemptLimit.value < 1)) {
+    ElMessage.warning('每台设备尝试次数必须为正整数')
     return
   }
   if (!Number.isInteger(createStepTimeout.value) || createStepTimeout.value < 1) {
@@ -347,7 +347,7 @@ const createTask = async () => {
     } else {
       payload.taskType = recoveryCount.value ? 'mixed' : 'new_registration'
       payload.retryOnFailure = createRetryOnFailure.value
-      if (createRetryOnFailure.value) payload.numberRetryLimit = createNumberRetryLimit.value
+      if (createRetryOnFailure.value) payload.numberRetryLimit = createNumberAttemptLimit.value
       payload.platform = taskPlatform.value
       payload.country = taskPlatform.value === 'rentws' ? rentWSCountry : taskCountry.value
       payload.ddd = taskPlatform.value === 'smsman' ? [smsmanCountryId.value] : (dddSupported.value ? taskDDD.value : [])
