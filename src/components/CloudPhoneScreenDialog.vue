@@ -29,10 +29,11 @@
         <div v-if="!playing" class="screen-status" role="status">{{ status }}</div>
       </div>
       <div v-if="playing && !setupVisible" class="screen-actions screen-controls">
-        <el-button size="small" @click="toggleControl">{{ controlling ? '停止操作' : '手动操作' }}</el-button>
+        <el-button size="small" :disabled="!directControlOpen" @click="toggleControl">{{ controlling ? '停止操作' : '手动操作' }}</el-button>
         <template v-if="controlling">
           <el-button v-for="button in navigation" :key="button.action" size="small" @click="sendControl({ action: button.action })">{{ button.label }}</el-button>
         </template>
+        <small v-else-if="!directControlOpen">设备尚未建立直连控制通道</small>
       </div>
     </section>
   </Teleport>
@@ -58,6 +59,8 @@ const checkingNetwork = ref(false)
 const networkResult = ref('')
 let networkCheck
 const controlling = ref(false)
+const directControlOpen = ref(false)
+const controlChannelLabel = 'screen-control'
 const navigation = [{ action: 'back', label: '返回' }, { action: 'home', label: '主页' }, { action: 'recents', label: '最近任务' }]
 let touch = null
 
@@ -149,9 +152,10 @@ function finishSetup() {
 }
 
 function sendControl(event) {
-  const socket = session?.socket
-  if (!playing.value || !controlling.value || socket?.readyState !== WebSocket.OPEN) return
-  socket.send(JSON.stringify({ type: 'control', ...event }))
+  const channel = session?.controlChannel
+  if (!playing.value || !controlling.value || channel?.readyState !== 'open') return
+  if (event.phase === 'move' && channel.bufferedAmount > 64 * 1024) return
+  channel.send(JSON.stringify({ type: 'control', ...event }))
 }
 
 function touchPoint(event, clamp = false) {
@@ -223,11 +227,13 @@ function disconnect() {
   const current = session
   endTouch()
   controlling.value = false
+  directControlOpen.value = false
   session = undefined
   playing.value = false
   if (!current) return ending
   clearTimeout(current.timeout)
   current.socket?.close()
+  current.controlChannel?.close()
   current.peer?.close()
   current.stream?.getTracks().forEach(track => track.stop())
   if (video.value) video.value.srcObject = null
@@ -286,9 +292,30 @@ async function connect() {
   }
 }
 
+function bindControlChannel(current, channel) {
+  if (session !== current || channel.label !== controlChannelLabel || current.controlChannel) {
+    if (channel.label === controlChannelLabel) channel.close()
+    return
+  }
+  current.controlChannel = channel
+  const update = () => {
+    if (session !== current || current.controlChannel !== channel) return
+    directControlOpen.value = channel.readyState === 'open'
+    if (!directControlOpen.value) {
+      controlling.value = false
+      touch = null
+      if (channel.readyState === 'closed') current.controlChannel = null
+    }
+  }
+  channel.onopen = update
+  channel.onclose = update
+  update()
+}
+
 function openPeer(current, iceServers) {
   const peer = new RTCPeerConnection({ iceServers: iceServers.length ? [{ urls: iceServers }] : [] })
   current.peer = peer
+  peer.ondatachannel = ({ channel }) => bindControlChannel(current, channel)
   peer.onicecandidate = ({ candidate }) => {
     if (candidate && session === current && current.socket.readyState === WebSocket.OPEN) {
       current.socket.send(JSON.stringify({ type: 'candidate', ...candidate.toJSON() }))
