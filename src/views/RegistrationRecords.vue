@@ -34,12 +34,12 @@
         </el-table-column>
         <el-table-column prop="deviceSerial" label="设备序列号" min-width="180" />
         <el-table-column prop="number" label="注册号码" min-width="145" />
-        <el-table-column prop="country" label="国家" width="90"><template #default="{ row }">{{ row.country || '-' }}</template></el-table-column>
-        <el-table-column prop="ddd" label="区号" width="80"><template #default="{ row }">{{ row.ddd || '-' }}</template></el-table-column>
-        <el-table-column prop="otp" label="验证码" width="100" />
         <el-table-column prop="currentStep" label="当前步骤" min-width="150" />
         <el-table-column prop="status" label="状态" width="100"><template #default="{ row }"><el-tag :type="statusType(row.status)">{{ statusLabel(row.status) }}</el-tag></template></el-table-column>
         <el-table-column prop="errorMessage" label="错误描述" min-width="220" show-overflow-tooltip />
+        <el-table-column prop="country" label="国家" width="90"><template #default="{ row }">{{ row.country || '-' }}</template></el-table-column>
+        <el-table-column prop="ddd" label="区号" width="80"><template #default="{ row }">{{ row.ddd || '-' }}</template></el-table-column>
+        <el-table-column prop="otp" label="验证码" width="100" />
         <el-table-column label="创建时间" min-width="170"><template #default="{ row }">{{ formatTime(row.createdAt) }}</template></el-table-column>
         <el-table-column label="更新时间" min-width="170"><template #default="{ row }">{{ formatTime(row.updatedAt) }}</template></el-table-column>
       </el-table>
