@@ -106,7 +106,7 @@ const inputReadyStep = computed(() => {
 const actionLabel = computed(() => {
   if (activeStep.value === steps.length - 1) return sessionId.value ? '读取注册结果' : '流程已结束'
   if (activeStep.value === 0) return sessionId.value ? '刷新未注册设备' : '执行准备云手机'
-  if (activeStep.value === 1) return '执行请求平台号码'
+  if (activeStep.value === 1) return form.phoneNumber ? '执行下发注册' : '执行请求平台号码'
   if (activeStep.value === 2) return form.taskType === 'account_recovery' ? '执行重新登录' : '执行下发注册'
   if (activeStep.value === 3) return '读取验证码请求回传'
   if (activeStep.value === 4) return '读取验证码推送回传'
@@ -256,8 +256,18 @@ const startOrRefresh = async () => {
       const shutdownRequired = prepared.data?.shutdownRequired
       logs.value.push({ time: new Date().toLocaleTimeString(), text: shutdownRequired === false ? '已执行准备云手机：目标设备已开机或在线名额未满，跳过关机' : '已执行准备云手机：完成在线设备关机检查', subject: currentSubject.value })
     } else if (activeStep.value === 1) {
-      if (form.phoneNumber) { await api.put(`/registration/test-sessions/${sessionId.value}/number`, { phoneNumber: form.phoneNumber }); activeStep.value = 2; logs.value.push({ time: new Date().toLocaleTimeString(), text: `已填写注册号码 ${form.phoneNumber}，跳过请求平台号码`, subject: currentSubject.value }) }
-      else { const body = await api.post(`/registration/test-sessions/${sessionId.value}/rent`); form.phoneNumber = body.data?.detail?.number || ''; if (!form.phoneNumber) throw new Error('注册平台没有返回号码'); activeStep.value = 2; logs.value.push({ time: new Date().toLocaleTimeString(), text: `已执行请求平台号码，获得 ${form.phoneNumber}`, subject: currentSubject.value }) }
+      if (form.phoneNumber) {
+        await api.put(`/registration/test-sessions/${sessionId.value}/number`, { phoneNumber: form.phoneNumber })
+        await api.post(`/registration/test-sessions/${sessionId.value}/register`)
+        activeStep.value = form.otp ? 4 : 3
+        logs.value.push({ time: new Date().toLocaleTimeString(), text: `已使用手填号码 ${form.phoneNumber} 下发注册，跳过请求平台号码`, subject: currentSubject.value })
+      } else {
+        const body = await api.post(`/registration/test-sessions/${sessionId.value}/rent`)
+        form.phoneNumber = body.data?.detail?.number || ''
+        if (!form.phoneNumber) throw new Error('注册平台没有返回号码')
+        activeStep.value = 2
+        logs.value.push({ time: new Date().toLocaleTimeString(), text: `已执行请求平台号码，获得 ${form.phoneNumber}`, subject: currentSubject.value })
+      }
     } else if (activeStep.value === 2) {
       await api.post(`/registration/test-sessions/${sessionId.value}/register`); activeStep.value = form.taskType === 'account_recovery' ? 5 : 3
       logs.value.push({ time: new Date().toLocaleTimeString(), text: '已执行下发注册/重新登录，等待云手机回传', subject: currentSubject.value })
@@ -341,14 +351,6 @@ watch(() => [form.provider, form.containerNumber, form.serialNumber, form.phoneN
   }
   if (!form.phoneNumber) {
     activeStep.value = Math.min(activeStep.value, 1)
-    return
-  }
-  if (activeStep.value === 1) {
-    activeStep.value = 2
-    return
-  }
-  if (form.otp && activeStep.value === 3) {
-    activeStep.value = 4
     return
   }
   if (form.otp && activeStep.value === 3) {
