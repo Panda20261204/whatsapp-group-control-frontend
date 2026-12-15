@@ -16,7 +16,11 @@
           <el-button size="small" :disabled="!canDownloadMacProfile" @click="downloadMacProfile">下载 macOS 描述文件</el-button>
         </div>
         <p>Windows 用当前 Chrome 账号以管理员身份运行脚本。macOS 打开下载的描述文件，在「系统设置 → 通用 → 设备管理」检查并安装。</p>
-        <el-button size="small" type="primary" @click="finishSetup">已配置，连接画面</el-button>
+        <div class="screen-actions">
+          <el-button size="small" :loading="checkingNetwork" @click="checkNetwork">检测本浏览器连接</el-button>
+          <el-button size="small" type="primary" @click="finishSetup">已配置，连接画面</el-button>
+        </div>
+        <p v-if="networkResult" role="status">{{ networkResult }}</p>
       </div>
       <div v-else class="screen-preview">
         <video v-show="playing" ref="video" autoplay playsinline muted :class="{ 'screen-controlling': controlling }"
@@ -51,6 +55,9 @@ const origin = window.location.origin
 const canDownloadMacProfile = /^https:\/\/[a-z0-9][a-z0-9.-]*(?::[0-9]+)?$/i.test(origin)
 const setupKey = 'geekws.screenlink.setup.v1'
 const setupVisible = ref(false)
+const checkingNetwork = ref(false)
+const networkResult = ref('')
+let networkCheck
 const controlReady = ref(false)
 const controlling = ref(false)
 const navigation = [{ action: 'back', label: '返回' }, { action: 'home', label: '主页' }, { action: 'recents', label: '最近任务' }]
@@ -81,7 +88,63 @@ function showSetup() {
   setupVisible.value = true
 }
 
+async function checkNetwork() {
+  if (checkingNetwork.value || !props.device?.id) return
+  checkingNetwork.value = true
+  networkResult.value = ''
+  const current = { cancel: null }
+  networkCheck = current
+  let peer
+  let timeout
+  try {
+    const { data } = await api.post('/devices/' + encodeURIComponent(props.device.id) + '/screen-link/check')
+    if (networkCheck !== current) return
+    const iceServers = data.iceServers
+    peer = new RTCPeerConnection({ iceServers: iceServers.length ? [{ urls: iceServers }] : [] })
+    let hostIP = false
+    let mdns = false
+    let serverReflexive = false
+    const gathering = new Promise(resolve => {
+      current.cancel = resolve
+      timeout = window.setTimeout(resolve, 9000)
+      peer.onicecandidate = ({ candidate }) => {
+        if (!candidate) return resolve()
+        if (candidate.type === 'srflx') serverReflexive = true
+        if (candidate.type === 'host') {
+          const address = candidate.address || candidate.candidate.split(' ')[4] || ''
+          if (/\.local\.?$/i.test(address)) mdns = true
+          else if (address) hostIP = true
+        }
+      }
+    })
+    peer.createDataChannel('ice-check')
+    await peer.setLocalDescription(await peer.createOffer())
+    await gathering
+    if (networkCheck !== current) return
+    const local = hostIP ? '已收到本地 IP 候选' : mdns ? '本地候选仍使用 mDNS，请核对 chrome://policy 后重启 Chrome' : '未收到本地候选'
+    const stun = !iceServers.length ? '后台未配置 STUN' : serverReflexive ? 'STUN 已返回 srflx 候选' : '未收到 STUN 的 srflx 候选'
+    networkResult.value = `${local}。 ${stun}。`
+  } catch (error) {
+    if (networkCheck === current) networkResult.value = error.message || '检测失败'
+  } finally {
+    clearTimeout(timeout)
+    peer?.close()
+    if (networkCheck === current) {
+      networkCheck = undefined
+      checkingNetwork.value = false
+    }
+  }
+}
+
+function cancelNetworkCheck() {
+  const current = networkCheck
+  networkCheck = undefined
+  current?.cancel?.()
+  checkingNetwork.value = false
+}
+
 function finishSetup() {
+  cancelNetworkCheck()
   try { localStorage.setItem(setupKey, '1') } catch { /* Storage can be disabled. */ }
   setupVisible.value = false
   void connect()
@@ -278,12 +341,16 @@ watch(() => [props.modelValue, props.device?.id], ([visible]) => {
     void connect()
   }
   else {
+    cancelNetworkCheck()
     drag = null
     position.value = null
     disconnect()
   }
 }, { flush: 'post' })
-onBeforeUnmount(disconnect)
+onBeforeUnmount(() => {
+  cancelNetworkCheck()
+  disconnect()
+})
 </script>
 
 <style scoped>
