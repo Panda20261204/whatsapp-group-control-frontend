@@ -10,12 +10,12 @@
         <el-button size="small" @click="emit('update:modelValue', false)">关闭</el-button>
       </header>
       <div v-if="setupVisible" class="screen-setup">
-        <p>首次连接请下载并运行对应脚本，按提示输入 <code>{{ origin }}</code>，完成后重启 Chrome。</p>
+        <p>首次连接需为当前后台地址 <code>{{ origin }}</code> 配置 Chrome。完成后重启 Chrome。</p>
         <div class="screen-actions">
           <a :href="setupAsset('chrome-udp.bat')" download>Windows 脚本</a>
-          <a :href="setupAsset('chrome-udp.command')" download>macOS 脚本</a>
+          <el-button size="small" :disabled="!canDownloadMacProfile" @click="downloadMacProfile">下载 macOS 描述文件</el-button>
         </div>
-        <p>Windows 使用 Chrome 所在账号以管理员身份运行。macOS 在「终端」用 <code>bash</code> 运行下载的脚本，再到系统设置确认安装描述文件。</p>
+        <p>Windows 用当前 Chrome 账号以管理员身份运行脚本。macOS 打开下载的描述文件，在「系统设置 → 通用 → 设备管理」检查并安装。</p>
         <el-button size="small" type="primary" @click="finishSetup">已配置，连接画面</el-button>
       </div>
       <div v-else class="screen-preview">
@@ -38,6 +38,7 @@
 <script setup>
 import { onBeforeUnmount, ref, watch } from 'vue'
 import api from '@/api'
+import macProfileTemplate from '@/utils/screenlink-chrome.mobileconfig?raw'
 
 const props = defineProps({ modelValue: Boolean, device: Object })
 const emit = defineEmits(['update:modelValue'])
@@ -47,6 +48,7 @@ const video = ref(null)
 let drag = null
 
 const origin = window.location.origin
+const canDownloadMacProfile = /^https:\/\/[a-z0-9][a-z0-9.-]*(?::[0-9]+)?$/i.test(origin)
 const setupKey = 'geekws.screenlink.setup.v1'
 const setupVisible = ref(false)
 const controlReady = ref(false)
@@ -56,6 +58,17 @@ let touch = null
 
 function setupAsset(file) {
   return import.meta.env.BASE_URL + 'screen-setup/' + file
+}
+
+function downloadMacProfile() {
+  if (!canDownloadMacProfile) return
+  const profile = macProfileTemplate.replace('__SCREENLINK_ORIGIN__', origin)
+  const url = URL.createObjectURL(new Blob([profile], { type: 'application/x-apple-aspen-config' }))
+  const download = document.createElement('a')
+  download.href = url
+  download.download = 'GeekWS-Chrome.mobileconfig'
+  download.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 function needsSetup() {
