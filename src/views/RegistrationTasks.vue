@@ -58,8 +58,8 @@
         <el-form-item label="国家" :required="!isRecoverySelection">
           <el-input v-if="taskPlatform === 'rentws'" :model-value="rentWSCountry" :disabled="isRecoverySelection" readonly />
           <el-select v-else v-model="taskCountry" :loading="countryOptionsLoading" :disabled="isRecoverySelection || !countryOptions.length"
-                     filterable :remote="false" placeholder="搜索或选择国家" @change="syncSelectedCountry">
-            <el-option v-for="item in countryOptions" :key="item.id" :label="countryOptionLabel(item)" :value="item.title || item.name" />
+                     filterable :remote="false" placeholder="搜索或选择国家" @visible-change="handleCountryDropdownVisible" @change="syncSelectedCountry">
+            <el-option v-for="item in countryOptions" :key="item.id" :label="countryDisplayName(item)" :value="item.title || item.name" />
           </el-select>
         </el-form-item>
         <el-form-item label="每步超时" required>
@@ -240,8 +240,8 @@ const fetchDetails = async (showLoading = false) => { if (!detailVisible.value |
 const openDetails = async row => { detailVisible.value = true; detailLoading.value = true; try { const res = await api.get(`/registration/tasks/${row.id}/details`); details.value = res.data.data || []; selectDetail(details.value[0]) } catch (e) { ElMessage.error(e.message || '获取注册详情失败') } finally { detailLoading.value = false } if (detailTimer) clearInterval(detailTimer); detailTimer = window.setInterval(() => fetchDetails(false), 3000) }
 const closeDetails = () => { if (detailTimer) { clearInterval(detailTimer); detailTimer = null } selectedDetail.value = null; detailStep.value = 0 }
 const countryDisplayName = item => { if (!item?.code) return item?.title || item?.name || '-'; try { return new Intl.DisplayNames(['zh-CN'], { type: 'region' }).of(item.code.toUpperCase()) || item.title || item.name || '-' } catch { return item.title || item.name || '-' } }
-const countryOptionLabel = item => `${countryDisplayName(item)}（可用 ${item.available ?? 0} 个${item.price != null ? `，价格 ${formatSMSManPrice(item.price)}` : '，价格未知'}）`
 const syncSelectedCountry = value => { const item = countryOptions.value.find(option => (option.title || option.name) === value); smsmanCountryId.value = taskPlatform.value === 'smsman' ? (item?.id ?? null) : null }
+const handleCountryDropdownVisible = async visible => { if (!visible || !taskPlatform.value || taskPlatform.value === 'rentws' || countryOptionsLoading.value) return; countryOptionsLoading.value = true; try { const res = await api.get(`/system/registration-platforms/${taskPlatform.value}/options`); countryOptions.value = res.data || []; if (countryOptions.value.length === 1 && !taskCountry.value) { taskCountry.value = countryOptions.value[0].title || countryOptions.value[0].name || ''; syncSelectedCountry(taskCountry.value) } } catch (error) { ElMessage.error(error.message || '获取平台注册国家列表失败') } finally { countryOptionsLoading.value = false } }
 const rentWSCountry = '巴西'
 const refreshDDD = async () => {
   const platformCode = taskPlatform.value
@@ -256,20 +256,7 @@ const refreshDDD = async () => {
   countryOptionsLoading.value = false
   if (platformCode === 'rentws') return
 
-  countryOptionsLoading.value = true
-  try {
-    const res = await api.get(`/system/registration-platforms/${platformCode}/options`)
-    if (platformCode !== taskPlatform.value) return
-    countryOptions.value = res.data || []
-    if (countryOptions.value.length === 1) {
-      taskCountry.value = countryOptions.value[0].title || countryOptions.value[0].name || ''
-      syncSelectedCountry(taskCountry.value)
-    }
-  } catch (error) {
-    if (platformCode === taskPlatform.value) ElMessage.error(error.message || '获取平台注册国家列表失败')
-  } finally {
-    if (platformCode === taskPlatform.value) countryOptionsLoading.value = false
-  }
+  if (platformCode === 'rentws') taskCountry.value = rentWSCountry
 }
 const isRegistrationCandidate = device => {
   const status = String(device.wsStatus || '').trim().toLowerCase()
@@ -311,7 +298,6 @@ const handleTaskContainersChange = () => {
   const eligibleIDs = new Set(taskDevices.value.map(device => device.id))
   selectedTaskDeviceIds.value = selectedTaskDeviceIds.value.filter(id => eligibleIDs.has(id))
 }
-const formatSMSManPrice = value => { if (value && typeof value === 'object') return value.cost ?? value.price ?? '-'; return value ?? '-' }
 const openCreateTask = async () => { createStepTimeout.value = 3; createRetryOnFailure.value = true; createNumberRetryLimit.value = defaultNumberRetryLimit; createVisible.value = true; createLoading.value = true; platforms.value = []; taskPlatform.value = ''; taskCountry.value = ''; countryOptions.value = []; selectedContainerNumbers.value = []; devicesByContainer.value = {}; selectedTaskDeviceIds.value = []; smsmanCountries.value = []; smsmanCountryId.value = null; taskDDD.value = [...dddOptions.value]; dddSupported.value = false; dddPickerOpen.value = false; dddSearch.value = ''; try { const [platformRes, containerRes] = await Promise.all([api.get('/system/registration-platforms'), api.get('/containers/list')]); platforms.value = (platformRes.data || []).filter(item => item.enabled); containers.value = containerRes.data || []; taskPlatform.value = platforms.value[0]?.code || ''; if (taskPlatform.value) await refreshDDD(); await loadTaskDevices() } catch (e) { ElMessage.error(e.message || '获取平台注册配置失败') } finally { createLoading.value = false } }
 const createTask = async () => {
   if (!isRecoverySelection.value && createRetryOnFailure.value && (!Number.isInteger(createNumberRetryLimit.value) || createNumberRetryLimit.value < 1)) {
