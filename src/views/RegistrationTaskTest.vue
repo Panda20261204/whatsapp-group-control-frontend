@@ -252,6 +252,9 @@ const startOrRefresh = async () => {
       if (prepared.data?.detail?.deviceSerial) {
         form.serialNumber = prepared.data.detail.deviceSerial
         activeStep.value = form.taskType === 'account_recovery' ? 2 : (form.phoneNumber ? 2 : 1)
+        if (form.taskType !== 'account_recovery' && form.phoneNumber) {
+          await api.put(`/registration/test-sessions/${sessionId.value}/number`, { phoneNumber: form.phoneNumber })
+        }
       }
       const shutdownRequired = prepared.data?.shutdownRequired
       logs.value.push({ time: new Date().toLocaleTimeString(), text: shutdownRequired === false ? '已执行准备云手机：目标设备已开机或在线名额未满，跳过关机' : '已执行准备云手机：完成在线设备关机检查', subject: currentSubject.value })
@@ -269,6 +272,9 @@ const startOrRefresh = async () => {
         logs.value.push({ time: new Date().toLocaleTimeString(), text: `已执行请求平台号码，获得 ${form.phoneNumber}`, subject: currentSubject.value })
       }
     } else if (activeStep.value === 2) {
+      if (form.taskType !== 'account_recovery' && form.phoneNumber) {
+        await api.put(`/registration/test-sessions/${sessionId.value}/number`, { phoneNumber: form.phoneNumber })
+      }
       await api.post(`/registration/test-sessions/${sessionId.value}/register`); activeStep.value = form.taskType === 'account_recovery' ? 5 : 3
       logs.value.push({ time: new Date().toLocaleTimeString(), text: '已执行下发注册/重新登录，等待云手机回传', subject: currentSubject.value })
     } else if (activeStep.value === 3) {
