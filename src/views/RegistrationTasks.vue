@@ -26,10 +26,9 @@
     <el-dialog v-model="createVisible" title="新建注册任务" width="620px" :close-on-click-modal="false">
       <el-alert v-if="createLoading" title="正在加载平台注册配置、容器和可用设备数量，请稍候…" type="info" :closable="false" show-icon />
       <el-form label-width="90px">
-        <el-form-item label="注册平台" required><el-select v-model="taskPlatform" :loading="createLoading" :disabled="createLoading || platforms.length === 0" style="width:100%" @change="refreshDDD"><el-option v-for="item in platforms" :key="item.code" :label="item.name" :value="item.code" /></el-select></el-form-item>
-        <el-form-item label="国家" required><el-select v-model="taskCountry" style="width:100%" :loading="countryOptionsLoading" :disabled="taskPlatform === 'rentws' || !countryOptions.length" placeholder="请选择国家" @change="syncSelectedCountry"><el-option v-for="item in countryOptions" :key="item.id" :label="countryOptionLabel(item)" :value="item.title || item.name" /></el-select><div class="form-tip">不同注册平台使用各自的国家库存接口；RentWS 固定国家为巴西。</div></el-form-item>
-        <template v-if="taskKind === 'account_recovery'"><el-form-item label="容器编号" required><el-select v-model="recoveryContainer" style="width:100%" :loading="recoveryLoading" @change="loadRecoveryDevices"><el-option v-for="item in containers" :key="item.containerNumber" :label="item.containerNumber" :value="item.containerNumber" /></el-select></el-form-item><el-form-item label="设备序列号" required><el-select v-model="recoverySerial" style="width:100%" :loading="recoveryLoading" :disabled="!recoveryContainer"><el-option v-for="item in recoveryDevices" :key="item.serialNumber" :label="`${item.serialNumber}（${item.wsNumber || '无号码'}）`" :value="item.serialNumber" /></el-select></el-form-item></template>
-        <el-form-item label="指定设备"><el-select v-model="selectedTaskDeviceIds" multiple collapse-tags collapse-tags-tooltip clearable filterable :loading="taskDevicesLoading" :disabled="!selectedContainerNumbers.length" style="width:100%" placeholder="可多选；不选择时按数量自动分配" @change="syncTaskCountFromDevices"><el-option v-for="item in taskDevices" :key="item.id" :label="`${item.containerNumber} / ${item.serialNumber}（${wsStatusLabel(item.wsStatus)}）`" :value="item.id" /></el-select><div class="form-tip">新号注册可指定多台设备；老号找回每次选一台已有 WS 号码的登出设备或申诉满 24 小时的设备。</div></el-form-item>
+        <el-form-item v-if="!isRecoverySelection" label="注册平台" required><el-select v-model="taskPlatform" :loading="createLoading" :disabled="createLoading || platforms.length === 0" style="width:100%" @change="refreshDDD"><el-option v-for="item in platforms" :key="item.code" :label="item.name" :value="item.code" /></el-select></el-form-item>
+        <el-form-item v-if="!isRecoverySelection" label="国家" required><el-select v-model="taskCountry" style="width:100%" :loading="countryOptionsLoading" :disabled="taskPlatform === 'rentws' || !countryOptions.length" placeholder="请选择国家" @change="syncSelectedCountry"><el-option v-for="item in countryOptions" :key="item.id" :label="countryOptionLabel(item)" :value="item.title || item.name" /></el-select><div class="form-tip">不同注册平台使用各自的国家库存接口；RentWS 固定国家为巴西。</div></el-form-item>
+        <el-form-item label="指定设备"><el-select v-model="selectedTaskDeviceIds" multiple collapse-tags collapse-tags-tooltip clearable filterable :loading="taskDevicesLoading" :disabled="!selectedContainerNumbers.length" style="width:100%" placeholder="可多选；不选择时按数量自动分配" @change="syncTaskCountFromDevices"><el-option v-for="item in taskDevices" :key="item.id" :label="`${item.containerNumber} / ${item.serialNumber}（${wsStatusLabel(item.wsStatus)}）`" :value="item.id" /></el-select><div class="form-tip">老号找回可多选同一容器内的登出设备或申诉满 24 小时的设备，每台复用自己的 WS 号码。新号注册与老号找回请分别创建任务。</div></el-form-item>
         <el-form-item label="每步超时" required>
           <el-input-number v-model="createStepTimeout" :min="1" :precision="0" controls-position="right" />
           <span class="field-unit">分钟</span>
@@ -44,7 +43,7 @@
         </el-form-item>
         <el-form-item label="目标成功数" required><el-input-number v-model="taskCount" :min="taskCountMin" :max="taskMaxCount" :disabled="selectedTaskDeviceIds.length > 0" controls-position="right" style="width:100%" /><div class="form-tip">{{ selectedTaskDeviceIds.length ? `已指定 ${selectedTaskDeviceIds.length} 台设备，注册数量已自动确定。` : `未指定设备时，系统会在所选容器中自动分配；当前最多可用 ${taskMaxCount} 台。` }}</div></el-form-item>
         <el-form-item label="任务容器" required><el-select v-model="selectedContainerNumbers" multiple collapse-tags collapse-tags-tooltip clearable style="width:100%" placeholder="默认选择全部容器" @change="handleTaskContainersChange"><el-option v-for="item in containers" :key="item.containerNumber" :label="`${item.containerNumber}（可用 ${availability[item.containerNumber] || 0} 台）`" :value="item.containerNumber" /></el-select><div class="form-tip">可多选容器，默认全选。设备须环境有效，适配器离线也可选择。</div></el-form-item>
-        <template v-if="dddSupported">
+        <template v-if="dddSupported && !isRecoverySelection">
           <el-form-item label="优先区号（可选）" required>
             <div class="ddd-picker">
               <button type="button" class="ddd-trigger" @click="dddPickerOpen = !dddPickerOpen"><span>{{ taskDDD.length === dddOptions.length ? '全部区号 — 不限地区' : `已选择 ${taskDDD.length} 个区号` }}</span><span class="ddd-chevron">⌃</span></button>
@@ -56,7 +55,7 @@
           </el-form-item>
         </template>
       </el-form>
-      <template #footer><el-button @click="createVisible = false">取消</el-button><el-button type="primary" :loading="createLoading" :disabled="createLoading || !taskPlatform || !taskCount || !taskMaxCount || taskCount > taskMaxCount || (dddSupported && taskDDD.length === 0) || (taskPlatform === 'smsman' && !smsmanCountryId)" @click="createTask">创建任务</el-button></template>
+      <template #footer><el-button @click="createVisible = false">取消</el-button><el-button type="primary" :loading="createLoading" :disabled="createLoading || !taskCount || taskCount > taskMaxCount || (!isRecoverySelection && (!taskPlatform || (dddSupported && !taskDDD.length) || (taskPlatform === 'smsman' && !smsmanCountryId)))" @click="createTask">创建任务</el-button></template>
     </el-dialog>
     <el-dialog v-model="editRetryVisible" title="修改注册任务" width="460px">
       <el-form label-width="90px">
@@ -89,7 +88,7 @@ import { Plus, Refresh } from '@element-plus/icons-vue'
 import api from '@/api'
 import { canReuseRegistrationNumber } from '@/utils/registrationDevices'
 const tasks = ref([]); const loading = ref(false); const page = ref(1); const pageSize = ref(20); const total = ref(0); const details = ref([]); const detailVisible = ref(false); const detailLoading = ref(false); const selectedDetail = ref(null); const detailStep = ref(0); let detailTimer
-const createVisible = ref(false); const createLoading = ref(false); const platforms = ref([]); const taskKind = ref('new_registration'); const taskPlatform = ref(''); const taskCountry = ref(''); const countryOptions = ref([]); const countryOptionsLoading = ref(false); const taskCount = ref(1); const containers = ref([]); const selectedContainerNumbers = ref([]); const taskDevices = ref([]); const selectedTaskDeviceIds = ref([]); const taskDevicesLoading = ref(false); const recoveryContainer = ref(''); const recoverySerial = ref(''); const recoveryDevices = ref([]); const recoveryLoading = ref(false); const availability = ref({}); const smsmanCountries = ref([]); const smsmanCountriesLoading = ref(false); const smsmanCountryId = ref(null); const dddOptions = ref([11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 24, 27, 28, 31, 32, 33, 34, 35, 37, 38, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 53, 54, 55, 61, 62, 63, 64, 65, 66, 67, 68, 69, 71, 73, 74, 75, 77, 79, 81, 82, 83, 84, 85, 86, 87, 88, 89, 91, 92, 93, 94, 95, 96, 97, 98, 99]); const taskDDD = ref([...dddOptions.value]); const dddSupported = ref(false); const dddPickerOpen = ref(false); const dddSearch = ref('')
+const createVisible = ref(false); const createLoading = ref(false); const platforms = ref([]); const taskPlatform = ref(''); const taskCountry = ref(''); const countryOptions = ref([]); const countryOptionsLoading = ref(false); const taskCount = ref(1); const containers = ref([]); const selectedContainerNumbers = ref([]); const taskDevices = ref([]); const selectedTaskDeviceIds = ref([]); const taskDevicesLoading = ref(false); const availability = ref({}); const smsmanCountries = ref([]); const smsmanCountriesLoading = ref(false); const smsmanCountryId = ref(null); const dddOptions = ref([11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 24, 27, 28, 31, 32, 33, 34, 35, 37, 38, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 53, 54, 55, 61, 62, 63, 64, 65, 66, 67, 68, 69, 71, 73, 74, 75, 77, 79, 81, 82, 83, 84, 85, 86, 87, 88, 89, 91, 92, 93, 94, 95, 96, 97, 98, 99]); const taskDDD = ref([...dddOptions.value]); const dddSupported = ref(false); const dddPickerOpen = ref(false); const dddSearch = ref('')
 const defaultNumberRetryLimit = 5
 const createNumberRetryLimit = ref(defaultNumberRetryLimit)
 const createRetryOnFailure = ref(true)
@@ -101,8 +100,8 @@ const editStepTimeout = ref(3)
 const editSupportsRetry = ref(true)
 const editingTaskId = ref('')
 const savingRetry = ref(false)
-const isRecoverySelection = computed(() => taskKind.value === 'account_recovery' ||
-  taskDevices.value.some(device => selectedTaskDeviceIds.value.includes(device.id) && canReuseRegistrationNumber(device)))
+const selectedTaskDevices = computed(() => taskDevices.value.filter(device => selectedTaskDeviceIds.value.includes(device.id)))
+const isRecoverySelection = computed(() => selectedTaskDevices.value.some(device => canReuseRegistrationNumber(device)))
 
 const openEditRetry = row => {
   editingTaskId.value = row.id
@@ -140,7 +139,7 @@ const saveRetry = async () => {
     savingRetry.value = false
   }
 }
-const taskMaxCount = computed(() => { const selected = selectedContainerNumbers.value.length ? selectedContainerNumbers.value : Object.keys(availability.value); return Math.max(0, ...selected.map(number => Number(availability.value[number] || 0)), 0) })
+const taskMaxCount = computed(() => { if (selectedTaskDevices.value.length) return Math.min(100, selectedTaskDevices.value.length); const selected = selectedContainerNumbers.value.length ? selectedContainerNumbers.value : Object.keys(availability.value); return Math.max(0, ...selected.map(number => Number(availability.value[number] || 0)), 0) })
 const taskCountMin = computed(() => taskMaxCount.value > 0 ? 1 : 0)
 const filteredDDDOptions = computed(() => dddOptions.value.filter(item => String(item).includes(dddSearch.value.trim())))
 let refreshTimer
@@ -169,7 +168,7 @@ const closeDetails = () => { if (detailTimer) { clearInterval(detailTimer); deta
 const countryDisplayName = item => { if (!item?.code) return item?.title || item?.name || '-'; try { return new Intl.DisplayNames(['zh-CN'], { type: 'region' }).of(item.code.toUpperCase()) || item.title || item.name || '-' } catch { return item.title || item.name || '-' } }
 const countryOptionLabel = item => `${countryDisplayName(item)}（可用 ${item.available ?? 0} 个${item.price != null ? `，价格 ${formatSMSManPrice(item.price)}` : '，价格未知'}）`
 const syncSelectedCountry = value => { const item = countryOptions.value.find(option => (option.title || option.name) === value); smsmanCountryId.value = taskPlatform.value === 'smsman' ? (item?.id ?? null) : null }
-const refreshDDD = async () => { const platform = platforms.value.find(item => item.code === taskPlatform.value); dddSupported.value = taskKind.value === 'new_registration' && (taskPlatform.value === 'rentws' || !!platform?.dddSupported); smsmanCountryId.value = null; smsmanCountries.value = []; taskCountry.value = ''; countryOptions.value = []; countryOptionsLoading.value = true; try { const res = await api.get(`/system/registration-platforms/${taskPlatform.value}/options`); countryOptions.value = res.data || []; if (taskPlatform.value === 'rentws') taskCountry.value = '巴西'; else if (countryOptions.value.length === 1) { taskCountry.value = countryOptions.value[0].title || countryOptions.value[0].name || ''; syncSelectedCountry(taskCountry.value) } } catch (e) { ElMessage.error(e.message || '获取平台注册国家列表失败') } finally { countryOptionsLoading.value = false }; if (!dddSupported.value) { taskDDD.value = []; dddPickerOpen.value = false; return }; taskDDD.value = [...dddOptions.value] }
+const refreshDDD = async () => { const platform = platforms.value.find(item => item.code === taskPlatform.value); dddSupported.value = taskPlatform.value === 'rentws' || !!platform?.dddSupported; smsmanCountryId.value = null; smsmanCountries.value = []; taskCountry.value = ''; countryOptions.value = []; countryOptionsLoading.value = true; try { const res = await api.get(`/system/registration-platforms/${taskPlatform.value}/options`); countryOptions.value = res.data || []; if (taskPlatform.value === 'rentws') taskCountry.value = '巴西'; else if (countryOptions.value.length === 1) { taskCountry.value = countryOptions.value[0].title || countryOptions.value[0].name || ''; syncSelectedCountry(taskCountry.value) } } catch (e) { ElMessage.error(e.message || '获取平台注册国家列表失败') } finally { countryOptionsLoading.value = false }; if (!dddSupported.value) { taskDDD.value = []; dddPickerOpen.value = false; return }; taskDDD.value = [...dddOptions.value] }
 const isRegistrationCandidate = device => {
   const status = String(device.wsStatus || '').trim().toLowerCase()
   return String(device.environmentStatus || '').trim().toLowerCase() === 'valid' &&
@@ -182,16 +181,67 @@ const syncTaskCountFromDevices = () => { if (selectedTaskDeviceIds.value.length)
 const loadTaskDevices = async () => { selectedTaskDeviceIds.value = []; taskDevices.value = []; if (!selectedContainerNumbers.value.length) return; taskDevicesLoading.value = true; try { const result = await Promise.all(selectedContainerNumbers.value.map(fetchContainerCandidates)); taskDevices.value = [...new Map(result.flat().map(item => [item.id, item])).values()] } catch (e) { ElMessage.error(e.message || '获取可指定设备失败') } finally { taskDevicesLoading.value = false } }
 const handleTaskContainersChange = async () => { normalizeTaskCount(); await loadTaskDevices() }
 const normalizeTaskCount = () => { if (selectedTaskDeviceIds.value.length) { taskCount.value = selectedTaskDeviceIds.value.length; return }; if (taskMaxCount.value === 0) { taskCount.value = 0; return }; if (taskCount.value < 1 || taskCount.value > taskMaxCount.value) taskCount.value = Math.min(Math.max(taskCount.value, 1), taskMaxCount.value) }
-const handleTaskKindChange = async () => { taskCount.value = 1; recoveryContainer.value = ''; recoverySerial.value = ''; recoveryDevices.value = []; refreshDDD(); if (containers.value.length) await loadAvailability() }
-const loadRecoveryDevices = async () => { recoverySerial.value = ''; recoveryDevices.value = []; if (!recoveryContainer.value) return; recoveryLoading.value = true; try { const res = await api.get('/devices/list', { params: { containerNumber: recoveryContainer.value, environmentStatus: 'valid', page: 1, page_size: 100 } }); recoveryDevices.value = (res.data?.data || []).filter(device => canReuseRegistrationNumber(device)) } catch (e) { ElMessage.error(e.message || '获取可复用原 WS 号码的设备失败') } finally { recoveryLoading.value = false } }
 const formatSMSManPrice = value => { if (value && typeof value === 'object') return value.cost ?? value.price ?? '-'; return value ?? '-' }
-const openCreateTask = async () => { createStepTimeout.value = 3; createRetryOnFailure.value = true; createNumberRetryLimit.value = defaultNumberRetryLimit; createVisible.value = true; createLoading.value = true; platforms.value = []; taskKind.value = 'new_registration'; taskPlatform.value = ''; taskCountry.value = ''; countryOptions.value = []; taskCount.value = 1; selectedContainerNumbers.value = []; taskDevices.value = []; selectedTaskDeviceIds.value = []; recoveryContainer.value = ''; recoverySerial.value = ''; recoveryDevices.value = []; availability.value = {}; smsmanCountries.value = []; smsmanCountryId.value = null; taskDDD.value = [...dddOptions.value]; dddSupported.value = false; dddPickerOpen.value = false; dddSearch.value = ''; try { const [platformRes, containerRes] = await Promise.all([api.get('/system/registration-platforms'), api.get('/containers/list')]); platforms.value = (platformRes.data || []).filter(item => item.enabled); containers.value = containerRes.data || []; taskPlatform.value = platforms.value[0]?.code || ''; if (taskPlatform.value) await refreshDDD(); await loadAvailability(); await loadTaskDevices() } catch (e) { ElMessage.error(e.message || '获取平台注册配置失败') } finally { createLoading.value = false } }
+const openCreateTask = async () => { createStepTimeout.value = 3; createRetryOnFailure.value = true; createNumberRetryLimit.value = defaultNumberRetryLimit; createVisible.value = true; createLoading.value = true; platforms.value = []; taskPlatform.value = ''; taskCountry.value = ''; countryOptions.value = []; taskCount.value = 1; selectedContainerNumbers.value = []; taskDevices.value = []; selectedTaskDeviceIds.value = []; availability.value = {}; smsmanCountries.value = []; smsmanCountryId.value = null; taskDDD.value = [...dddOptions.value]; dddSupported.value = false; dddPickerOpen.value = false; dddSearch.value = ''; try { const [platformRes, containerRes] = await Promise.all([api.get('/system/registration-platforms'), api.get('/containers/list')]); platforms.value = (platformRes.data || []).filter(item => item.enabled); containers.value = containerRes.data || []; taskPlatform.value = platforms.value[0]?.code || ''; if (taskPlatform.value) await refreshDDD(); await loadAvailability(); await loadTaskDevices() } catch (e) { ElMessage.error(e.message || '获取平台注册配置失败') } finally { createLoading.value = false } }
 const createTask = async () => {
   if (!isRecoverySelection.value && createRetryOnFailure.value && (!Number.isInteger(createNumberRetryLimit.value) || createNumberRetryLimit.value < 1)) {
     ElMessage.warning('单设备重试上限必须为正整数')
     return
   }
-  if (!Number.isInteger(createStepTimeout.value) || createStepTimeout.value < 1) { ElMessage.warning('每步超时必须为正整数分钟'); return }; if (!selectedContainerNumbers.value.length) { ElMessage.warning('请至少选择一个容器'); return }; if (!taskCountry.value) { ElMessage.warning('请选择国家'); return }; const selectedDevices = taskDevices.value.filter(device => selectedTaskDeviceIds.value.includes(device.id)); if (selectedDevices.some(device => canReuseRegistrationNumber(device)) && selectedDevices.length > 1) { ElMessage.warning('复用原 WS 号码时，请单独选择一台设备创建老号找回任务'); return }; const count = selectedTaskDeviceIds.value.length || taskCount.value; if (!count || count > taskMaxCount.value) { ElMessage.warning(`所选容器当前最多可用 ${taskMaxCount.value} 台设备`); return }; try { await ElMessageBox.confirm(`将在所选 ${selectedTaskDeviceIds.value.length ? `指定的 ${selectedTaskDeviceIds.value.length} 台设备` : `${selectedContainerNumbers.value.length} 个容器中分配 ${count} 台设备`}，确定创建任务吗？`, '新建注册任务'); await api.post('/registration/tasks', { count, stepTimeoutMinutes: createStepTimeout.value, retryOnFailure: !isRecoverySelection.value && createRetryOnFailure.value, numberRetryLimit: !isRecoverySelection.value && createRetryOnFailure.value ? createNumberRetryLimit.value : undefined, deviceIds: selectedTaskDeviceIds.value, containerNumbers: selectedContainerNumbers.value, platform: taskPlatform.value, country: taskCountry.value, ddd: taskPlatform.value === 'smsman' ? [smsmanCountryId.value] : (dddSupported.value ? taskDDD.value : []) }); ElMessage.success('注册任务创建成功'); createVisible.value = false; await fetchTasks(true) } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '创建任务失败') } }
+  if (!Number.isInteger(createStepTimeout.value) || createStepTimeout.value < 1) {
+    ElMessage.warning('每步超时必须为正整数分钟')
+    return
+  }
+  if (!selectedContainerNumbers.value.length) {
+    ElMessage.warning('请至少选择一个容器')
+    return
+  }
+  if (!isRecoverySelection.value && !taskCountry.value) {
+    ElMessage.warning('请选择国家')
+    return
+  }
+  const selectedDevices = selectedTaskDevices.value
+  if (new Set(selectedDevices.map(device => device.containerNumber)).size > 1) {
+    ElMessage.warning('请从同一容器选择设备')
+    return
+  }
+  if (isRecoverySelection.value && !selectedDevices.every(device => canReuseRegistrationNumber(device))) {
+    ElMessage.warning('新号注册与老号找回请分别创建任务')
+    return
+  }
+  const count = selectedDevices.length || taskCount.value
+  if (!count || count > taskMaxCount.value) {
+    ElMessage.warning(`所选容器当前最多可用 ${taskMaxCount.value} 台设备`)
+    return
+  }
+  try {
+    const action = isRecoverySelection.value
+      ? `将在 ${count} 台选定设备上分别使用原 WS 号码重新登录`
+      : `将在所选 ${selectedDevices.length ? `指定的 ${count} 台设备` : `${selectedContainerNumbers.value.length} 个容器中分配 ${count} 台设备`}`
+    await ElMessageBox.confirm(`${action}，确定创建任务吗？`, '新建注册任务')
+    const payload = {
+      count,
+      stepTimeoutMinutes: createStepTimeout.value,
+      deviceIds: selectedDevices.map(device => device.id),
+      containerNumbers: selectedContainerNumbers.value
+    }
+    if (isRecoverySelection.value) {
+      payload.taskType = 'account_recovery'
+    } else {
+      payload.retryOnFailure = createRetryOnFailure.value
+      if (createRetryOnFailure.value) payload.numberRetryLimit = createNumberRetryLimit.value
+      payload.platform = taskPlatform.value
+      payload.country = taskCountry.value
+      payload.ddd = taskPlatform.value === 'smsman' ? [smsmanCountryId.value] : (dddSupported.value ? taskDDD.value : [])
+    }
+    await api.post('/registration/tasks', payload)
+    ElMessage.success('注册任务创建成功')
+    createVisible.value = false
+    await fetchTasks(true)
+  } catch (error) {
+    if (error !== 'cancel' && error !== 'close') ElMessage.error(error.message || '创建任务失败')
+  }
+}
 const taskFinished = row => Number(row.completed || 0)
 const taskProgress = row => { const totalCount = Number(row.total || 0); return totalCount > 0 ? Math.min(100, Math.round(taskFinished(row) / totalCount * 100)) : 0 }
 const taskStatus = row => (Number(row.total || 0) > 0 && taskFinished(row) >= Number(row.total || 0)) ? 'completed' : row.status === 'completed' ? 'stopped' : row.status
