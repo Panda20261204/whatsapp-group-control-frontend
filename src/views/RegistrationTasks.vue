@@ -58,7 +58,7 @@
         <el-form-item label="国家" :required="!isRecoverySelection">
           <el-input v-if="taskPlatform === 'rentws'" :model-value="rentWSCountry" :disabled="isRecoverySelection" readonly />
           <el-select v-else v-model="taskCountry" :loading="countryOptionsLoading" :disabled="isRecoverySelection || !countryOptions.length"
-                     placeholder="请选择国家" @change="syncSelectedCountry">
+                     filterable :remote="false" placeholder="搜索或选择国家" @change="syncSelectedCountry">
             <el-option v-for="item in countryOptions" :key="item.id" :label="countryOptionLabel(item)" :value="item.title || item.name" />
           </el-select>
         </el-form-item>
