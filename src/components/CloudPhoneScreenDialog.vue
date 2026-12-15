@@ -152,10 +152,9 @@ function finishSetup() {
 }
 
 function sendControl(event) {
-  const channel = session?.controlChannel
-  if (!playing.value || !controlling.value || channel?.readyState !== 'open') return
-  if (event.phase === 'move' && channel.bufferedAmount > 64 * 1024) return
-  channel.send(JSON.stringify({ type: 'control', ...event }))
+  const socket = session?.socket
+  if (!playing.value || !controlling.value || socket?.readyState !== WebSocket.OPEN) return
+  socket.send(JSON.stringify({ type: 'control', ...event }))
 }
 
 function touchPoint(event, clamp = false) {
@@ -278,6 +277,7 @@ async function connect() {
     current.timeout = setTimeout(() => fail(current, '等待手机画面超时'), 30000)
     socket.onopen = () => {
       if (session !== current) return
+      directControlOpen.value = true
       status.value = '正在等待手机画面…'
     }
     let handling = Promise.resolve()
@@ -286,36 +286,15 @@ async function connect() {
         .catch(() => fail(current, 'WebRTC 信令协商失败'))
     }
     socket.onerror = () => fail(current, '无法连接投屏信令服务')
-    socket.onclose = () => fail(current, '投屏信令已断开')
+    socket.onclose = () => { directControlOpen.value = false; fail(current, '投屏信令已断开') }
   } catch (error) {
     fail(current, error.message || '启动投屏失败')
   }
 }
 
-function bindControlChannel(current, channel) {
-  if (session !== current || channel.label !== controlChannelLabel || current.controlChannel) {
-    if (channel.label === controlChannelLabel) channel.close()
-    return
-  }
-  current.controlChannel = channel
-  const update = () => {
-    if (session !== current || current.controlChannel !== channel) return
-    directControlOpen.value = channel.readyState === 'open'
-    if (!directControlOpen.value) {
-      controlling.value = false
-      touch = null
-      if (channel.readyState === 'closed') current.controlChannel = null
-    }
-  }
-  channel.onopen = update
-  channel.onclose = update
-  update()
-}
-
 function openPeer(current, iceServers) {
   const peer = new RTCPeerConnection({ iceServers: iceServers.length ? [{ urls: iceServers }] : [] })
   current.peer = peer
-  peer.ondatachannel = ({ channel }) => bindControlChannel(current, channel)
   peer.onicecandidate = ({ candidate }) => {
     if (candidate && session === current && current.socket.readyState === WebSocket.OPEN) {
       current.socket.send(JSON.stringify({ type: 'candidate', ...candidate.toJSON() }))
