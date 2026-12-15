@@ -42,6 +42,7 @@
         <el-table-column prop="currentStep" label="当前步骤" min-width="150" />
         <el-table-column prop="status" label="状态" width="100"><template #default="{ row }"><el-tag :type="statusType(row.status)">{{ statusLabel(row.status) }}</el-tag></template></el-table-column>
         <el-table-column prop="errorMessage" label="错误描述" min-width="220" show-overflow-tooltip />
+        <el-table-column prop="refundStatus" label="退款状态" width="110"><template #default="{ row }"><el-tag v-if="row.refundStatus" :type="refundStatusType(row.refundStatus)">{{ refundStatusLabel(row.refundStatus) }}</el-tag><span v-else>-</span></template></el-table-column>
         <el-table-column prop="country" label="国家" width="90"><template #default="{ row }">{{ row.country || '-' }}</template></el-table-column>
         <el-table-column prop="ddd" label="区号" width="80"><template #default="{ row }">{{ row.ddd || '-' }}</template></el-table-column>
         <el-table-column prop="otp" label="验证码" width="100" />
@@ -67,6 +68,8 @@ const reset = () => { Object.assign(filters, { deviceSerial: '', number: '', cou
 const taskTypeLabel = value => ({ new_registration: '新号注册', account_recovery: '老号找回' }[value] || value || '-')
 const statusLabel = value => ({ queued: '排队中', in_progress: '进行中', completed: '已完成', failed: '失败' }[value] || value || '未知')
 const statusType = value => ({ completed: 'success', failed: 'danger', in_progress: 'primary', queued: 'info' }[value] || 'info')
+const refundStatusLabel = value => ({ pending: '退款中', requested: '已退款', success: '已退款', skipped: '已跳过', expired: '已过期' }[value] || value || '-')
+const refundStatusType = value => ({ pending: 'warning', requested: 'success', success: 'success', skipped: 'info', expired: 'danger' }[value] || 'info')
 const formatTime = value => value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '-'
 onMounted(fetchRecords)
 </script>
