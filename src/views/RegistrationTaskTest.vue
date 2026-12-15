@@ -125,6 +125,7 @@ const currentConditions = computed(() => {
   const hasProvider = Boolean(selectedContainer.value?.provider?.trim())
   const hasNumber = Boolean(form.phoneNumber)
   const hasOTP = Boolean(form.otp)
+  const hasSession = Boolean(sessionId.value)
   const hasSMSManCountry = form.platform !== 'smsman' || Boolean(form.countryId)
   const hasDeviceOnline = selectedDevice.value?.deviceStatus === 'online'
   const hasValidEnvironment = selectedDevice.value?.environmentStatus === 'valid'
@@ -140,8 +141,8 @@ const currentConditions = computed(() => {
   if (activeStep.value === 0) return containerConditions
   if (activeStep.value === 1) return [...containerConditions, { label: '已选择 SMS-Man 国家', ready: hasSMSManCountry }, deviceCondition, environmentCondition, onlineCondition]
   if (activeStep.value === 2) return [...containerConditions, deviceCondition, environmentCondition, onlineCondition, { label: '已取得平台注册号码', ready: hasNumber }]
-  if (activeStep.value === 3) return [...containerConditions, deviceCondition, environmentCondition, onlineCondition, { label: '已取得平台注册号码', ready: hasNumber }]
-  if (activeStep.value === 4) return [...containerConditions, { label: '云手机已请求验证码', ready: true }, deviceCondition, environmentCondition, onlineCondition, { label: '已取得平台注册号码', ready: hasNumber }, { label: '已取得验证码', ready: hasOTP }]
+  if (activeStep.value === 3) return [...containerConditions, { label: '已创建注册流程会话', ready: hasSession }, deviceCondition, environmentCondition, onlineCondition, { label: '已取得平台注册号码', ready: hasNumber }]
+  if (activeStep.value === 4) return [...containerConditions, { label: '已创建注册流程会话', ready: hasSession }, { label: '云手机已请求验证码', ready: true }, deviceCondition, environmentCondition, onlineCondition, { label: '已取得平台注册号码', ready: hasNumber }, { label: '已取得验证码', ready: hasOTP }]
   return [...containerConditions, deviceCondition, environmentCondition, onlineCondition]
 })
 const missingConditions = computed(() => currentConditions.value.filter(item => !item.ready).map(item => item.label))
