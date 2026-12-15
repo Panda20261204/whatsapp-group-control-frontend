@@ -30,7 +30,7 @@
           <el-select v-model="selectedContainerNumbers" multiple collapse-tags collapse-tags-tooltip clearable
                      :disabled="createLoading" placeholder="未指定时使用全部容器" @change="handleTaskContainersChange">
             <el-option v-for="item in containers" :key="item.containerNumber"
-                       :label="`${item.containerNumber}（可选 ${devicesByContainer[item.containerNumber]?.length || 0} 台）`"
+                       :label="containerOptionLabel(item.containerNumber)"
                        :value="item.containerNumber" />
           </el-select>
         </el-form-item>
@@ -173,14 +173,25 @@ const saveRetry = async () => {
   }
 }
 const maxRegistrationDevices = 100
+const candidatesForContainer = containerNumber => {
+  const devices = devicesByContainer.value[containerNumber] || []
+  return {
+    registration: devices.filter(device => String(device.wsStatus || '').trim().toLowerCase() === 'unregistered'),
+    recovery: devices.filter(device => canReuseRegistrationNumber(device))
+  }
+}
+const containerOptionLabel = containerNumber => {
+  const { registration, recovery } = candidatesForContainer(containerNumber)
+  const total = registration.length + recovery.length
+  const breakdown = registration.length && recovery.length ? `，新号 ${registration.length} / 找回 ${recovery.length}` : ''
+  return `${containerNumber}（可选 ${total} 台${breakdown}）`
+}
 const automaticTask = computed(() => {
   let best = { devices: [], recovery: false }
-  for (const { containerNumber, availableSlots } of effectiveTaskContainers.value) {
-    const devices = devicesByContainer.value[containerNumber] || []
-    const unregistered = devices.filter(device => String(device.wsStatus || '').trim().toLowerCase() === 'unregistered')
-    const recovery = devices.filter(device => canReuseRegistrationNumber(device)).slice(0, maxRegistrationDevices)
-    const registrationCapacity = availableSlots == null ? maxRegistrationDevices : Math.max(0, availableSlots)
-    const registration = unregistered.slice(0, Math.min(maxRegistrationDevices, registrationCapacity))
+  for (const { containerNumber } of effectiveTaskContainers.value) {
+    const candidates = candidatesForContainer(containerNumber)
+    const registration = candidates.registration.slice(0, maxRegistrationDevices)
+    const recovery = candidates.recovery.slice(0, maxRegistrationDevices)
     if (registration.length > best.devices.length ||
         (registration.length > 0 && registration.length === best.devices.length && best.recovery)) {
       best = { devices: registration, recovery: false }
