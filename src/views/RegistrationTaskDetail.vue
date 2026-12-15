@@ -23,6 +23,9 @@
                 <el-table-column label="结果" width="92">
                   <template #default="{ row: attempt }"><el-tag :type="detailType(attempt.status)" size="small">{{ detailLabel(attempt.status) }}</el-tag></template>
                 </el-table-column>
+                <el-table-column label="退款状态" width="108">
+                  <template #default="{ row: attempt }">{{ refundStatusLabel(attempt.refundStatus) }}</template>
+                </el-table-column>
                 <el-table-column prop="errorMessage" label="错误信息" min-width="220" show-overflow-tooltip />
                 <el-table-column label="最近更新" min-width="158">
                   <template #default="{ row: attempt }">{{ formatDetailTime(attempt.updatedAt) }}</template>
@@ -142,6 +145,7 @@ const fetchData = async (showLoading = false) => {
     if (request === requestVersion) loading.value = false
   }
 }
+const refundStatusLabel = status => ({ pending: '待平台确认', requested: '已受理', expired: '未确认', skipped: '已跳过' }[status] || '—')
 const formatDetailTime = value => value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '—'
 // Failed registrations must open on the result node.  Do not leave the
 // dialog on the previously selected/default preparation node when the row has
