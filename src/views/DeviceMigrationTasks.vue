@@ -57,37 +57,67 @@
       </div>
     </el-card>
 
-    <el-dialog v-model="createVisible" title="新建真机数据迁移任务" width="min(840px, calc(100vw - 24px))" :close-on-click-modal="false">
+    <el-dialog v-model="createVisible" title="新建真机数据迁移任务" width="min(880px, calc(100vw - 24px))" :close-on-click-modal="false">
+      <el-steps :active="createStep" finish-status="success" align-center class="create-steps">
+        <el-step title="选择云手机平台" />
+        <el-step title="选择源容器" />
+        <el-step title="选择源容器设备" />
+        <el-step title="选择目标容器" />
+      </el-steps>
       <el-form label-width="110px">
-        <el-form-item label="源容器" required>
-          <el-select v-model="createForm.sourceContainerNumber" placeholder="请选择源容器" style="width:100%" filterable @change="onSourceChange">
-            <el-option v-for="item in containers" :key="item.containerNumber" :label="containerLabel(item)" :value="item.containerNumber" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="目标容器" required>
-          <el-select v-model="createForm.toContainerNumber" placeholder="请选择目标容器" style="width:100%" filterable :disabled="!createForm.sourceContainerNumber">
-            <el-option v-for="item in targetContainers" :key="item.containerNumber" :label="containerLabel(item)" :value="item.containerNumber" />
-          </el-select>
-          <div v-if="createForm.sourceContainerNumber && !targetContainers.length" class="form-tip">没有可迁移的目标容器：需与源容器属于同一 Provider 且设备类型一致。</div>
-        </el-form-item>
-        <el-form-item label="源容器设备" required>
-          <div v-if="devicesLoading" class="form-tip">正在加载设备…</div>
-          <div v-else-if="!createForm.sourceContainerNumber" class="form-tip">请先选择源容器。</div>
-          <div v-else-if="!sourceDevices.length" class="form-tip">该容器下没有设备。</div>
-          <el-table v-else :data="sourceDevices" max-height="300" @selection-change="selectedSourceDevices = $event">
-            <el-table-column type="selection" width="46" />
-            <el-table-column prop="serialNumber" label="序列号" min-width="170" />
-            <el-table-column prop="wsNumber" label="WS号码" min-width="130" />
-            <el-table-column label="设备状态" width="90"><template #default="{ row }">{{ row.deviceStatus === 'online' ? '已开机' : '已关机' }}</template></el-table-column>
-            <el-table-column label="适配器" width="80"><template #default="{ row }">{{ row.agentStatus === 'online' ? '在线' : '离线' }}</template></el-table-column>
-            <el-table-column label="WS状态" width="90"><template #default="{ row }">{{ wsStatusLabel(row.wsStatus) }}</template></el-table-column>
-          </el-table>
-          <div v-if="sourceDevices.length" class="form-tip">已选择 {{ selectedSourceDevices.length }} 台设备。</div>
-        </el-form-item>
+        <div v-show="createStep === 0">
+          <el-form-item label="云手机平台" required>
+            <el-select v-model="createForm.provider" placeholder="请选择云手机平台" style="width:100%" filterable @change="onPlatformChange">
+              <el-option v-for="item in platformOptions" :key="item" :label="item" :value="item" />
+            </el-select>
+            <div class="form-tip">先选择云手机平台，后续只展示该平台下的容器。</div>
+          </el-form-item>
+        </div>
+        <div v-show="createStep === 1">
+          <el-form-item label="源容器" required>
+            <el-select v-model="createForm.sourceContainerNumber" placeholder="请选择源容器" style="width:100%" filterable @change="onSourceChange">
+              <el-option v-for="item in platformContainers" :key="item.containerNumber" :label="containerLabel(item)" :value="item.containerNumber" />
+            </el-select>
+            <div v-if="!platformContainers.length" class="form-tip">该云手机平台下没有可用容器。</div>
+          </el-form-item>
+        </div>
+        <div v-show="createStep === 2">
+          <el-form-item label="源容器设备" required>
+            <div v-if="devicesLoading" class="form-tip">正在加载设备…</div>
+            <div v-else-if="!createForm.sourceContainerNumber" class="form-tip">请先选择源容器。</div>
+            <div v-else-if="!sourceDevices.length" class="form-tip">该容器下没有设备。</div>
+            <el-table v-else :data="sourceDevices" max-height="320" @selection-change="selectedSourceDevices = $event">
+              <el-table-column type="selection" width="46" />
+              <el-table-column prop="serialNumber" label="序列号" min-width="170" />
+              <el-table-column prop="wsNumber" label="WS号码" min-width="130" />
+              <el-table-column label="设备状态" width="90"><template #default="{ row }">{{ row.deviceStatus === 'online' ? '已开机' : '已关机' }}</template></el-table-column>
+              <el-table-column label="适配器" width="80"><template #default="{ row }">{{ row.agentStatus === 'online' ? '在线' : '离线' }}</template></el-table-column>
+              <el-table-column label="WS状态" width="90"><template #default="{ row }">{{ wsStatusLabel(row.wsStatus) }}</template></el-table-column>
+            </el-table>
+            <div v-if="sourceDevices.length" class="form-tip">已选择 {{ selectedSourceDevices.length }} 台设备。</div>
+          </el-form-item>
+        </div>
+        <div v-show="createStep === 3">
+          <el-form-item label="目标容器" required>
+            <el-select v-model="createForm.toContainerNumber" placeholder="请选择目标容器" style="width:100%" filterable>
+              <el-option v-for="item in targetContainers" :key="item.containerNumber" :label="containerLabel(item)" :value="item.containerNumber" />
+            </el-select>
+            <div v-if="!targetContainers.length" class="form-tip">没有可迁移的目标容器：需与源容器属于同一 Provider 且设备类型一致。</div>
+            <div v-else class="form-tip">目标容器只展示与源容器同一平台、且设备类型一致的容器。</div>
+          </el-form-item>
+          <div class="migration-step-summary">
+            <div><span>云手机平台</span><strong>{{ createForm.provider || '-' }}</strong></div>
+            <div><span>源容器</span><strong>{{ createForm.sourceContainerNumber || '-' }}</strong></div>
+            <div><span>已选设备</span><strong>{{ selectedSourceDevices.length }} 台</strong></div>
+            <div><span>目标容器</span><strong>{{ createForm.toContainerNumber || '-' }}</strong></div>
+          </div>
+        </div>
       </el-form>
       <template #footer>
         <el-button @click="createVisible = false">取消</el-button>
-        <el-button type="primary" :loading="createLoading" :disabled="!canCreate" @click="createTask">创建任务</el-button>
+        <el-button v-if="createStep > 0" @click="prevCreateStep">上一步</el-button>
+        <el-button v-if="createStep < 3" type="primary" :disabled="!canNext" @click="nextCreateStep">下一步</el-button>
+        <el-button v-else type="primary" :loading="createLoading" :disabled="!canCreate" @click="createTask">创建任务</el-button>
       </template>
     </el-dialog>
 
@@ -126,9 +156,9 @@ import api from '@/api'
 const loading = ref(false); const createLoading = ref(false); const devicesLoading = ref(false); const detailLoading = ref(false)
 const tasks = ref([]); const total = ref(0); const page = ref(1); const pageSize = ref(20); const filterStatus = ref('')
 const containers = ref([]); const sourceDevices = ref([]); const selectedSourceDevices = ref([])
-const createVisible = ref(false); const createForm = reactive({ sourceContainerNumber: '', toContainerNumber: '' })
+const createVisible = ref(false); const createStep = ref(0); const createForm = reactive({ provider: '', sourceContainerNumber: '', toContainerNumber: '' })
 const detailVisible = ref(false); const detailTask = ref(null); const detailItems = ref([]); const selectedTaskId = ref('')
-let refreshTimer; let detailTimer
+let refreshTimer; let detailTimer; let sourceDeviceRequest = 0
 
 const fetchTasks = async (showLoading = false) => {
   if (showLoading) loading.value = true
@@ -152,18 +182,43 @@ const fetchContainers = async () => {
   }
 }
 
+const platformOptions = computed(() => {
+  const providers = new Set()
+  containers.value.forEach(item => {
+    const provider = String(item.provider || '').trim()
+    if (provider) providers.add(provider)
+  })
+  return [...providers].sort((left, right) => left.localeCompare(right, undefined, { numeric: true }))
+})
+const platformContainers = computed(() => {
+  if (!createForm.provider) return []
+  return containers.value.filter(item => item.provider === createForm.provider)
+})
 const sourceContainer = computed(() => containers.value.find(item => item.containerNumber === createForm.sourceContainerNumber))
 const targetContainers = computed(() => {
   const source = sourceContainer.value
   if (!source) return []
   return containers.value.filter(item => {
     if (item.containerNumber === source.containerNumber) return false
+    if (createForm.provider && item.provider && item.provider !== createForm.provider) return false
     if (source.provider && item.provider && item.provider !== source.provider) return false
     if (source.deviceType && item.deviceType && item.deviceType !== source.deviceType) return false
     return true
   })
 })
-const canCreate = computed(() => Boolean(createForm.sourceContainerNumber && createForm.toContainerNumber && selectedSourceDevices.value.length))
+const canNext = computed(() => {
+  if (createStep.value === 0) return Boolean(createForm.provider)
+  if (createStep.value === 1) return Boolean(createForm.sourceContainerNumber) && !devicesLoading.value
+  if (createStep.value === 2) return selectedSourceDevices.value.length > 0
+  return false
+})
+const canCreate = computed(() => Boolean(
+  createForm.provider &&
+  createForm.sourceContainerNumber &&
+  createForm.toContainerNumber &&
+  selectedSourceDevices.value.length &&
+  targetContainers.value.some(item => item.containerNumber === createForm.toContainerNumber),
+))
 
 const containerLabel = item => [item.containerNumber, item.provider].filter(Boolean).join(' · ')
 const formatTime = value => value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '-'
@@ -179,37 +234,65 @@ const detailStatusType = status => ({ queued: 'info', in_progress: 'primary', co
 const wsStatusLabel = status => ({ normal: '正常', registered: '正常', muted: '禁言', banned: '封禁', appealing: '申诉中', logout: '登出', logged_out: '登出', unregistered: '未注册' }[status] || status || '未知')
 
 const openCreate = async () => {
+  createForm.provider = ''
   createForm.sourceContainerNumber = ''
   createForm.toContainerNumber = ''
+  createStep.value = 0
+  sourceDeviceRequest += 1
+  devicesLoading.value = false
   sourceDevices.value = []
   selectedSourceDevices.value = []
   createVisible.value = true
   await fetchContainers()
 }
 
+const onPlatformChange = () => {
+  createForm.sourceContainerNumber = ''
+  createForm.toContainerNumber = ''
+  sourceDeviceRequest += 1
+  devicesLoading.value = false
+  sourceDevices.value = []
+  selectedSourceDevices.value = []
+}
+
 const onSourceChange = async () => {
+  const requestID = ++sourceDeviceRequest
   createForm.toContainerNumber = ''
   selectedSourceDevices.value = []
   sourceDevices.value = []
-  if (!createForm.sourceContainerNumber) return
+  if (!createForm.sourceContainerNumber) {
+    devicesLoading.value = false
+    return
+  }
   devicesLoading.value = true
   try {
     const res = await api.get('/devices/list', {
       params: { containerNumber: createForm.sourceContainerNumber, page: 1, page_size: 500 },
     })
+    if (requestID !== sourceDeviceRequest) return
     sourceDevices.value = res.data.data || []
   } catch (e) {
+    if (requestID !== sourceDeviceRequest) return
     ElMessage.error(e.message || '获取源容器设备失败')
   } finally {
-    devicesLoading.value = false
+    if (requestID === sourceDeviceRequest) devicesLoading.value = false
   }
 }
 
+const prevCreateStep = () => {
+  if (createStep.value > 0) createStep.value -= 1
+}
+
+const nextCreateStep = () => {
+  if (canNext.value && createStep.value < 3) createStep.value += 1
+}
+
 const createTask = async () => {
-  if (!canCreate.value) { ElMessage.warning('请选择源容器、目标容器和要迁移的设备'); return }
+  if (!canCreate.value) { ElMessage.warning('请完成云手机平台、源容器、设备和目标容器的选择'); return }
   createLoading.value = true
   try {
     await api.post('/migration/tasks', {
+      provider: createForm.provider,
       sourceContainerNumber: createForm.sourceContainerNumber,
       toContainerNumber: createForm.toContainerNumber,
       deviceIds: selectedSourceDevices.value.map(device => device.id),
@@ -312,4 +395,13 @@ onBeforeUnmount(() => {
 .pager { display: flex; justify-content: flex-end; margin-top: 18px; }
 .form-tip { margin-top: 6px; color: #909399; font-size: 12px; }
 .detail-summary { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 12px; color: #606266; font-size: 13px; }
+.create-steps { margin-bottom: 22px; }
+.create-steps :deep(.el-step__title) { font-size: 13px; }
+.migration-step-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 4px 0 0 110px; }
+.migration-step-summary > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 8px 10px; border: 1px solid #ebeef5; border-radius: 8px; background: #f8f9fb; }
+.migration-step-summary span { color: #909399; font-size: 12px; }
+.migration-step-summary strong { color: #303133; font-size: 13px; overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .migration-step-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-left: 0; }
+}
 </style>
