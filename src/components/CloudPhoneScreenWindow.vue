@@ -1,10 +1,8 @@
 <template>
-  <section v-if="modelValue" ref="panel" class="screen-window" :class="{ pinned }" role="dialog" aria-label="实时手机画面" tabindex="-1"
+  <section v-if="modelValue" ref="panel" class="screen-window" role="dialog" aria-label="实时手机画面" tabindex="-1"
     :style="panelStyle">
     <header class="screen-header">
       <h2 class="screen-title" :title="device?.serialNumber || ''">手机画面<span v-if="device?.serialNumber"> · {{ device.serialNumber }}</span></h2>
-      <el-switch v-model="pinToggle" size="small" active-text="置顶" :loading="pinning"
-        :disabled="!pipSupported || pinning" :title="pinTitle" />
       <el-button size="small" @click="showSetup">连接配置</el-button>
       <el-button v-if="failed && !setupVisible" size="small" type="primary" @click="connect">重新连接</el-button>
       <el-button size="small" @click="closeScreen">关闭</el-button>
@@ -38,7 +36,6 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ElMessage } from 'element-plus'
 import api from '@/api'
 import macProfileTemplate from '@/utils/screenlink-chrome.mobileconfig?raw'
 
@@ -58,33 +55,16 @@ const controlChannelLabel = 'screen-control'
 const navigation = [{ action: 'back', label: '返回' }, { action: 'home', label: '主页' }, { action: 'recents', label: '最近任务' }]
 const screenSize = ref({ width: 0, height: 0 })
 let touch = null
-const pipSupported = typeof window !== 'undefined' && 'documentPictureInPicture' in window
-const pinned = ref(false)
-const pinning = ref(false)
-let pipWindow = null
-let pipPlaceholder = null
 let fitTimer = 0
 let disposed = false
 
-// 独立窗口按手机视频原始分辨率显示，不做等比缩放；置顶画中画窗口内等比适配。
+// 独立窗口按手机视频原始分辨率显示，不做等比缩放。
 const panelStyle = computed(() => {
-  if (pinned.value) return undefined
   return screenSize.value.width ? { width: `${screenSize.value.width + 16}px` } : undefined
 })
-const videoStyle = computed(() => !pinned.value && screenSize.value.width
+const videoStyle = computed(() => screenSize.value.width
   ? { width: `${screenSize.value.width}px`, height: `${screenSize.value.height}px` }
   : undefined)
-const pinToggle = computed({
-  get: () => pinned.value,
-  set: value => {
-    if (value === pinned.value) return
-    void togglePinned()
-  },
-})
-const pinTitle = computed(() => {
-  if (!pipSupported) return '当前浏览器不支持窗口置顶，请使用 Chrome 或 Edge'
-  return pinned.value ? '取消窗口置顶' : '将手机画面置顶显示'
-})
 
 function isEditableTarget(target) {
   if (!(target instanceof HTMLElement)) return false
@@ -119,11 +99,11 @@ function uninstallShortcutBlocking(targetWindow) {
 }
 
 function fitStandaloneWindow() {
-  if (disposed || !props.modelValue || pinned.value || !window.opener) return
+  if (disposed || !props.modelValue || !window.opener) return
   window.clearTimeout(fitTimer)
   fitTimer = window.setTimeout(() => {
     const panelElement = panel.value
-    if (!panelElement || pinned.value || !document.body.contains(panelElement) || !screenSize.value.width) return
+    if (!panelElement || !document.body.contains(panelElement) || !screenSize.value.width) return
     const chromeWidth = Math.max(0, window.outerWidth - window.innerWidth)
     const chromeHeight = Math.max(0, window.outerHeight - window.innerHeight)
     const targetWidth = panelElement.offsetWidth + chromeWidth
@@ -134,91 +114,7 @@ function fitStandaloneWindow() {
   }, 60)
 }
 
-function copyStylesToDocument(targetDocument) {
-  document.querySelectorAll('link[rel="stylesheet"], style').forEach(node => {
-    targetDocument.head.appendChild(node.cloneNode(true))
-  })
-  targetDocument.documentElement.className = document.documentElement.className
-  targetDocument.body.className = document.body.className
-  targetDocument.body.style.margin = '0'
-  targetDocument.body.style.overflow = 'hidden'
-  targetDocument.body.style.background = '#111827'
-}
-
-function restoreFromPip() {
-  const currentPip = pipWindow
-  if (currentPip) {
-    uninstallShortcutBlocking(currentPip)
-    currentPip.removeEventListener('pagehide', restoreFromPip)
-    pipWindow = null
-  }
-  const panelElement = panel.value
-  if (panelElement) {
-    if (pipPlaceholder?.parentNode) pipPlaceholder.replaceWith(panelElement)
-    else if (!document.body.contains(panelElement)) document.body.appendChild(panelElement)
-  } else if (pipPlaceholder?.parentNode) {
-    pipPlaceholder.remove()
-  }
-  pipPlaceholder = null
-  pinned.value = false
-  if (currentPip && !currentPip.closed) currentPip.close()
-  nextTick(() => fitStandaloneWindow())
-}
-
-async function togglePinned() {
-  if (!pipSupported || pinning.value) return
-  if (pinned.value) {
-    restoreFromPip()
-    return
-  }
-  const panelElement = panel.value
-  if (!panelElement) return
-  pinning.value = true
-  let pip = null
-  try {
-    pip = await window.documentPictureInPicture.requestWindow({
-      width: Math.max(240, Math.min(420, screenSize.value.width || 360)),
-      height: Math.max(360, Math.min(780, (screenSize.value.height || 640) + 96)),
-    })
-    if (!panel.value || pinned.value) {
-      if (!pip.closed) pip.close()
-      return
-    }
-    copyStylesToDocument(pip.document)
-    pip.document.title = `手机画面${props.device?.serialNumber ? ' · ' + props.device.serialNumber : ''}`
-    installShortcutBlocking(pip)
-    pipPlaceholder = document.createElement('div')
-    pipPlaceholder.className = 'screen-pinned-hint'
-    pipPlaceholder.textContent = '手机画面已置顶显示，请在置顶窗口中操作'
-    pipPlaceholder.setAttribute('style', 'margin: 160px auto 0; text-align:center; color:#9ca3af; font-size:14px;')
-    panelElement.parentNode?.insertBefore(pipPlaceholder, panelElement)
-    pip.document.body.appendChild(panelElement)
-    pipWindow = pip
-    pip.addEventListener('pagehide', restoreFromPip, { once: true })
-    pinned.value = true
-    nextTick(() => {
-      pip.focus()
-      panel.value?.focus({ preventScroll: true })
-    })
-  } catch (error) {
-    if (pipWindow) {
-      restoreFromPip()
-    } else {
-      pipPlaceholder?.remove()
-      pipPlaceholder = null
-      if (pip) {
-        uninstallShortcutBlocking(pip)
-        if (!pip.closed) pip.close()
-      }
-    }
-    ElMessage.error('无法置顶手机画面')
-  } finally {
-    pinning.value = false
-  }
-}
-
 function closeScreen() {
-  if (pinned.value) restoreFromPip()
   emit('update:modelValue', false)
 }
 
@@ -539,7 +435,6 @@ watch(() => [props.modelValue, props.device?.id], ([visible]) => {
   }
   else {
     cancelNetworkCheck()
-    if (pinned.value) restoreFromPip()
     disconnect()
   }
 }, { flush: 'post', immediate: true })
@@ -552,7 +447,6 @@ onBeforeUnmount(() => {
   disposed = true
   window.clearTimeout(fitTimer)
   uninstallShortcutBlocking(window)
-  if (pinned.value) restoreFromPip()
   cancelNetworkCheck()
   disconnect()
 })
@@ -571,22 +465,8 @@ onBeforeUnmount(() => {
   box-shadow: var(--el-box-shadow);
 }
 .screen-window:focus { outline: none; }
-.screen-window.pinned {
-  position: fixed;
-  inset: 0;
-  width: 100vw;
-  height: 100vh;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
 .screen-header { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 4px 2px; }
 .screen-header :deep(.el-button) { margin-left: 0; }
-.screen-header :deep(.el-switch) { height: 24px; }
-.screen-header :deep(.el-switch__label) { font-size: 12px; }
 .screen-title {
   flex: 1;
   min-width: 0;
@@ -600,8 +480,6 @@ onBeforeUnmount(() => {
 }
 .screen-preview { background: #111827; border-radius: 8px; display: grid; place-items: center; min-height: min(180px, 42vh); }
 .screen-preview video { display: block; max-width: none; max-height: none; }
-.screen-window.pinned .screen-preview { flex: 1; min-height: 0; overflow: hidden; }
-.screen-window.pinned .screen-preview video { width: 100%; height: 100%; max-width: 100%; max-height: 100%; object-fit: contain; }
 .screen-setup { padding: 0 8px 8px; font-size: 13px; line-height: 1.5; }
 .screen-setup code { overflow-wrap: anywhere; }
 .screen-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
