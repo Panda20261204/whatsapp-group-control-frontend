@@ -600,6 +600,12 @@
             全局统一: {{ detailTask.pairIntervalMin || 30 }}~{{ detailTask.pairIntervalMax || 45 }}分钟
           </el-tag>
         </div>
+        <div v-if="chatMode === 'device_task'" class="device-chat-state-legend">
+          <span><i class="device-chat-state-dot state-cooldown"></i>冷却中</span>
+          <span><i class="device-chat-state-dot state-matching"></i>匹配中</span>
+          <span><i class="device-chat-state-dot state-waiting"></i>等待中</span>
+          <span class="device-chat-state-tip">圆点表示互聊状态，标签颜色为 WS 状态</span>
+        </div>
         <div
           style="margin-top:12px; display:flex;flex-direction:column;gap:8px; padding:10px; background:#f5f7fa; border-radius:4px; max-height:200px; overflow-y:auto;">
           <div v-for="group in displayGroupedAccounts" :key="group.groupName">
@@ -612,7 +618,7 @@
             <div style="display:flex;flex-wrap:wrap;gap:4px;">
               <el-tag v-for="acc in group.accounts" :key="acc" :type="chatMode === 'device_task' ? getAccountStatus(acc).type : getAccountStatusType(acc)" size="small"
                 style="margin:2px;">
-                {{ acc }}
+                <span v-if="getDeviceAccountState(acc)" class="device-chat-state-dot" :class="`state-${getDeviceAccountState(acc)}`" :title="getDeviceAccountStateLabel(acc)"></span>{{ acc }}
                 <span style="margin-left:4px;font-size:10px;color:#999;">
                   {{ chatMode === 'device_task' ? getAccountStatus(acc).label : getAccountStatusShort(acc) }}
 
@@ -1125,6 +1131,7 @@ const manualRefreshList = async () => {
       accountTaskTotalPairs.value = res.data.account_task_total_pairs || {}
       groupedAccounts.value = res.data.grouped_accounts || []
       deviceAccountStatuses.value = res.data.device_account_statuses || {}
+      deviceAccountStates.value = res.data.device_account_states || {}
     } else {
       throw new Error(res.message || '获取任务详情失败')
     }
@@ -1332,6 +1339,7 @@ const isUnstartedDeviceChat = computed(() => chatMode.value === 'device_task' &&
 const detailLoading = ref(false)
 const detailTask = ref(null)
 const deviceAccountStatuses = ref({})
+const deviceAccountStates = ref({})
 const deviceAccountSummary = computed(() => Object.values(deviceAccountStatuses.value).reduce((summary, device) => {
   if (device.deviceStatus === 'online') summary.powered++
   if (device.agentOnline) summary.agents++
@@ -1654,6 +1662,13 @@ const isAccountCooling = (account) => {
   if (!cooldownAt) return false
   return new Date() < new Date(cooldownAt)
 }
+
+const deviceAccountStateLabels = { cooldown: '冷却中', matching: '匹配中', waiting: '等待中' }
+const getDeviceAccountState = (account) => {
+  if (chatMode.value !== 'device_task') return ''
+  return deviceAccountStates.value?.[account] || ''
+}
+const getDeviceAccountStateLabel = (account) => deviceAccountStateLabels[getDeviceAccountState(account)] || ''
 
 const getAccountStatusType = (account) => {
   const status = getAccountStatus(account)
@@ -2219,6 +2234,7 @@ const showTaskDetail = async (row) => {
   detailRegistrationDay.value = chatMode.value === 'device' && row.day ? row.day : null
   detailRegistrationDayAccounts.value = row.registrationDayAccounts || {}
   sessions.value = []
+  deviceAccountStates.value = {}
   detailMessages.value = []
   messageFilterStatus.value = ''
   messageFilterAccount.value = ''
@@ -2249,6 +2265,7 @@ const showTaskDetail = async (row) => {
       accountPairs.value = res.data.account_pairs || {}
       groupedAccounts.value = res.data.grouped_accounts || []
       deviceAccountStatuses.value = res.data.device_account_statuses || {}
+      deviceAccountStates.value = res.data.device_account_states || {}
       accountUniquePairs.value = res.data.account_unique_pairs || {}
       accountTaskTotalPairs.value = res.data.account_task_total_pairs || {} 
       
@@ -2284,6 +2301,7 @@ const showTaskDetail = async (row) => {
         detailTask.value = { ...res.data.task, registrationDayAccounts: detailRegistrationDayAccounts.value }
         if (chatMode.value === 'device_task') {
           deviceAccountStatuses.value = res.data.device_account_statuses || {}
+          deviceAccountStates.value = res.data.device_account_states || {}
           groupedAccounts.value = res.data.grouped_accounts || []
         }
         accountPairs.value = res.data.account_pairs || {}
@@ -2841,4 +2859,36 @@ onBeforeUnmount(() => {
   font-weight: normal;
   white-space: nowrap;
 }
+.device-chat-state-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  margin-top: 12px;
+  padding: 0 12px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary, #606266);
+}
+.device-chat-state-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.device-chat-state-legend .device-chat-state-tip {
+  color: var(--el-text-color-secondary, #909399);
+}
+.device-chat-state-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 50%;
+  margin-right: 4px;
+  vertical-align: middle;
+  background: var(--el-color-info, #909399);
+}
+.device-chat-state-dot.state-cooldown { background: var(--el-color-warning, #e6a23c); }
+.device-chat-state-dot.state-matching { background: var(--el-color-primary, #409eff); }
+.device-chat-state-dot.state-waiting { background: var(--el-color-success, #67c23a); }
+.device-chat-state-legend .device-chat-state-dot { margin-right: 0; }
 </style>
