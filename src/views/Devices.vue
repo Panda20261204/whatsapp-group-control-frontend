@@ -66,7 +66,13 @@
             <el-table-column v-if="column.key === 'serialNumber'" prop="serialNumber" label="序列号" min-width="210" fixed="left"><template #default="{ row }"><span class="copy-cell"><span>{{ row.serialNumber || '-' }}</span><el-button link size="small" title="复制序列号" :disabled="!row.serialNumber" @click="copyToClipboard(row.serialNumber, '已复制序列号')"><el-icon><DocumentCopy /></el-icon></el-button></span></template></el-table-column>
             <el-table-column v-if="column.key === 'wsNumber'" prop="wsNumber" label="WS号码" min-width="180" fixed="left"><template #default="{ row }"><span class="copy-cell"><span>{{ row.wsNumber || '-' }}</span><el-button link size="small" title="复制 WS 号码" :disabled="!row.wsNumber" @click="copyToClipboard(row.wsNumber, '已复制 WS 号码')"><el-icon><DocumentCopy /></el-icon></el-button></span></template></el-table-column>
             <el-table-column v-if="column.key === 'matchCount'" prop="matchCount" label="互聊搭档" width="100" align="center"><template #default="{ row }"><el-button link type="primary" :disabled="!row.matchCount" @click="openMatchRecords(row)">{{ row.matchCount || 0 }}</el-button></template></el-table-column>
-            <el-table-column v-if="column.key === 'wsStatus'" prop="wsStatus" label="WS状态" width="100"><template #default="{ row }"><el-tag :type="row.wsStatus === 'banned' ? 'danger' : row.wsStatus === 'appealing' ? 'warning' : row.wsStatus === 'muted' ? 'warning' : row.wsStatus === 'logout' ? 'warning' : row.wsStatus === 'unregistered' ? 'info' : 'success'">{{ row.wsStatus === 'banned' ? '封禁' : row.wsStatus === 'appealing' ? '申诉中' : row.wsStatus === 'muted' ? '禁言' : row.wsStatus === 'logout' ? '登出' : row.wsStatus === 'unregistered' ? '未注册' : '正常' }}</el-tag></template></el-table-column>
+            <el-table-column v-if="column.key === 'wsStatus'" prop="wsStatus" label="WS状态" width="100">
+              <template #default="{ row }">
+                <el-tooltip :content="wsStatusTooltip(row)" :disabled="!wsStatusTooltip(row)" placement="top">
+                  <el-tag :type="row.wsStatus === 'banned' ? 'danger' : row.wsStatus === 'appealing' ? 'warning' : row.wsStatus === 'muted' ? 'warning' : row.wsStatus === 'logout' ? 'warning' : row.wsStatus === 'unregistered' ? 'info' : 'success'">{{ row.wsStatus === 'banned' ? '封禁' : row.wsStatus === 'appealing' ? '申诉中' : row.wsStatus === 'muted' ? '禁言' : row.wsStatus === 'logout' ? '登出' : row.wsStatus === 'unregistered' ? '未注册' : '正常' }}</el-tag>
+                </el-tooltip>
+              </template>
+            </el-table-column>
             <el-table-column v-if="column.key === 'environmentStatus'" prop="environmentStatus" label="环境检测" width="110"><template #default="{ row }"><el-tag :type="environmentStatusType(row.environmentStatus)">{{ environmentStatusLabel(row.environmentStatus) }}</el-tag></template></el-table-column>
             <el-table-column v-if="column.key === 'deviceStatus'" prop="deviceStatus" label="设备状态" width="110"><template #default="{ row }"><el-tag :type="normalizeRuntimeStatus(row.deviceStatus) === 'online' ? 'success' : 'info'">{{ deviceStatusLabel(row.deviceStatus) }}</el-tag></template></el-table-column>
             <el-table-column v-if="column.key === 'agentStatus'" prop="agentStatus" label="适配器状态" width="110"><template #default="{ row }"><el-tag :type="normalizeRuntimeStatus(row.agentStatus) === 'online' ? 'success' : normalizeRuntimeStatus(row.agentStatus) === 'offline' ? 'danger' : 'info'">{{ agentStatusLabel(row.agentStatus) }}</el-tag></template></el-table-column>
@@ -314,6 +320,17 @@ const normalizeRuntimeStatus = status => String(status || '').trim().toLowerCase
 const deviceStatusLabel = status => ({ online: '已开机', offline: '已关机', starting: '开机中', stopping: '关机中' }[normalizeRuntimeStatus(status)] || '未知')
 const agentStatusLabel = status => ({ online: '在线', offline: '离线' }[normalizeRuntimeStatus(status)] || '未知')
 const wsStatusLabel = status => ({ unregistered: '未注册', normal: '正常', registered: '正常', logout: '登出', banned: '封禁', muted: '禁言', appealing: '申诉中' }[status] || status || '-')
+const wsStatusTooltip = row => {
+  const status = String(row?.wsStatus || '').trim().toLowerCase()
+  const timeMap = {
+    logout: { label: '登出时间', value: row?.logoutAt },
+    logged_out: { label: '登出时间', value: row?.logoutAt },
+    banned: { label: '封禁时间', value: row?.bannedAt },
+    muted: { label: '禁言时间', value: row?.mutedAt }
+  }
+  const info = timeMap[status]
+  return info ? `${info.label}：${formatDateTime(info.value)}` : ''
+}
 const wsExceptionsVisible = ref(false)
 const wsExceptionsLoading = ref(false)
 const wsExceptionsError = ref('')
