@@ -1,53 +1,51 @@
 <template>
-  <Teleport to="body">
-    <section v-if="modelValue" ref="panel" class="screen-window" role="dialog" aria-label="实时手机画面"
-      :style="panelStyle" @pointerdown="emit('focus')">
-      <header class="screen-header">
-        <h2 class="screen-handle" @pointerdown="startDrag" @pointermove="moveDrag"
-          @lostpointercapture="drag = null">手机画面 · {{ device?.serialNumber }}</h2>
-        <el-button size="small" @click="showSetup">连接配置</el-button>
-        <el-button v-if="failed && !setupVisible" size="small" type="primary" @click="connect">重新连接</el-button>
-        <el-button size="small" @click="emit('update:modelValue', false)">关闭</el-button>
-      </header>
-      <div v-if="setupVisible" class="screen-setup">
-        <p>首次连接需为当前后台地址 <code>{{ origin }}</code> 配置 Chrome。完成后重启 Chrome。</p>
-        <div class="screen-actions">
-          <a :href="setupAsset('chrome-udp.bat')" download>Windows 脚本</a>
-          <el-button size="small" :disabled="!canDownloadMacProfile" @click="downloadMacProfile">下载 macOS 描述文件</el-button>
-        </div>
-        <p>Windows 用当前 Chrome 账号以管理员身份运行脚本。macOS 打开下载的描述文件，在「系统设置 → 通用 → 设备管理」检查并安装。</p>
-        <div class="screen-actions">
-          <el-button size="small" :loading="checkingNetwork" @click="checkNetwork">检测本浏览器连接</el-button>
-          <el-button size="small" type="primary" @click="finishSetup">已配置，连接画面</el-button>
-        </div>
-        <p v-if="networkResult" role="status">{{ networkResult }}</p>
+  <section v-if="modelValue" ref="panel" class="screen-window" :class="{ pinned }" role="dialog" aria-label="实时手机画面" tabindex="-1"
+    :style="panelStyle">
+    <header class="screen-header">
+      <h2 class="screen-title" :title="device?.serialNumber || ''">手机画面<span v-if="device?.serialNumber"> · {{ device.serialNumber }}</span></h2>
+      <el-switch v-model="pinToggle" size="small" active-text="置顶" :loading="pinning"
+        :disabled="!pipSupported || pinning" :title="pinTitle" />
+      <el-button size="small" @click="showSetup">连接配置</el-button>
+      <el-button v-if="failed && !setupVisible" size="small" type="primary" @click="connect">重新连接</el-button>
+      <el-button size="small" @click="closeScreen">关闭</el-button>
+    </header>
+    <div v-if="setupVisible" class="screen-setup">
+      <p>首次连接需为当前后台地址 <code>{{ origin }}</code> 配置 Chrome。完成后重启 Chrome。</p>
+      <div class="screen-actions">
+        <a :href="setupAsset('chrome-udp.bat')" download>Windows 脚本</a>
+        <el-button size="small" :disabled="!canDownloadMacProfile" @click="downloadMacProfile">下载 macOS 描述文件</el-button>
       </div>
-      <div v-else class="screen-preview">
-        <video v-show="playing" ref="video" autoplay playsinline muted :class="{ 'screen-controlling': playing }"
-          :style="videoStyle" @loadedmetadata="syncVideoSize" @resize="syncVideoSize" @playing="onPlaying"
-          @pointerdown="startTouch" @pointermove="moveTouch" @pointerup="endTouch" @pointercancel="endTouch"
-          @lostpointercapture="endTouch" @contextmenu.prevent @wheel.prevent="onWheel" />
-        <div v-if="!playing" class="screen-status" role="status">{{ status }}</div>
+      <p>Windows 用当前 Chrome 账号以管理员身份运行脚本。macOS 打开下载的描述文件，在「系统设置 → 通用 → 设备管理」检查并安装。</p>
+      <div class="screen-actions">
+        <el-button size="small" :loading="checkingNetwork" @click="checkNetwork">检测本浏览器连接</el-button>
+        <el-button size="small" type="primary" @click="finishSetup">已配置，连接画面</el-button>
       </div>
-      <div v-if="playing && !setupVisible" class="screen-actions screen-controls">
-        <el-button v-for="button in navigation" :key="button.action" size="small"
-          @click="sendControl({ action: button.action })">{{ button.label }}</el-button>
-      </div>
-    </section>
-  </Teleport>
+      <p v-if="networkResult" role="status">{{ networkResult }}</p>
+    </div>
+    <div v-else class="screen-preview">
+      <video v-show="playing" ref="video" autoplay playsinline muted :class="{ 'screen-controlling': playing }"
+        :style="videoStyle" @loadedmetadata="syncVideoSize" @resize="syncVideoSize" @playing="onPlaying"
+        @pointerdown="startTouch" @pointermove="moveTouch" @pointerup="endTouch" @pointercancel="endTouch"
+        @lostpointercapture="endTouch" @contextmenu.prevent @wheel.prevent="onWheel" />
+      <div v-if="!playing" class="screen-status" role="status">{{ status }}</div>
+    </div>
+    <div v-if="playing && !setupVisible" class="screen-actions screen-controls">
+      <el-button v-for="button in navigation" :key="button.action" size="small"
+        @click="sendControl({ action: button.action })">{{ button.label }}</el-button>
+    </div>
+  </section>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { ElMessage } from 'element-plus'
 import api from '@/api'
 import macProfileTemplate from '@/utils/screenlink-chrome.mobileconfig?raw'
 
-const props = defineProps({ modelValue: Boolean, device: Object, zIndex: { type: Number, default: 1900 }, slot: { type: Number, default: 0 } })
-const emit = defineEmits(['update:modelValue', 'focus'])
+const props = defineProps({ modelValue: Boolean, device: Object })
+const emit = defineEmits(['update:modelValue'])
 const panel = ref(null)
-const position = ref(null)
 const video = ref(null)
-let drag = null
 
 const origin = window.location.origin
 const canDownloadMacProfile = /^https:\/\/[a-z0-9][a-z0-9.-]*(?::[0-9]+)?$/i.test(origin)
@@ -60,24 +58,169 @@ const controlChannelLabel = 'screen-control'
 const navigation = [{ action: 'back', label: '返回' }, { action: 'home', label: '主页' }, { action: 'recents', label: '最近任务' }]
 const screenSize = ref({ width: 0, height: 0 })
 let touch = null
+const pipSupported = typeof window !== 'undefined' && 'documentPictureInPicture' in window
+const pinned = ref(false)
+const pinning = ref(false)
+let pipWindow = null
+let pipPlaceholder = null
+let fitTimer = 0
+let disposed = false
 
-// 窗口按手机视频原始分辨率显示，不做等比缩放。
+// 独立窗口按手机视频原始分辨率显示，不做等比缩放；置顶画中画窗口内等比适配。
 const panelStyle = computed(() => {
-  const style = { zIndex: props.zIndex }
-  if (position.value) {
-    style.left = `${position.value.left}px`
-    style.top = `${position.value.top}px`
-  } else {
-    const slot = Math.max(0, Number(props.slot) || 0) % 8
-    style.left = `${12 + slot * 32}px`
-    style.top = `${8 + slot * 32}px`
-  }
-  if (screenSize.value.width) style.width = `${screenSize.value.width + 16}px`
-  return style
+  if (pinned.value) return undefined
+  return screenSize.value.width ? { width: `${screenSize.value.width + 16}px` } : undefined
 })
-const videoStyle = computed(() => screenSize.value.width
+const videoStyle = computed(() => !pinned.value && screenSize.value.width
   ? { width: `${screenSize.value.width}px`, height: `${screenSize.value.height}px` }
   : undefined)
+const pinToggle = computed({
+  get: () => pinned.value,
+  set: value => {
+    if (value === pinned.value) return
+    void togglePinned()
+  },
+})
+const pinTitle = computed(() => {
+  if (!pipSupported) return '当前浏览器不支持窗口置顶，请使用 Chrome 或 Edge'
+  return pinned.value ? '取消窗口置顶' : '将手机画面置顶显示'
+})
+
+function isEditableTarget(target) {
+  if (!(target instanceof HTMLElement)) return false
+  if (target.isContentEditable) return true
+  return ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
+}
+
+function blockBrowserShortcuts(event) {
+  if (!event.isTrusted || isEditableTarget(event.target)) return
+  const key = event.key
+  if (key === 'Escape' || key === 'Tab') return
+  const modifier = event.ctrlKey || event.metaKey || event.altKey
+  const functionKey = /^F([1-9]|1[0-2])$/.test(key)
+  if (!modifier && !functionKey) return
+  event.preventDefault()
+  event.stopPropagation()
+}
+
+function blockZoomWheel(event) {
+  if (!event.ctrlKey) return
+  event.preventDefault()
+}
+
+function installShortcutBlocking(targetWindow) {
+  targetWindow.addEventListener('keydown', blockBrowserShortcuts, true)
+  targetWindow.addEventListener('wheel', blockZoomWheel, { capture: true, passive: false })
+}
+
+function uninstallShortcutBlocking(targetWindow) {
+  targetWindow.removeEventListener('keydown', blockBrowserShortcuts, true)
+  targetWindow.removeEventListener('wheel', blockZoomWheel, true)
+}
+
+function fitStandaloneWindow() {
+  if (disposed || !props.modelValue || pinned.value || !window.opener) return
+  window.clearTimeout(fitTimer)
+  fitTimer = window.setTimeout(() => {
+    const panelElement = panel.value
+    if (!panelElement || pinned.value || !document.body.contains(panelElement) || !screenSize.value.width) return
+    const chromeWidth = Math.max(0, window.outerWidth - window.innerWidth)
+    const chromeHeight = Math.max(0, window.outerHeight - window.innerHeight)
+    const targetWidth = panelElement.offsetWidth + chromeWidth
+    const targetHeight = panelElement.offsetHeight + chromeHeight
+    if (Math.abs(window.outerWidth - targetWidth) > 2 || Math.abs(window.outerHeight - targetHeight) > 2) {
+      window.resizeTo(targetWidth, targetHeight)
+    }
+  }, 60)
+}
+
+function copyStylesToDocument(targetDocument) {
+  document.querySelectorAll('link[rel="stylesheet"], style').forEach(node => {
+    targetDocument.head.appendChild(node.cloneNode(true))
+  })
+  targetDocument.documentElement.className = document.documentElement.className
+  targetDocument.body.className = document.body.className
+  targetDocument.body.style.margin = '0'
+  targetDocument.body.style.overflow = 'hidden'
+  targetDocument.body.style.background = '#111827'
+}
+
+function restoreFromPip() {
+  const currentPip = pipWindow
+  if (currentPip) {
+    uninstallShortcutBlocking(currentPip)
+    currentPip.removeEventListener('pagehide', restoreFromPip)
+    pipWindow = null
+  }
+  const panelElement = panel.value
+  if (panelElement) {
+    if (pipPlaceholder?.parentNode) pipPlaceholder.replaceWith(panelElement)
+    else if (!document.body.contains(panelElement)) document.body.appendChild(panelElement)
+  } else if (pipPlaceholder?.parentNode) {
+    pipPlaceholder.remove()
+  }
+  pipPlaceholder = null
+  pinned.value = false
+  if (currentPip && !currentPip.closed) currentPip.close()
+  nextTick(() => fitStandaloneWindow())
+}
+
+async function togglePinned() {
+  if (!pipSupported || pinning.value) return
+  if (pinned.value) {
+    restoreFromPip()
+    return
+  }
+  const panelElement = panel.value
+  if (!panelElement) return
+  pinning.value = true
+  let pip = null
+  try {
+    pip = await window.documentPictureInPicture.requestWindow({
+      width: Math.max(240, Math.min(420, screenSize.value.width || 360)),
+      height: Math.max(360, Math.min(780, (screenSize.value.height || 640) + 96)),
+    })
+    if (!panel.value || pinned.value) {
+      if (!pip.closed) pip.close()
+      return
+    }
+    copyStylesToDocument(pip.document)
+    pip.document.title = `手机画面${props.device?.serialNumber ? ' · ' + props.device.serialNumber : ''}`
+    installShortcutBlocking(pip)
+    pipPlaceholder = document.createElement('div')
+    pipPlaceholder.className = 'screen-pinned-hint'
+    pipPlaceholder.textContent = '手机画面已置顶显示，请在置顶窗口中操作'
+    pipPlaceholder.setAttribute('style', 'margin: 160px auto 0; text-align:center; color:#9ca3af; font-size:14px;')
+    panelElement.parentNode?.insertBefore(pipPlaceholder, panelElement)
+    pip.document.body.appendChild(panelElement)
+    pipWindow = pip
+    pip.addEventListener('pagehide', restoreFromPip, { once: true })
+    pinned.value = true
+    nextTick(() => {
+      pip.focus()
+      panel.value?.focus({ preventScroll: true })
+    })
+  } catch (error) {
+    if (pipWindow) {
+      restoreFromPip()
+    } else {
+      pipPlaceholder?.remove()
+      pipPlaceholder = null
+      if (pip) {
+        uninstallShortcutBlocking(pip)
+        if (!pip.closed) pip.close()
+      }
+    }
+    ElMessage.error('无法置顶手机画面')
+  } finally {
+    pinning.value = false
+  }
+}
+
+function closeScreen() {
+  if (pinned.value) restoreFromPip()
+  emit('update:modelValue', false)
+}
 
 function setupAsset(file) {
   return import.meta.env.BASE_URL + 'screen-setup/' + file
@@ -184,6 +327,7 @@ function syncVideoSize() {
   const element = video.value
   if (!element?.videoWidth || !element?.videoHeight) return
   screenSize.value = { width: element.videoWidth, height: element.videoHeight }
+  fitStandaloneWindow()
 }
 
 function touchPoint(event, clamp = false) {
@@ -250,21 +394,6 @@ function onWheel(event) {
   sendControl({ action: 'scroll', ...point, dx, dy })
 }
 
-function startDrag(event) {
-  if (!event.isPrimary || event.button !== 0) return
-  const bounds = panel.value.getBoundingClientRect()
-  drag = { left: event.clientX - bounds.left, top: event.clientY - bounds.top }
-  event.currentTarget.setPointerCapture(event.pointerId)
-}
-
-function moveDrag(event) {
-  if (!drag || !event.currentTarget.hasPointerCapture(event.pointerId)) return
-  const { offsetWidth, offsetHeight } = panel.value
-  position.value = {
-    left: Math.max(0, Math.min(event.clientX - drag.left, window.innerWidth - offsetWidth)),
-    top: Math.max(0, Math.min(event.clientY - drag.top, window.innerHeight - offsetHeight)),
-  }
-}
 const status = ref('')
 const playing = ref(false)
 const failed = ref(false)
@@ -302,6 +431,7 @@ function onPlaying() {
   syncVideoSize()
   clearTimeout(session.timeout)
   playing.value = true
+  nextTick(() => fitStandaloneWindow())
 }
 
 async function connect() {
@@ -409,12 +539,20 @@ watch(() => [props.modelValue, props.device?.id], ([visible]) => {
   }
   else {
     cancelNetworkCheck()
-    drag = null
-    position.value = null
+    if (pinned.value) restoreFromPip()
     disconnect()
   }
 }, { flush: 'post', immediate: true })
+onMounted(() => {
+  installShortcutBlocking(window)
+  window.focus()
+  nextTick(() => panel.value?.focus({ preventScroll: true }))
+})
 onBeforeUnmount(() => {
+  disposed = true
+  window.clearTimeout(fitTimer)
+  uninstallShortcutBlocking(window)
+  if (pinned.value) restoreFromPip()
   cancelNetworkCheck()
   disconnect()
 })
@@ -422,19 +560,34 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .screen-window {
-  position: fixed;
-  z-index: 1900;
+  position: static;
   box-sizing: border-box;
   width: min(440px, calc(100vw - 24px));
+  margin: 0 auto;
   padding: 0 8px 8px;
   border: 1px solid var(--el-border-color);
   border-radius: 10px;
   background: var(--el-bg-color);
   box-shadow: var(--el-box-shadow);
 }
-.screen-header { display: flex; align-items: center; gap: 8px; padding: 4px 2px; }
+.screen-window:focus { outline: none; }
+.screen-window.pinned {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.screen-header { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 4px 2px; }
 .screen-header :deep(.el-button) { margin-left: 0; }
-.screen-handle {
+.screen-header :deep(.el-switch) { height: 24px; }
+.screen-header :deep(.el-switch__label) { font-size: 12px; }
+.screen-title {
   flex: 1;
   min-width: 0;
   margin: 0;
@@ -444,13 +597,11 @@ onBeforeUnmount(() => {
   white-space: nowrap;
   font-size: 14px;
   color: var(--el-text-color-primary);
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
 }
-.screen-handle:active { cursor: grabbing; }
 .screen-preview { background: #111827; border-radius: 8px; display: grid; place-items: center; min-height: min(180px, 42vh); }
 .screen-preview video { display: block; max-width: none; max-height: none; }
+.screen-window.pinned .screen-preview { flex: 1; min-height: 0; overflow: hidden; }
+.screen-window.pinned .screen-preview video { width: 100%; height: 100%; max-width: 100%; max-height: 100%; object-fit: contain; }
 .screen-setup { padding: 0 8px 8px; font-size: 13px; line-height: 1.5; }
 .screen-setup code { overflow-wrap: anywhere; }
 .screen-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }

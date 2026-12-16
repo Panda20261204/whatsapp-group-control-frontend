@@ -177,20 +177,19 @@
       </el-table>
       <div class="pager"><el-pagination v-model:current-page="matchPage" v-model:page-size="matchPageSize" :total="matchTotal" layout="total, prev, pager, next" @current-change="fetchMatchRecords" /></div>
     </el-dialog>
-    <CloudPhoneScreenDialog v-for="screen in screenWindows" :key="screen.key" :model-value="true" :device="screen.device"
-      :slot="screen.slot" :z-index="screen.zIndex" @update:model-value="closeScreenWindow(screen)"
-      @focus="focusScreenWindow(screen)" />
   </div>
 </template>
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowDown, Connection, Delete, DocumentCopy, Edit, Folder, MoreFilled, Plus, Refresh } from '@element-plus/icons-vue'
 import api from '@/api'
 import { copyToClipboard } from '@/utils/clipboard'
 import TableColumnSettings from '@/components/TableColumnSettings.vue'
-import CloudPhoneScreenDialog from '@/components/CloudPhoneScreenDialog.vue'
+
+const router = useRouter()
 
 const loading = ref(false); const detailLoading = ref(false); const silentRefreshing = ref(false); let silentRefreshTimer
 const countdownNow = ref(Date.now()); let countdownTimer
@@ -397,31 +396,22 @@ const webLink = async row => {
 }
 const canDeleteDevice = row => ['banned', 'unregistered', 'logout'].includes(row.wsStatus)
 const selectedScreenDevices = computed(() => selectedDevices.value.filter(row => normalizeRuntimeStatus(row.deviceStatus) === 'online'))
-const screenWindows = ref([])
-let screenWindowSeq = 0
-let screenWindowLayer = 1900
-const nextScreenSlot = () => {
-  const used = new Set(screenWindows.value.map(item => item.slot))
-  let slot = 0
-  while (used.has(slot)) slot += 1
-  return slot
-}
-const focusScreenWindow = screen => {
-  if (screen) screen.zIndex = ++screenWindowLayer
-}
+const screenWindows = new Map()
 const openScreenWindow = row => {
-  if (!row?.id) return
-  const existing = screenWindows.value.find(item => item.device.id === row.id)
-  if (existing) {
-    existing.device = row
-    focusScreenWindow(existing)
-    return
+  if (!row?.id) return false
+  const existing = screenWindows.get(row.id)
+  if (existing && !existing.closed) {
+    existing.focus()
+    return true
   }
-  screenWindows.value.push({ key: ++screenWindowSeq, device: row, slot: nextScreenSlot(), zIndex: ++screenWindowLayer })
-}
-const closeScreenWindow = screen => {
-  const index = screenWindows.value.indexOf(screen)
-  if (index >= 0) screenWindows.value.splice(index, 1)
+  screenWindows.delete(row.id)
+  const href = router.resolve({ name: 'DeviceScreen', params: { id: row.id }, query: { serial: row.serialNumber || '' } }).href
+  const features = 'popup=yes,width=600,height=900,resizable=yes,scrollbars=yes,location=no,toolbar=no,menubar=no,status=no'
+  const opened = window.open(href, `geekws-screen-${row.id}`, features)
+  if (!opened) return false
+  screenWindows.set(row.id, opened)
+  opened.focus()
+  return true
 }
 const openSelectedScreens = () => {
   const rows = selectedScreenDevices.value
@@ -429,11 +419,12 @@ const openSelectedScreens = () => {
     ElMessage.warning('请选择已开机的设备')
     return
   }
-  rows.forEach(openScreenWindow)
+  const opened = rows.filter(row => openScreenWindow(row)).length
+  if (opened < rows.length) ElMessage.warning(`已打开 ${opened} 个画面窗口，另有 ${rows.length - opened} 个被浏览器阻止，请允许本站弹出窗口后重试`)
 }
 const handleDeviceAction = (command, row) => {
   if (command === 'screen') {
-    openScreenWindow(row)
+    if (!openScreenWindow(row)) ElMessage.warning('浏览器阻止了画面窗口，请允许本站弹出窗口后重试')
     return
   }
   if (command === 'webLink') return webLink(row)

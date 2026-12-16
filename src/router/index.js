@@ -38,6 +38,12 @@ const routes = [
     meta: { title: "共享接口文档", public: true },
   },
   {
+    path: "/device-screen/:id",
+    name: "DeviceScreen",
+    component: () => import("@/views/CloudPhoneScreenPage.vue"),
+    meta: { title: "手机画面", roles: [1] },
+  },
+  {
     path: "/",
     component: () => import("../views/Layout.vue"),
     redirect: "/dashboard",
