@@ -89,7 +89,7 @@
             <el-table-column v-if="column.key === 'proxyGroup'" label="代理分组" min-width="140"><template #default="{ row }"><span>{{ containerByNumber(row.containerNumber)?.proxyGroups?.[0] || '-' }}</span></template></el-table-column>
             <el-table-column v-if="column.key === 'pairingCode'" prop="pairingCode" label="配对码" width="120"><template #default="{ row }">{{ row.pairingCode || '-' }}</template></el-table-column>
             <el-table-column v-if="column.key === 'twoFactorPassword'" prop="twoFactorPassword" label="两步认证密码" width="140"><template #default="{ row }">{{ row.twoFactorPassword || '-' }}</template></el-table-column>
-            <el-table-column v-if="column.key === 'actions'" class-name="device-operation-column" label-class-name="device-operation-column" label="操作" :width="operationColumnWidth" :min-width="operationColumnWidth" fixed="right"><template #default="{ row }"><el-button link :type="normalizeRuntimeStatus(row.deviceStatus) === 'online' ? 'danger' : 'success'" :disabled="row.environmentStatus !== 'valid'" :title="row.environmentStatus !== 'valid' ? '环境检测有效后才能开关机' : ''" @click="togglePower(row)">{{ normalizeRuntimeStatus(row.deviceStatus) === 'online' ? '关机' : '开机' }}</el-button><el-button link type="success" :disabled="!canSendMessage(row)" @click="openMessage(row)">发消息</el-button><el-dropdown trigger="click" @command="command => handleDeviceAction(command, row)"><el-button link type="primary">更多<el-icon class="el-icon--right"><MoreFilled /></el-icon></el-button><template #dropdown><el-dropdown-menu><el-dropdown-item command="screen" :disabled="normalizeRuntimeStatus(row.deviceStatus) !== 'online'">查看手机画面</el-dropdown-item><el-dropdown-item v-if="row.webStatus !== 'linked'" command="webLink" :disabled="!canWebLink(row)">网页关联</el-dropdown-item><el-dropdown-item v-if="!row.twoFactorPassword" command="twoFactor">两步认证</el-dropdown-item><el-dropdown-item command="migrate">迁移设备</el-dropdown-item><el-dropdown-item v-if="canDeleteDevice(row)" command="delete" divided>删除</el-dropdown-item></el-dropdown-menu></template></el-dropdown></template></el-table-column>
+            <el-table-column v-if="column.key === 'actions'" class-name="device-operation-column" label-class-name="device-operation-column" label="操作" :width="operationColumnWidth" :min-width="operationColumnWidth" fixed="right"><template #default="{ row }"><el-button link :type="normalizeRuntimeStatus(row.deviceStatus) === 'online' ? 'danger' : 'success'" :disabled="row.environmentStatus !== 'valid'" :title="row.environmentStatus !== 'valid' ? '环境检测有效后才能开关机' : ''" @click="togglePower(row)">{{ normalizeRuntimeStatus(row.deviceStatus) === 'online' ? '关机' : '开机' }}</el-button><el-button link type="success" :disabled="!canSendMessage(row)" @click="openMessage(row)">发消息</el-button><el-dropdown trigger="click" @command="command => handleDeviceAction(command, row)"><el-button link type="primary">更多<el-icon class="el-icon--right"><MoreFilled /></el-icon></el-button><template #dropdown><el-dropdown-menu><el-dropdown-item command="screen" :disabled="normalizeRuntimeStatus(row.deviceStatus) !== 'online'">查看手机画面</el-dropdown-item><el-dropdown-item v-if="row.webStatus !== 'linked'" command="webLink" :disabled="!canWebLink(row)">网页关联</el-dropdown-item><el-dropdown-item v-if="!row.twoFactorPassword" command="twoFactor">两步认证</el-dropdown-item><el-dropdown-item v-if="canDeleteDevice(row)" command="delete" divided>删除</el-dropdown-item></el-dropdown-menu></template></el-dropdown></template></el-table-column>
             </template>
           </el-table>
           <div class="pager"><el-pagination v-model:current-page="devicePage" v-model:page-size="devicePageSize" :page-sizes="[10, 20, 50, 100]" :total="deviceTotal" layout="total, sizes, prev, pager, next, jumper" @size-change="fetchDevices" @current-change="fetchDevices" /></div>
@@ -128,21 +128,6 @@
         <div v-if="messageLoading" class="receipt-countdown">消息已下发，等待云手机异步回执：{{ messageReceiptCountdown }} 秒</div>
       </el-form>
       <template #footer><el-button v-if="messageLoading" type="warning" plain @click="cancelMessageWait">取消等待</el-button><el-button v-else @click="messageVisible = false">取消</el-button><el-button type="primary" :loading="messageLoading" :disabled="messageLoading" @click="sendMessage">发送</el-button></template>
-    </el-dialog>
-
-    <el-dialog v-model="migrateVisible" title="迁移云手机" width="520px">
-      <el-form label-width="100px">
-        <el-form-item label="设备序列号"><span>{{ migrateDevice?.serialNumber || '-' }}</span></el-form-item>
-        <el-form-item label="当前容器"><span>{{ migrateDevice?.containerNumber || '-' }}</span></el-form-item>
-        <el-form-item label="目标容器" required>
-          <el-select v-model="migrateForm.toContainerNumber" placeholder="请选择目标容器" style="width:100%" filterable>
-            <el-option v-for="item in migrateTargets" :key="item.containerNumber" :label="migrateTargetLabel(item)" :value="item.containerNumber" />
-          </el-select>
-          <div v-if="!migrateTargets.length" class="form-tip">没有可迁移的目标容器：目标需与当前容器属于同一 Provider，且设备类型一致。</div>
-          <div v-else class="form-tip">迁移命令会下发到当前容器，由云手机系统异步搬运该设备的 Docker 数据。迁移完成后以目标容器状态回传为准。</div>
-        </el-form-item>
-      </el-form>
-      <template #footer><el-button @click="migrateVisible = false">取消</el-button><el-button type="primary" :loading="migrateLoading" :disabled="!migrateForm.toContainerNumber || !migrateTargets.length" @click="submitMigrate">下发迁移</el-button></template>
     </el-dialog>
 
     <el-dialog v-model="detailVisible" title="注册详情" width="1100px"><el-table :data="details" v-loading="detailLoading"><el-table-column prop="id" label="ID" width="220" show-overflow-tooltip /><el-table-column prop="deviceSerial" label="设备序列号" width="180" /><el-table-column prop="number" label="号码" width="150" /><el-table-column prop="otp" label="OTP" width="100" /><el-table-column prop="otpTime" label="OTP时间" width="170" /><el-table-column prop="currentStep" label="当前步骤" width="110" /><el-table-column prop="errorMessage" label="错误描述" min-width="180" /><el-table-column prop="status" label="状态" width="100"><template #default="{ row }"><el-tag>{{ detailLabel(row.status) }}</el-tag></template></el-table-column></el-table></el-dialog>
@@ -209,7 +194,6 @@ const details = ref([]); const detailVisible = ref(false); const createDeviceVis
 const matchVisible = ref(false); const matchLoading = ref(false); const matchDevice = ref(null); const matchRecords = ref([]); const matchPage = ref(1); const matchPageSize = ref(20); const matchTotal = ref(0); const matchTotalMatches = ref(0); const matchUniquePartners = ref(0)
 const collapsedProviders = ref(new Set())
 const messageVisible = ref(false); const messageLoading = ref(false); const messageReceiptCountdown = ref(0); const messageWaitCancelled = ref(false); const messageDevice = ref(null); const messageForm = reactive({ receiverNumber: '', content: '' })
-const migrateVisible = ref(false); const migrateLoading = ref(false); const migrateDevice = ref(null); const migrateForm = reactive({ toContainerNumber: '' })
 const deviceFilters = reactive({ serialNumber: '', containerNumber: '', country: '', wsNumber: '', wsStatus: '', deviceStatus: '', agentStatus: '', webStatus: '', environmentStatus: '' })
 const deviceColumns = ref([
   { key: 'selection', label: '选择', visible: true },
@@ -299,20 +283,6 @@ const providerGroups = computed(() => { const groups = new Map(); containerGroup
 const isProviderExpanded = name => !collapsedProviders.value.has(name)
 const toggleProvider = name => { const next = new Set(collapsedProviders.value); if (next.has(name)) next.delete(name); else next.add(name); collapsedProviders.value = next }
 const containerByNumber = number => containers.value.find(item => item.containerNumber === number) || containerGroups.value.find(item => item.name === number)
-const migrateTargets = computed(() => {
-  const current = migrateDevice.value
-  if (!current) return []
-  const source = containerByNumber(current.containerNumber)
-  const provider = source?.provider || current.provider || ''
-  const deviceType = source?.deviceType || ''
-  return containers.value.filter(item => {
-    if (item.containerNumber === current.containerNumber) return false
-    if (provider && item.provider && item.provider !== provider) return false
-    if (deviceType && item.deviceType && item.deviceType !== deviceType) return false
-    return true
-  })
-})
-const migrateTargetLabel = item => [item.containerNumber, item.provider].filter(Boolean).join(' · ')
 const createCapacity = item => Math.max(0, Number(item.availableSlots || 0))
 const dateFromValue = value => {
   if (value === null || value === undefined || value === '') return null
@@ -451,10 +421,8 @@ const handleDeviceAction = (command, row) => {
   }
   if (command === 'webLink') return webLink(row)
   if (command === 'twoFactor') return setTwoFactor(row)
-  if (command === 'migrate') return openMigrate(row)
   if (command === 'delete') return deleteDevice(row)
 }
-const openMigrate = row => { migrateDevice.value = row; migrateForm.toContainerNumber = ''; migrateVisible.value = true }
 const setTwoFactor = async row => {
   try {
     await ElMessageBox.confirm(`确定为设备 ${row.serialNumber} 设置两步认证吗？密码由系统随机生成，并在云手机确认成功后记录。`, '设置两步认证', { type: 'warning', confirmButtonText: '下发设置', cancelButtonText: '取消' })
@@ -480,19 +448,6 @@ const deleteDevice = async row => {
     await fetchDevices()
   } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '删除云手机失败') }
 }
-const submitMigrate = async () => {
-  const device = migrateDevice.value
-  const target = migrateForm.toContainerNumber
-  if (!device || !target) { ElMessage.warning('请选择目标容器'); return }
-  migrateLoading.value = true
-  try {
-    await ElMessageBox.confirm(`确定将设备 ${device.serialNumber} 的 Docker 数据从容器 ${device.containerNumber} 迁移到容器 ${target} 吗？迁移期间请勿操作该设备。`, '迁移设备', { type: 'warning', confirmButtonText: '下发迁移', cancelButtonText: '取消' })
-    await api.post(`/devices/${encodeURIComponent(device.id)}/migrate`, { toContainerNumber: target })
-    ElMessage.success('迁移命令已发布，等待云手机系统异步迁移')
-    migrateVisible.value = false
-    await Promise.all([fetchContainers(), fetchDevices()])
-  } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '迁移设备失败') } finally { migrateLoading.value = false }
-}
 const openMessage = row => { messageDevice.value = row; messageForm.receiverNumber = ''; messageForm.content = ''; messageWaitCancelled.value = false; messageVisible.value = true }
 const matchPartnerDevice = record => ({ id: record.partnerDeviceId, provider: record.partnerProvider, serialNumber: record.partnerSerialNumber, containerNumber: record.partnerContainerNumber, wsNumber: record.partner, wsStatus: record.partnerWsStatus, environmentStatus: record.partnerEnvironmentStatus, deviceStatus: record.partnerDeviceStatus })
 const canSendMatchMessage = (record, reply) => { const sender = reply ? matchPartnerDevice(record) : matchDevice.value; const receiver = reply ? matchDevice.value : matchPartnerDevice(record); return Boolean(sender?.id && receiver?.wsNumber && sender.wsNumber && sender.deviceStatus === 'online' && sender.environmentStatus === 'valid' && ['normal', 'registered'].includes(sender.wsStatus) && receiver.deviceStatus === 'online' && receiver.environmentStatus === 'valid' && ['normal', 'registered'].includes(receiver.wsStatus)) }
@@ -511,7 +466,7 @@ onMounted(async () => {
   countdownTimer = window.setInterval(() => { countdownNow.value = Date.now() }, 1000)
   await Promise.all([refreshCurrent(), fetchContainers(), fetchProxyGroups()])
   silentRefreshTimer = window.setInterval(async () => {
-    if (silentRefreshing.value || messageLoading.value || migrateLoading.value || createDeviceLoading.value || editLoading.value) return
+    if (silentRefreshing.value || messageLoading.value || createDeviceLoading.value || editLoading.value) return
     silentRefreshing.value = true
     try { await Promise.all([fetchDevices(true), fetchContainers(true)]) } finally { silentRefreshing.value = false }
   }, 5000)

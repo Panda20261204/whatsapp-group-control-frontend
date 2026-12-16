@@ -4,7 +4,7 @@
       <div class="page-toolbar">
         <div>
           <h3>真机数据迁移任务</h3>
-          <p>将源容器中的云手机 Docker 数据批量迁移到同一平台的另一个容器，迁移结果以目标容器状态回传为准。</p>
+          <p>将源容器中的云手机 Docker 数据批量迁移到同一平台的另一个容器，迁移结果以目标容器状态回传为准；同一时间只允许一个任务运行，任务内设备按顺序迁移。</p>
         </div>
         <div class="toolbar-actions">
           <el-select v-model="filterStatus" placeholder="全部状态" clearable style="width:120px" @change="fetchTasks(true)">
