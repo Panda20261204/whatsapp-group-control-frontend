@@ -56,6 +56,7 @@ const setupVisible = ref(false)
 const checkingNetwork = ref(false)
 const networkResult = ref('')
 let networkCheck
+const controlChannelLabel = 'screen-control'
 const navigation = [{ action: 'back', label: '返回' }, { action: 'home', label: '主页' }, { action: 'recents', label: '最近任务' }]
 const screenSize = ref({ width: 0, height: 0 })
 let touch = null
@@ -166,9 +167,16 @@ function finishSetup() {
 }
 
 function sendControl(event) {
+  if (!playing.value) return
+  // 优先走设备建立的 screen-control DataChannel，未建立通道时兼容旧的信令转发。
+  const channel = session?.controlChannel
+  if (channel?.readyState === 'open') {
+    if (event.phase === 'move' && channel.bufferedAmount > 64 * 1024) return
+    channel.send(JSON.stringify({ type: 'control', ...event }))
+    return
+  }
   const socket = session?.socket
-  if (!playing.value || socket?.readyState !== WebSocket.OPEN) return
-  // 控制通过已认证的信令通道发送，由后台转发给负责投屏的适配器。
+  if (socket?.readyState !== WebSocket.OPEN) return
   socket.send(JSON.stringify({ type: 'control', ...event }))
 }
 
@@ -206,9 +214,13 @@ function startTouch(event) {
   const point = touchPoint(event)
   if (!point) return
   event.preventDefault()
-  event.currentTarget.setPointerCapture(event.pointerId)
   touch = { id: event.pointerId, point, lastSent: 0 }
   sendControl({ action: 'touch', phase: 'down', ...point })
+  try {
+    event.currentTarget.setPointerCapture(event.pointerId)
+  } catch {
+    // 非用户手势时捕获会失败，触摸已经发出。
+  }
 }
 
 function moveTouch(event) {
@@ -268,6 +280,7 @@ function disconnect() {
   if (!current) return ending
   clearTimeout(current.timeout)
   current.socket?.close()
+  current.controlChannel?.close()
   current.peer?.close()
   current.stream?.getTracks().forEach(track => track.stop())
   if (video.value) video.value.srcObject = null
@@ -330,6 +343,22 @@ async function connect() {
 function openPeer(current, iceServers) {
   const peer = new RTCPeerConnection({ iceServers: iceServers.length ? [{ urls: iceServers }] : [] })
   current.peer = peer
+  peer.ondatachannel = ({ channel }) => {
+    if (session !== current || channel.label !== controlChannelLabel) {
+      if (channel.label === controlChannelLabel) channel.close()
+      return
+    }
+    if (current.controlChannel?.readyState === 'open') {
+      channel.close()
+      return
+    }
+    current.controlChannel = channel
+    const update = () => {
+      if (session !== current || current.controlChannel !== channel) return
+      if (channel.readyState === 'closed') current.controlChannel = null
+    }
+    channel.onclose = update
+  }
   peer.onicecandidate = ({ candidate }) => {
     if (candidate && session === current && current.socket.readyState === WebSocket.OPEN) {
       current.socket.send(JSON.stringify({ type: 'candidate', ...candidate.toJSON() }))
