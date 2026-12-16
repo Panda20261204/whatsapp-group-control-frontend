@@ -1,7 +1,7 @@
 <template>
   <Teleport to="body">
     <section v-if="modelValue" ref="panel" class="screen-window" role="dialog" aria-label="实时手机画面"
-      :style="position ? { left: position.left + 'px', top: position.top + 'px' } : undefined">
+      :style="panelStyle">
       <header class="screen-header">
         <h2 class="screen-handle" @pointerdown="startDrag" @pointermove="moveDrag"
           @lostpointercapture="drag = null">手机画面 · {{ device?.serialNumber }}</h2>
@@ -23,24 +23,23 @@
         <p v-if="networkResult" role="status">{{ networkResult }}</p>
       </div>
       <div v-else class="screen-preview">
-        <video v-show="playing" ref="video" autoplay playsinline muted :class="{ 'screen-controlling': controlling }"
-          @playing="onPlaying" @pointerdown="startTouch" @pointermove="moveTouch"
-          @pointerup="endTouch" @pointercancel="endTouch" @lostpointercapture="endTouch" />
+        <video v-show="playing" ref="video" autoplay playsinline muted :class="{ 'screen-controlling': playing }"
+          :style="videoStyle" @loadedmetadata="syncVideoSize" @resize="syncVideoSize" @playing="onPlaying"
+          @pointerdown="startTouch" @pointermove="moveTouch" @pointerup="endTouch" @pointercancel="endTouch"
+          @lostpointercapture="endTouch" @contextmenu.prevent @wheel.prevent="onWheel" />
         <div v-if="!playing" class="screen-status" role="status">{{ status }}</div>
       </div>
       <div v-if="playing && !setupVisible" class="screen-actions screen-controls">
-        <el-button size="small" :disabled="!directControlOpen" @click="toggleControl">{{ controlling ? '停止操作' : '手动操作' }}</el-button>
-        <template v-if="controlling">
-          <el-button v-for="button in navigation" :key="button.action" size="small" @click="sendControl({ action: button.action })">{{ button.label }}</el-button>
-        </template>
-        <small v-else-if="!directControlOpen">设备尚未建立直连控制通道</small>
+        <el-button v-for="button in navigation" :key="button.action" size="small" :disabled="!directControlOpen"
+          @click="sendControl({ action: button.action })">{{ button.label }}</el-button>
+        <small v-if="!directControlOpen">正在建立操作通道…</small>
       </div>
     </section>
   </Teleport>
 </template>
 
 <script setup>
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import api from '@/api'
 import macProfileTemplate from '@/utils/screenlink-chrome.mobileconfig?raw'
 
@@ -58,11 +57,25 @@ const setupVisible = ref(false)
 const checkingNetwork = ref(false)
 const networkResult = ref('')
 let networkCheck
-const controlling = ref(false)
 const directControlOpen = ref(false)
 const controlChannelLabel = 'screen-control'
 const navigation = [{ action: 'back', label: '返回' }, { action: 'home', label: '主页' }, { action: 'recents', label: '最近任务' }]
+const screenSize = ref({ width: 0, height: 0 })
 let touch = null
+
+// 窗口按手机视频原始分辨率显示，不做等比缩放。
+const panelStyle = computed(() => {
+  const style = {}
+  if (position.value) {
+    style.left = `${position.value.left}px`
+    style.top = `${position.value.top}px`
+  }
+  if (screenSize.value.width) style.width = `${screenSize.value.width + 16}px`
+  return style
+})
+const videoStyle = computed(() => screenSize.value.width
+  ? { width: `${screenSize.value.width}px`, height: `${screenSize.value.height}px` }
+  : undefined)
 
 function setupAsset(file) {
   return import.meta.env.BASE_URL + 'screen-setup/' + file
@@ -152,9 +165,23 @@ function finishSetup() {
 }
 
 function sendControl(event) {
+  if (!playing.value) return
+  // 优先走设备建立的 screen-control DataChannel，未建立通道时兼容旧的信令转发。
+  const channel = session?.controlChannel
+  if (channel?.readyState === 'open') {
+    if (event.phase === 'move' && channel.bufferedAmount > 64 * 1024) return
+    channel.send(JSON.stringify({ type: 'control', ...event }))
+    return
+  }
   const socket = session?.socket
-  if (!playing.value || !controlling.value || socket?.readyState !== WebSocket.OPEN) return
+  if (socket?.readyState !== WebSocket.OPEN) return
   socket.send(JSON.stringify({ type: 'control', ...event }))
+}
+
+function syncVideoSize() {
+  const element = video.value
+  if (!element?.videoWidth || !element?.videoHeight) return
+  screenSize.value = { width: element.videoWidth, height: element.videoHeight }
 }
 
 function touchPoint(event, clamp = false) {
@@ -170,7 +197,18 @@ function touchPoint(event, clamp = false) {
 }
 
 function startTouch(event) {
-  if (!controlling.value || !event.isPrimary || event.button !== 0 || touch) return
+  if (!playing.value || !event.isPrimary) return
+  if (event.button === 2) {
+    event.preventDefault()
+    sendControl({ action: 'back' })
+    return
+  }
+  if (event.button === 1) {
+    event.preventDefault()
+    sendControl({ action: 'home' })
+    return
+  }
+  if (event.button !== 0 || touch) return
   const point = touchPoint(event)
   if (!point) return
   event.preventDefault()
@@ -196,9 +234,14 @@ function endTouch(event) {
   touch = null
 }
 
-function toggleControl() {
-  if (controlling.value) endTouch()
-  controlling.value = !controlling.value
+function onWheel(event) {
+  if (!playing.value) return
+  const point = touchPoint(event)
+  if (!point) return
+  const dx = Math.max(-1, Math.min(1, event.deltaX / 120))
+  const dy = Math.max(-1, Math.min(1, -event.deltaY / 120))
+  if (dx === 0 && dy === 0) return
+  sendControl({ action: 'scroll', ...point, dx, dy })
 }
 
 function startDrag(event) {
@@ -225,8 +268,8 @@ let ending = Promise.resolve()
 function disconnect() {
   const current = session
   endTouch()
-  controlling.value = false
   directControlOpen.value = false
+  screenSize.value = { width: 0, height: 0 }
   session = undefined
   playing.value = false
   if (!current) return ending
@@ -251,6 +294,7 @@ function fail(current, message) {
 
 function onPlaying() {
   if (!session?.stream || video.value?.srcObject !== session.stream) return
+  syncVideoSize()
   clearTimeout(session.timeout)
   playing.value = true
 }
@@ -295,6 +339,25 @@ async function connect() {
 function openPeer(current, iceServers) {
   const peer = new RTCPeerConnection({ iceServers: iceServers.length ? [{ urls: iceServers }] : [] })
   current.peer = peer
+  peer.ondatachannel = ({ channel }) => {
+    if (session !== current || channel.label !== controlChannelLabel) {
+      if (channel.label === controlChannelLabel) channel.close()
+      return
+    }
+    if (current.controlChannel?.readyState === 'open') {
+      channel.close()
+      return
+    }
+    current.controlChannel = channel
+    const update = () => {
+      if (session !== current || current.controlChannel !== channel) return
+      if (channel.readyState === 'closed') current.controlChannel = null
+      else if (channel.readyState === 'open') directControlOpen.value = true
+    }
+    channel.onopen = update
+    channel.onclose = update
+    update()
+  }
   peer.onicecandidate = ({ candidate }) => {
     if (candidate && session === current && current.socket.readyState === WebSocket.OPEN) {
       current.socket.send(JSON.stringify({ type: 'candidate', ...candidate.toJSON() }))
@@ -386,7 +449,7 @@ onBeforeUnmount(() => {
 }
 .screen-handle:active { cursor: grabbing; }
 .screen-preview { background: #111827; border-radius: 8px; display: grid; place-items: center; min-height: min(180px, 42vh); }
-.screen-preview video { display: block; max-width: 100%; max-height: 58vh; object-fit: contain; }
+.screen-preview video { display: block; max-width: none; max-height: none; }
 .screen-setup { padding: 0 8px 8px; font-size: 13px; line-height: 1.5; }
 .screen-setup code { overflow-wrap: anywhere; }
 .screen-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
