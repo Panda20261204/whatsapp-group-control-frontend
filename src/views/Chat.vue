@@ -915,7 +915,7 @@
               style="padding:10px; background:#fff; border-top:1px solid #ebeef5; display:flex; justify-content:flex-end;">
               <el-pagination v-model:current-page="messagePage" v-model:page-size="messagePageSize"
                 :page-sizes="[20, 50, 100]" :total="messageTotal" layout="total, prev, pager, next" size="small"
-                @size-change="fetchTaskMessages" @current-change="fetchTaskMessages" />
+                @size-change="handleMessagePageChange" @current-change="handleMessagePageChange" />
             </div>
           </div>
         </div>
@@ -2191,13 +2191,29 @@ const refreshAccountsStatus = async () => {
 }
 
 const onMessageFilterChange = () => {
-  fetchTaskMessages()
+  messagePage.value = 1
+  handleMessagePageChange()
 }
 
 const resetMessageFilter = () => {
   messageFilterAccount.value = ''
   messageFilterStatus.value = ''
-  fetchTaskMessages()
+  messagePage.value = 1
+  handleMessagePageChange()
+}
+
+// 同一对号码可能因 A/B 方向不同拆成多条会话，展示和计数都需要合并这些会话。
+const currentRelatedSessionIds = () => {
+  if (currentChatSessionInfo.value?.relatedSessionIds?.length) {
+    return currentChatSessionInfo.value.relatedSessionIds
+  }
+  const listed = chatSessionList.value.find(item => item.session.id === currentChatSessionId.value)
+  return listed?.session?.relatedSessionIds || []
+}
+
+const handleMessagePageChange = () => {
+  if (currentChatSessionId.value) return fetchChatMessagesOnly()
+  return fetchTaskMessages()
 }
 
 const fetchTaskMessages = async () => {
@@ -2212,7 +2228,7 @@ const fetchTaskMessages = async () => {
 
     if (currentChatSessionId.value) {
       params.session_id = currentChatSessionId.value
-      const relatedIds = currentChatSessionInfo.value?.relatedSessionIds || []
+      const relatedIds = currentRelatedSessionIds()
       if (relatedIds.length > 0) params.session_ids = relatedIds.join(',')
     }
 
@@ -2312,7 +2328,11 @@ const showTaskDetail = async (row) => {
         if (currentChatSessionId.value) {
           const latestSession = sessions.value.find(s => s.id === currentChatSessionId.value)
           if (latestSession) {
-            currentChatSessionInfo.value = latestSession
+            // 详情接口返回的会话不带合并会话 ID，定时刷新时保留左侧列表里已合并的相关会话。
+            const relatedSessionIds = currentChatSessionInfo.value?.relatedSessionIds?.length
+              ? currentChatSessionInfo.value.relatedSessionIds
+              : currentRelatedSessionIds()
+            currentChatSessionInfo.value = { ...latestSession, relatedSessionIds }
           }
         }
       }
@@ -2344,7 +2364,7 @@ const fetchChatMessagesOnly = async (throwOnFailure = false) => {
       page_size: messagePageSize.value
     }
     if (messageFilterStatus.value) params.status = messageFilterStatus.value
-    const relatedIds = currentChatSessionInfo.value?.relatedSessionIds || []
+    const relatedIds = currentRelatedSessionIds()
     if (relatedIds.length > 0) params.session_ids = relatedIds.join(',')
 
     const res = await api.get(`/chat/tasks/${taskId}/messages`, { params })
