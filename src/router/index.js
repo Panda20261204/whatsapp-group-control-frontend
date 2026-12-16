@@ -109,6 +109,12 @@ const routes = [
         meta: { title: "注册记录-真机", icon: DocumentCopy, roles: [1], group: "tasks" },
       },
       {
+        path: "migration-tasks",
+        name: "DeviceMigrationTasks",
+        component: () => import("@/views/DeviceMigrationTasks.vue"),
+        meta: { title: "真机数据迁移任务", icon: Monitor, roles: [1], group: "tasks" },
+      },
+      {
         path: "registration-tasks/test",
         name: "RegistrationTaskTest",
         component: () => import("@/views/RegistrationTaskTest.vue"),

@@ -1,0 +1,315 @@
+<template>
+  <div class="migration-tasks-page">
+    <el-card class="page-card">
+      <div class="page-toolbar">
+        <div>
+          <h3>真机数据迁移任务</h3>
+          <p>将源容器中的云手机 Docker 数据批量迁移到同一平台的另一个容器，迁移结果以目标容器状态回传为准。</p>
+        </div>
+        <div class="toolbar-actions">
+          <el-select v-model="filterStatus" placeholder="全部状态" clearable style="width:120px" @change="fetchTasks(true)">
+            <el-option label="待执行" value="pending" />
+            <el-option label="进行中" value="running" />
+            <el-option label="已停止" value="stopped" />
+            <el-option label="已完成" value="completed" />
+          </el-select>
+          <el-button type="primary" @click="openCreate"><el-icon><Plus /></el-icon>新建任务</el-button>
+          <el-button @click="fetchTasks(true)"><el-icon><Refresh /></el-icon>刷新</el-button>
+        </div>
+      </div>
+    </el-card>
+
+    <el-card>
+      <el-table :data="tasks" v-loading="loading">
+        <el-table-column prop="id" label="任务ID" min-width="220" show-overflow-tooltip />
+        <el-table-column prop="provider" label="平台" width="100" />
+        <el-table-column prop="sourceContainerNumber" label="源容器" width="110" />
+        <el-table-column prop="toContainerNumber" label="目标容器" width="110" />
+        <el-table-column prop="total" label="总数" width="80" />
+        <el-table-column prop="queued" label="待执行" width="85" />
+        <el-table-column prop="inProgress" label="迁移中" width="85" />
+        <el-table-column prop="completed" label="已完成" width="85" />
+        <el-table-column prop="failed" label="失败" width="75" />
+        <el-table-column label="进度" width="190">
+          <template #default="{ row }">
+            <div class="progress-cell">
+              <el-progress :percentage="taskProgress(row)" :status="row.status === 'completed' ? 'success' : undefined" :stroke-width="8" />
+              <span>{{ taskFinished(row) }}/{{ row.total || 0 }}</span>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="95">
+          <template #default="{ row }"><el-tag :type="taskStatusType(row.status)">{{ taskStatusLabel(row.status) }}</el-tag></template>
+        </el-table-column>
+        <el-table-column label="创建时间" width="170"><template #default="{ row }">{{ formatTime(row.createdAt) }}</template></el-table-column>
+        <el-table-column label="完成时间" width="170"><template #default="{ row }">{{ formatTime(row.completedAt) }}</template></el-table-column>
+        <el-table-column label="操作" width="250" fixed="right">
+          <template #default="{ row }">
+            <el-button link type="primary" @click="openDetail(row)">详情</el-button>
+            <el-button v-if="row.status === 'pending' || row.status === 'stopped'" link type="success" @click="startTask(row)">启动</el-button>
+            <el-button v-if="row.status === 'running'" link type="warning" @click="stopTask(row)">停止</el-button>
+            <el-button v-if="row.status !== 'running'" link type="danger" @click="deleteTask(row)">删除</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+      <div class="pager">
+        <el-pagination v-model:current-page="page" v-model:page-size="pageSize" :page-sizes="[10, 20, 50, 100]" :total="total" layout="total, sizes, prev, pager, next, jumper" @size-change="fetchTasks(true)" @current-change="fetchTasks(true)" />
+      </div>
+    </el-card>
+
+    <el-dialog v-model="createVisible" title="新建真机数据迁移任务" width="min(840px, calc(100vw - 24px))" :close-on-click-modal="false">
+      <el-form label-width="110px">
+        <el-form-item label="源容器" required>
+          <el-select v-model="createForm.sourceContainerNumber" placeholder="请选择源容器" style="width:100%" filterable @change="onSourceChange">
+            <el-option v-for="item in containers" :key="item.containerNumber" :label="containerLabel(item)" :value="item.containerNumber" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="目标容器" required>
+          <el-select v-model="createForm.toContainerNumber" placeholder="请选择目标容器" style="width:100%" filterable :disabled="!createForm.sourceContainerNumber">
+            <el-option v-for="item in targetContainers" :key="item.containerNumber" :label="containerLabel(item)" :value="item.containerNumber" />
+          </el-select>
+          <div v-if="createForm.sourceContainerNumber && !targetContainers.length" class="form-tip">没有可迁移的目标容器：需与源容器属于同一 Provider 且设备类型一致。</div>
+        </el-form-item>
+        <el-form-item label="源容器设备" required>
+          <div v-if="devicesLoading" class="form-tip">正在加载设备…</div>
+          <div v-else-if="!createForm.sourceContainerNumber" class="form-tip">请先选择源容器。</div>
+          <div v-else-if="!sourceDevices.length" class="form-tip">该容器下没有设备。</div>
+          <el-table v-else :data="sourceDevices" max-height="300" @selection-change="selectedSourceDevices = $event">
+            <el-table-column type="selection" width="46" />
+            <el-table-column prop="serialNumber" label="序列号" min-width="170" />
+            <el-table-column prop="wsNumber" label="WS号码" min-width="130" />
+            <el-table-column label="设备状态" width="90"><template #default="{ row }">{{ row.deviceStatus === 'online' ? '已开机' : '已关机' }}</template></el-table-column>
+            <el-table-column label="适配器" width="80"><template #default="{ row }">{{ row.agentStatus === 'online' ? '在线' : '离线' }}</template></el-table-column>
+            <el-table-column label="WS状态" width="90"><template #default="{ row }">{{ wsStatusLabel(row.wsStatus) }}</template></el-table-column>
+          </el-table>
+          <div v-if="sourceDevices.length" class="form-tip">已选择 {{ selectedSourceDevices.length }} 台设备。</div>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="createVisible = false">取消</el-button>
+        <el-button type="primary" :loading="createLoading" :disabled="!canCreate" @click="createTask">创建任务</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="detailVisible" title="迁移任务详情" width="min(1120px, calc(100vw - 24px))" @closed="stopDetailTimer">
+      <div v-if="detailTask" class="detail-summary">
+        <span>任务ID：{{ detailTask.id }}</span>
+        <span>平台：{{ detailTask.provider || '-' }}</span>
+        <span>源容器：{{ detailTask.sourceContainerNumber }}</span>
+        <span>目标容器：{{ detailTask.toContainerNumber }}</span>
+        <span>状态：{{ taskStatusLabel(detailTask.status) }}</span>
+        <span>进度：{{ taskFinished(detailTask) }}/{{ detailTask.total }}</span>
+      </div>
+      <el-table :data="detailItems" v-loading="detailLoading" max-height="460" empty-text="暂无迁移明细">
+        <el-table-column prop="deviceSerial" label="序列号" min-width="170" />
+        <el-table-column label="当前容器" width="110"><template #default="{ row }">{{ row.currentContainerNumber || '-' }}</template></el-table-column>
+        <el-table-column label="设备状态" width="90"><template #default="{ row }">{{ row.deviceStatus === 'online' ? '已开机' : row.deviceStatus === 'offline' ? '已关机' : '-' }}</template></el-table-column>
+        <el-table-column label="适配器" width="80"><template #default="{ row }">{{ row.agentStatus === 'online' ? '在线' : row.agentStatus === 'offline' ? '离线' : '-' }}</template></el-table-column>
+        <el-table-column label="迁移状态" width="100"><template #default="{ row }"><el-tag :type="detailStatusType(row.status)">{{ detailStatusLabel(row.status) }}</el-tag></template></el-table-column>
+        <el-table-column prop="messageId" label="命令ID" min-width="190" show-overflow-tooltip />
+        <el-table-column label="下发时间" width="170"><template #default="{ row }">{{ formatTime(row.sentAt) }}</template></el-table-column>
+        <el-table-column label="完成时间" width="170"><template #default="{ row }">{{ formatTime(row.completedAt) }}</template></el-table-column>
+        <el-table-column label="错误码" width="160" show-overflow-tooltip><template #default="{ row }">{{ row.errorCode || '-' }}</template></el-table-column>
+        <el-table-column prop="errorMessage" label="错误描述" min-width="200" show-overflow-tooltip />
+      </el-table>
+      <template #footer><el-button @click="detailVisible = false">关闭</el-button></template>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup>
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { Plus, Refresh } from '@element-plus/icons-vue'
+import api from '@/api'
+
+const loading = ref(false); const createLoading = ref(false); const devicesLoading = ref(false); const detailLoading = ref(false)
+const tasks = ref([]); const total = ref(0); const page = ref(1); const pageSize = ref(20); const filterStatus = ref('')
+const containers = ref([]); const sourceDevices = ref([]); const selectedSourceDevices = ref([])
+const createVisible = ref(false); const createForm = reactive({ sourceContainerNumber: '', toContainerNumber: '' })
+const detailVisible = ref(false); const detailTask = ref(null); const detailItems = ref([]); const selectedTaskId = ref('')
+let refreshTimer; let detailTimer
+
+const fetchTasks = async (showLoading = false) => {
+  if (showLoading) loading.value = true
+  try {
+    const res = await api.get('/migration/tasks', { params: { page: page.value, page_size: pageSize.value, status: filterStatus.value } })
+    tasks.value = res.data.data || []
+    total.value = res.data.total || 0
+  } catch (e) {
+    if (showLoading) ElMessage.error(e.message || '获取真机数据迁移任务失败')
+  } finally {
+    if (showLoading) loading.value = false
+  }
+}
+
+const fetchContainers = async () => {
+  try {
+    const res = await api.get('/containers/list')
+    containers.value = res.data || []
+  } catch (e) {
+    ElMessage.error(e.message || '获取容器失败')
+  }
+}
+
+const sourceContainer = computed(() => containers.value.find(item => item.containerNumber === createForm.sourceContainerNumber))
+const targetContainers = computed(() => {
+  const source = sourceContainer.value
+  if (!source) return []
+  return containers.value.filter(item => {
+    if (item.containerNumber === source.containerNumber) return false
+    if (source.provider && item.provider && item.provider !== source.provider) return false
+    if (source.deviceType && item.deviceType && item.deviceType !== source.deviceType) return false
+    return true
+  })
+})
+const canCreate = computed(() => Boolean(createForm.sourceContainerNumber && createForm.toContainerNumber && selectedSourceDevices.value.length))
+
+const containerLabel = item => [item.containerNumber, item.provider].filter(Boolean).join(' · ')
+const formatTime = value => value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '-'
+const taskFinished = row => Number(row.completed || 0) + Number(row.failed || 0)
+const taskProgress = row => {
+  const totalCount = Number(row.total || 0)
+  return totalCount > 0 ? Math.min(100, Math.round(taskFinished(row) / totalCount * 100)) : 0
+}
+const taskStatusLabel = status => ({ pending: '待执行', running: '进行中', stopped: '已停止', completed: '已完成' }[status] || status || '未知')
+const taskStatusType = status => ({ pending: 'info', running: 'success', stopped: 'warning', completed: 'info' }[status] || 'info')
+const detailStatusLabel = status => ({ queued: '待执行', in_progress: '迁移中', completed: '已完成', failed: '失败' }[status] || status || '未知')
+const detailStatusType = status => ({ queued: 'info', in_progress: 'primary', completed: 'success', failed: 'danger' }[status] || 'info')
+const wsStatusLabel = status => ({ normal: '正常', registered: '正常', muted: '禁言', banned: '封禁', appealing: '申诉中', logout: '登出', logged_out: '登出', unregistered: '未注册' }[status] || status || '未知')
+
+const openCreate = async () => {
+  createForm.sourceContainerNumber = ''
+  createForm.toContainerNumber = ''
+  sourceDevices.value = []
+  selectedSourceDevices.value = []
+  createVisible.value = true
+  await fetchContainers()
+}
+
+const onSourceChange = async () => {
+  createForm.toContainerNumber = ''
+  selectedSourceDevices.value = []
+  sourceDevices.value = []
+  if (!createForm.sourceContainerNumber) return
+  devicesLoading.value = true
+  try {
+    const res = await api.get('/devices/list', {
+      params: { containerNumber: createForm.sourceContainerNumber, page: 1, page_size: 500 },
+    })
+    sourceDevices.value = res.data.data || []
+  } catch (e) {
+    ElMessage.error(e.message || '获取源容器设备失败')
+  } finally {
+    devicesLoading.value = false
+  }
+}
+
+const createTask = async () => {
+  if (!canCreate.value) { ElMessage.warning('请选择源容器、目标容器和要迁移的设备'); return }
+  createLoading.value = true
+  try {
+    await api.post('/migration/tasks', {
+      sourceContainerNumber: createForm.sourceContainerNumber,
+      toContainerNumber: createForm.toContainerNumber,
+      deviceIds: selectedSourceDevices.value.map(device => device.id),
+    })
+    ElMessage.success('迁移任务已创建，请点击启动执行')
+    createVisible.value = false
+    await fetchTasks(true)
+  } catch (e) {
+    ElMessage.error(e.message || '创建迁移任务失败')
+  } finally {
+    createLoading.value = false
+  }
+}
+
+const startTask = async row => {
+  try {
+    await api.post(`/migration/tasks/${encodeURIComponent(row.id)}/start`)
+    ElMessage.success('迁移任务已启动')
+    await fetchTasks(true)
+  } catch (e) {
+    ElMessage.error(e.message || '启动迁移任务失败')
+  }
+}
+
+const stopTask = async row => {
+  try {
+    await ElMessageBox.confirm('停止后，尚未下发的设备不会再迁移；已经下发的设备仍可能继续迁移。确定停止该任务吗？', '停止迁移任务', { type: 'warning', confirmButtonText: '停止', cancelButtonText: '取消' })
+    await api.post(`/migration/tasks/${encodeURIComponent(row.id)}/stop`)
+    ElMessage.success('迁移任务已停止')
+    await fetchTasks(true)
+  } catch (e) {
+    if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '停止迁移任务失败')
+  }
+}
+
+const deleteTask = async row => {
+  try {
+    await ElMessageBox.confirm('删除后任务及迁移明细不可恢复，是否继续？', '删除迁移任务', { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' })
+    await api.delete(`/migration/tasks/${encodeURIComponent(row.id)}`)
+    ElMessage.success('迁移任务已删除')
+    await fetchTasks(true)
+  } catch (e) {
+    if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '删除迁移任务失败')
+  }
+}
+
+const fetchDetail = async (showLoading = false) => {
+  if (!selectedTaskId.value) return
+  if (showLoading) detailLoading.value = true
+  try {
+    const res = await api.get(`/migration/tasks/${encodeURIComponent(selectedTaskId.value)}`)
+    detailTask.value = res.data.task || null
+    detailItems.value = res.data.details || []
+  } catch (e) {
+    if (showLoading) ElMessage.error(e.message || '获取迁移任务详情失败')
+  } finally {
+    if (showLoading) detailLoading.value = false
+  }
+}
+
+const stopDetailTimer = () => {
+  if (detailTimer) {
+    window.clearInterval(detailTimer)
+    detailTimer = undefined
+  }
+}
+
+const openDetail = async row => {
+  selectedTaskId.value = row.id
+  detailTask.value = row
+  detailItems.value = []
+  detailVisible.value = true
+  stopDetailTimer()
+  await fetchDetail(true)
+  if (!detailVisible.value) return
+  detailTimer = window.setInterval(() => fetchDetail(false), 3000)
+}
+
+onMounted(async () => {
+  await Promise.all([fetchTasks(true), fetchContainers()])
+  refreshTimer = window.setInterval(() => fetchTasks(false), 5000)
+})
+
+onBeforeUnmount(() => {
+  if (refreshTimer) window.clearInterval(refreshTimer)
+  stopDetailTimer()
+})
+</script>
+
+<style scoped>
+.migration-tasks-page { min-height: 100%; }
+.page-card { margin-bottom: 16px; }
+.page-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+.page-toolbar h3 { margin: 0 0 6px; font-size: 18px; }
+.page-toolbar p { margin: 0; color: #909399; font-size: 13px; }
+.toolbar-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.progress-cell { display: flex; align-items: center; gap: 8px; }
+.progress-cell .el-progress { flex: 1; min-width: 80px; }
+.progress-cell span { min-width: 42px; text-align: right; color: #909399; font-size: 12px; }
+.pager { display: flex; justify-content: flex-end; margin-top: 18px; }
+.form-tip { margin-top: 6px; color: #909399; font-size: 12px; }
+.detail-summary { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 12px; color: #606266; font-size: 13px; }
+</style>
