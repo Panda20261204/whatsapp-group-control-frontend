@@ -76,7 +76,7 @@
         <div v-show="createStep === 1">
           <el-form-item label="源容器" required>
             <el-select v-model="createForm.sourceContainerNumber" placeholder="请选择源容器" style="width:100%" filterable @change="onSourceChange">
-              <el-option v-for="item in platformContainers" :key="item.containerNumber" :label="containerLabel(item)" :value="item.containerNumber" />
+              <el-option v-for="item in platformContainers" :key="item.containerNumber" :label="item.containerNumber" :value="item.containerNumber" />
             </el-select>
             <div v-if="!platformContainers.length" class="form-tip">该云手机平台下没有可用容器。</div>
           </el-form-item>
@@ -100,10 +100,10 @@
         <div v-show="createStep === 3">
           <el-form-item label="目标容器" required>
             <el-select v-model="createForm.toContainerNumber" placeholder="请选择目标容器" style="width:100%" filterable>
-              <el-option v-for="item in targetContainers" :key="item.containerNumber" :label="containerLabel(item)" :value="item.containerNumber" />
+              <el-option v-for="item in targetContainers" :key="item.containerNumber" :label="item.containerNumber" :value="item.containerNumber" />
             </el-select>
-            <div v-if="!targetContainers.length" class="form-tip">没有可迁移的目标容器：需与源容器属于同一 Provider 且设备类型一致。</div>
-            <div v-else class="form-tip">目标容器只展示与源容器同一平台、且设备类型一致的容器。</div>
+            <div v-if="!targetContainers.length" class="form-tip">当前云手机平台下没有可迁移的目标容器（需设备类型一致，且不能是源容器）。</div>
+            <div v-else class="form-tip">目标容器只展示当前平台下、设备类型一致且未选作源容器的容器。</div>
           </el-form-item>
           <div class="migration-step-summary">
             <div><span>云手机平台</span><strong>{{ createForm.provider || '-' }}</strong></div>
@@ -192,16 +192,14 @@ const platformOptions = computed(() => {
 })
 const platformContainers = computed(() => {
   if (!createForm.provider) return []
-  return containers.value.filter(item => item.provider === createForm.provider)
+  return containers.value.filter(item => String(item.provider || '').trim() === createForm.provider)
 })
 const sourceContainer = computed(() => containers.value.find(item => item.containerNumber === createForm.sourceContainerNumber))
 const targetContainers = computed(() => {
   const source = sourceContainer.value
   if (!source) return []
-  return containers.value.filter(item => {
+  return platformContainers.value.filter(item => {
     if (item.containerNumber === source.containerNumber) return false
-    if (createForm.provider && item.provider && item.provider !== createForm.provider) return false
-    if (source.provider && item.provider && item.provider !== source.provider) return false
     if (source.deviceType && item.deviceType && item.deviceType !== source.deviceType) return false
     return true
   })
@@ -220,7 +218,6 @@ const canCreate = computed(() => Boolean(
   targetContainers.value.some(item => item.containerNumber === createForm.toContainerNumber),
 ))
 
-const containerLabel = item => [item.containerNumber, item.provider].filter(Boolean).join(' · ')
 const formatTime = value => value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '-'
 const taskFinished = row => Number(row.completed || 0) + Number(row.failed || 0)
 const taskProgress = row => {
