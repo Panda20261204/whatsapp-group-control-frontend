@@ -286,6 +286,12 @@ const routes = [
         component: () => import("@/views/SMSManPlatformSettings.vue"),
         meta: { title: "SMS-Man", icon: Connection, roles: [1], group: "devices", menuParent: "platform-maintenance", platformCode: "smsman" },
       },
+      {
+        path: "platform-settings/onlinesim",
+        name: "OnlinesimSettings",
+        component: () => import("@/views/OnlinesimPlatformSettings.vue"),
+        meta: { title: "Onlinesim", icon: Connection, roles: [1], group: "devices", menuParent: "platform-maintenance", platformCode: "onlinesim" },
+      },
     ],
   },
   // 未匹配到后台路由时展示自定义 404 页面
