@@ -59,7 +59,7 @@
               </template>
             </el-dropdown>
           </div>
-          <div class="device-table-toolbar"><span>云手机列表</span><TableColumnSettings v-model:columns="deviceColumns" storage-key="table-columns:devices:v4" :required-keys="['selection', 'serialNumber', 'wsNumber', 'actions']" /></div>
+          <div class="device-table-toolbar"><span>云手机列表</span><div class="device-table-toolbar-actions"><el-button type="primary" plain size="small" :disabled="!selectedScreenDevices.length" @click="openSelectedScreens">查看画面</el-button><TableColumnSettings v-model:columns="deviceColumns" storage-key="table-columns:devices:v4" :required-keys="['selection', 'serialNumber', 'wsNumber', 'actions']" /></div></div>
           <el-table ref="devicesTableRef" class="devices-table" :data="devices" v-loading="loading" :row-class-name="deviceRowClassName" @selection-change="selectedDevices = $event">
             <template v-for="column in visibleDeviceColumns" :key="column.key">
             <el-table-column v-if="column.key === 'selection'" type="selection" width="48" />
@@ -171,7 +171,9 @@
       </el-table>
       <div class="pager"><el-pagination v-model:current-page="matchPage" v-model:page-size="matchPageSize" :total="matchTotal" layout="total, prev, pager, next" @current-change="fetchMatchRecords" /></div>
     </el-dialog>
-    <CloudPhoneScreenDialog v-model="screenVisible" :device="screenDevice" />
+    <CloudPhoneScreenDialog v-for="screen in screenWindows" :key="screen.key" :model-value="true" :device="screen.device"
+      :slot="screen.slot" :z-index="screen.zIndex" @update:model-value="closeScreenWindow(screen)"
+      @focus="focusScreenWindow(screen)" />
   </div>
 </template>
 
@@ -377,12 +379,44 @@ const webLink = async row => {
   } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '网页关联失败') }
 }
 const canDeleteDevice = row => ['banned', 'unregistered', 'logout'].includes(row.wsStatus)
-const screenVisible = ref(false)
-const screenDevice = ref(null)
+const selectedScreenDevices = computed(() => selectedDevices.value.filter(row => normalizeRuntimeStatus(row.deviceStatus) === 'online'))
+const screenWindows = ref([])
+let screenWindowSeq = 0
+let screenWindowLayer = 1900
+const nextScreenSlot = () => {
+  const used = new Set(screenWindows.value.map(item => item.slot))
+  let slot = 0
+  while (used.has(slot)) slot += 1
+  return slot
+}
+const focusScreenWindow = screen => {
+  if (screen) screen.zIndex = ++screenWindowLayer
+}
+const openScreenWindow = row => {
+  if (!row?.id) return
+  const existing = screenWindows.value.find(item => item.device.id === row.id)
+  if (existing) {
+    existing.device = row
+    focusScreenWindow(existing)
+    return
+  }
+  screenWindows.value.push({ key: ++screenWindowSeq, device: row, slot: nextScreenSlot(), zIndex: ++screenWindowLayer })
+}
+const closeScreenWindow = screen => {
+  const index = screenWindows.value.indexOf(screen)
+  if (index >= 0) screenWindows.value.splice(index, 1)
+}
+const openSelectedScreens = () => {
+  const rows = selectedScreenDevices.value
+  if (!rows.length) {
+    ElMessage.warning('请选择已开机的设备')
+    return
+  }
+  rows.forEach(openScreenWindow)
+}
 const handleDeviceAction = (command, row) => {
   if (command === 'screen') {
-    screenDevice.value = row
-    screenVisible.value = true
+    openScreenWindow(row)
     return
   }
   if (command === 'webLink') return webLink(row)
@@ -443,6 +477,7 @@ onBeforeUnmount(() => { if (silentRefreshTimer) window.clearInterval(silentRefre
 <style scoped>
 .group-item > b { margin-left:auto; }
 .device-table-toolbar { display:flex; align-items:center; justify-content:space-between; min-height:32px; margin-bottom:10px; color:var(--ink,#303133); font-size:14px; font-weight:600; }
+.device-table-toolbar-actions { display:flex; align-items:center; gap:10px; }
 .devices-page { min-height:100%; }.page-card { margin-bottom:16px; }.page-toolbar { display:flex; align-items:center; justify-content:space-between; gap:20px; }.page-toolbar h3 { margin:0 0 6px; font-size:18px; }.page-toolbar p { margin:0; color:var(--muted,#9aa2af); font-size:13px; }.provider-status-item { display:inline-flex; align-items:center; gap:4px; margin-left:8px; }.toolbar-actions { display:flex; gap:10px; }.page-tabs { margin-top:12px; }.management-split { display:flex; min-height:520px; }.group-panel { width:220px; flex:0 0 220px; border-right:1px solid var(--line,#e8ebf0); padding-right:14px; }.group-panel-title { display:flex; align-items:center; justify-content:space-between; padding:8px 10px 16px; font-weight:600; color:var(--ink,#303133); }.group-panel-title small { color:var(--muted,#9aa2af); font-size:11px; font-weight:400; }.provider-group { margin-bottom:12px; }.provider-title { display:flex; align-items:center; justify-content:space-between; padding:8px 10px 5px; color:#687083; font-size:12px; font-weight:600; }.provider-title span { display:flex; align-items:center; gap:6px; }.provider-title .el-icon { color:#4f6ff2; }.provider-title b { color:#9aa2af; font-size:11px; }.group-item { width:100%; border:0; background:transparent; display:flex; justify-content:space-between; align-items:center; padding:14px 12px; margin-bottom:6px; border-radius:9px; color:var(--ink,#303133); cursor:pointer; text-align:left; }.group-item-main { display:flex; align-items:center; gap:10px; min-width:0; }.group-item-main strong { display:block; line-height:20px; }.container-capacity { display:block; margin-top:5px; color:var(--muted,#687083); font-size:11px; font-weight:400; white-space:nowrap; }.container-capacity b { margin-left:8px; color:var(--muted,#687083); font-weight:600; }.provider-heartbeat-time { margin-top:2px; color:var(--muted,#9aa2af); font-size:11px; line-height:1.2; }.receipt-countdown { margin: 4px 0 0 90px; color: var(--primary,#409eff); font-size: 13px; }.group-item-side { display:flex; align-items:center; gap:7px; margin-left:8px; }.group-item-side .el-button { padding:3px; }.group-item:hover,.group-item.active { background:var(--primary-light,#ecf5ff); color:#409eff; }.management-main { flex:1; min-width:0; padding-left:18px; }.filters { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:18px; }.filters .el-input { width:180px; }.filters .el-select { width:150px; }.pager { display:flex; justify-content:flex-end; margin-top:18px; }.form-tip { margin-top:6px; color:var(--muted,#9aa2af); font-size:12px; }:global(.dark) .group-panel { border-right-color:#353a45; }:global(.dark) .group-item { color:#e5e7eb; }:global(.dark) .group-item:hover { background:#2a303a; color:#ffffff; }:global(.dark) .group-item.active { background:#dbe8ff; color:#245dcc; }:global(.dark) .group-item.active .container-capacity { color:#4b6fb8; }:global(.dark) .group-panel-title { color:#f3f4f6; }:global(.dark) .provider-title { color:#aeb8c7; }@media(max-width:900px){.page-toolbar{align-items:flex-start;flex-direction:column}.toolbar-actions{width:100%;flex-wrap:wrap}.filters .el-input,.filters .el-select{width:100%}.management-split{display:block}.group-panel{width:auto;border-right:0;border-bottom:1px solid var(--line,#e8ebf0);padding:0 0 12px;margin-bottom:16px}.management-main{padding-left:0}}
  .copy-cell { display:flex; align-items:center; gap:4px; white-space:nowrap; }
  .mute-end-time { display:inline-flex; flex-direction:column; line-height:1.35; }

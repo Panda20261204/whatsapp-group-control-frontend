@@ -1,7 +1,7 @@
 <template>
   <Teleport to="body">
     <section v-if="modelValue" ref="panel" class="screen-window" role="dialog" aria-label="实时手机画面"
-      :style="panelStyle">
+      :style="panelStyle" @pointerdown="emit('focus')">
       <header class="screen-header">
         <h2 class="screen-handle" @pointerdown="startDrag" @pointermove="moveDrag"
           @lostpointercapture="drag = null">手机画面 · {{ device?.serialNumber }}</h2>
@@ -43,8 +43,8 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import api from '@/api'
 import macProfileTemplate from '@/utils/screenlink-chrome.mobileconfig?raw'
 
-const props = defineProps({ modelValue: Boolean, device: Object })
-const emit = defineEmits(['update:modelValue'])
+const props = defineProps({ modelValue: Boolean, device: Object, zIndex: { type: Number, default: 1900 }, slot: { type: Number, default: 0 } })
+const emit = defineEmits(['update:modelValue', 'focus'])
 const panel = ref(null)
 const position = ref(null)
 const video = ref(null)
@@ -65,10 +65,14 @@ let touch = null
 
 // 窗口按手机视频原始分辨率显示，不做等比缩放。
 const panelStyle = computed(() => {
-  const style = {}
+  const style = { zIndex: props.zIndex }
   if (position.value) {
     style.left = `${position.value.left}px`
     style.top = `${position.value.top}px`
+  } else {
+    const slot = Math.max(0, Number(props.slot) || 0) % 8
+    style.left = `${12 + slot * 32}px`
+    style.top = `${8 + slot * 32}px`
   }
   if (screenSize.value.width) style.width = `${screenSize.value.width + 16}px`
   return style
@@ -380,7 +384,9 @@ function openPeer(current, iceServers) {
 async function receive(current, iceServers, payload) {
   if (session !== current || typeof payload !== 'string') return
   const message = JSON.parse(payload)
-  if (message.type === 'peer-left' || message.type === 'error') {
+  if (message.type === 'ping') {
+    if (current.socket?.readyState === WebSocket.OPEN) current.socket.send(JSON.stringify({ type: 'pong' }))
+  } else if (message.type === 'peer-left' || message.type === 'error') {
     fail(current, message.type === 'peer-left' ? '手机已断开投屏' : message.message || '投屏信令错误')
   } else if (message.type === 'offer' && message.sdp) {
     const peer = current.peer || openPeer(current, iceServers)
@@ -410,7 +416,7 @@ watch(() => [props.modelValue, props.device?.id], ([visible]) => {
     position.value = null
     disconnect()
   }
-}, { flush: 'post' })
+}, { flush: 'post', immediate: true })
 onBeforeUnmount(() => {
   cancelNetworkCheck()
   disconnect()
@@ -421,8 +427,6 @@ onBeforeUnmount(() => {
 .screen-window {
   position: fixed;
   z-index: 1900;
-  top: max(8px, env(safe-area-inset-top));
-  right: 12px;
   box-sizing: border-box;
   width: min(440px, calc(100vw - 24px));
   padding: 0 8px 8px;
