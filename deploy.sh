@@ -8,6 +8,9 @@ if [[ -f "$SCRIPT_DIR/.env.production" ]]; then
   ENV_FILE="$SCRIPT_DIR/.env.production"
 fi
 COMPOSE=(docker compose --env-file "$ENV_FILE" -f docker-compose.yml)
+IMAGE_REPO="frontend-frontend"
+# 后台和前端各保留 9 个 before-* 备份，加上 2 个 latest，共 20 个业务镜像。
+KEEP_BACKUPS=9
 
 if [[ -f "$ENV_FILE" ]]; then
   set -a
@@ -52,12 +55,61 @@ sync_code() {
   ok "前端项目代码同步完成。"
 }
 
+backup_current_image() {
+  local current_tag="${IMAGE_REPO}:latest" repoTags backup_tag
+  if ! docker image inspect "$current_tag" >/dev/null 2>&1; then
+    warn "未找到当前镜像 ${current_tag}，跳过部署前备份。"
+    return 0
+  fi
+  repoTags="$(docker image inspect -f '{{range .RepoTags}}{{println .}}{{end}}' "$current_tag")"
+  if grep -q "^${IMAGE_REPO}:before-" <<<"$repoTags"; then
+    info "当前镜像已有备份标签，跳过备份。"
+    return 0
+  fi
+  backup_tag="before-$(date +%Y%m%d-%H%M%S)"
+  docker tag "$current_tag" "${IMAGE_REPO}:${backup_tag}"
+  ok "已备份当前镜像：${IMAGE_REPO}:${backup_tag}"
+}
+
+prune_old_images() {
+  local index=0 line tag
+  while IFS= read -r line; do
+    [[ -z "$line" ]] && continue
+    index=$((index + 1))
+    if (( index <= KEEP_BACKUPS )); then
+      continue
+    fi
+    tag="${line#*$'\t'}"
+    if docker rmi "$tag" >/dev/null 2>&1; then
+      info "已清理旧备份镜像：$tag"
+    else
+      warn "旧备份镜像清理失败（可能仍被容器占用）：$tag"
+    fi
+  done < <(docker images --format '{{.CreatedAt}}\t{{.Repository}}:{{.Tag}}' --filter "reference=${IMAGE_REPO}:before-*" | sort -r)
+  ok "镜像备份清理完成，${IMAGE_REPO} 保留最近 ${KEEP_BACKUPS} 个 before-* 镜像。"
+}
+
 deploy() {
+  info "==> 备份当前前端镜像"
+  backup_current_image
   info "==> 构建并启动前端 Docker Nginx"
   ensure_network
   export VITE_BUILD_ID="$(date +%s)"
   "${COMPOSE[@]}" up -d --build
+  prune_old_images
   ok "前端容器已启动：http://localhost:${FRONTEND_PORT:-80}"
+  "${COMPOSE[@]}" ps
+}
+
+rebuild() {
+  info "==> 备份当前前端镜像"
+  backup_current_image
+  info "==> 重新构建并强制重建前端容器"
+  ensure_network
+  export VITE_BUILD_ID="$(date +%s)"
+  "${COMPOSE[@]}" up -d --build --force-recreate
+  prune_old_images
+  ok "前端容器已重新构建并启动：http://localhost:${FRONTEND_PORT:-80}"
   "${COMPOSE[@]}" ps
 }
 
@@ -95,7 +147,7 @@ EOF
       2) ensure_network; "${COMPOSE[@]}" up -d ;;
       3) "${COMPOSE[@]}" down ;;
       4) "${COMPOSE[@]}" restart ;;
-      5) ensure_network; export VITE_BUILD_ID="$(date +%s)"; "${COMPOSE[@]}" up -d --build --force-recreate ;;
+      5) rebuild ;;
       6) "${COMPOSE[@]}" ps ;;
       7) logs ;;
       8) clean ;;
@@ -113,7 +165,8 @@ case "${1:-menu}" in
   start) ensure_network; "${COMPOSE[@]}" up -d ;;
   stop|down) "${COMPOSE[@]}" down ;;
   restart) "${COMPOSE[@]}" restart ;;
-  rebuild) ensure_network; export VITE_BUILD_ID="$(date +%s)"; "${COMPOSE[@]}" up -d --build --force-recreate ;;
+  rebuild) rebuild ;;
+  prune) prune_old_images ;;
   status|ps) "${COMPOSE[@]}" ps ;;
   logs) logs ;;
   clean) clean ;;
@@ -123,15 +176,16 @@ case "${1:-menu}" in
 用法：./deploy.sh [选项]
 
 选项：
-  deploy|up          构建并启动前端 Docker Nginx
+  deploy|up          备份当前镜像，构建并启动前端 Docker Nginx
   start              启动容器，不重新构建
   stop|down          停止并删除容器
   restart            重启容器
-  rebuild            重新构建并强制重建容器
+  rebuild            备份当前镜像，重新构建并强制重建容器
   status|ps          查看容器状态
   logs               查看前端容器日志
   clean              清理容器和网络
   sync|pull|update   拉取当前项目最新代码并保留环境文件
+  prune              清理旧备份镜像，保留最近 9 个 before-* 镜像
   menu               进入交互式菜单（默认）
 EOF
     ;;
