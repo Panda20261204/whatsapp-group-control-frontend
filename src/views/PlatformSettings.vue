@@ -15,17 +15,7 @@
         <el-form-item label="平台地址"><el-input v-model="item.baseUrl" placeholder="https://..." /><div v-if="item.code === 'onlinesim'" class="hint">填写 https://onlinesim.io，系统会自动拼接 /api 接口路径。</div></el-form-item>
         <el-form-item label="API Key"><el-input v-model="item.apiKey" type="text" placeholder="请输入 API Key" /><div class="hint">当前密钥明文显示，保存后立即生效。</div></el-form-item>
         <el-form-item v-if="item.code === 'smsman'" label="服务"><el-input model-value="WhatsApp" disabled /><div class="hint">服务固定使用 WhatsApp，系统通过 SMS-Man 服务列表自动获取对应 application_id。</div></el-form-item>
-        <template v-if="item.code === 'onlinesim'">
-          <el-form-item label="默认国家">
-            <el-input-number v-model="item.countryId" :min="1" :precision="0" controls-position="right" />
-            <div class="hint">Onlinesim 租号国家区号（如 7 俄罗斯、44 英国）。注册任务选择国家时以任务所选国家为准。</div>
-          </el-form-item>
-          <el-form-item label="租号天数">
-            <el-input-number v-model="item.rentDays" :min="1" :precision="0" controls-position="right" />
-            <span class="field-unit">天</span>
-            <div class="hint">须为该国家支持的租期（常见 1/3/7/15/30 天）。系统使用 extension=0，不自动续租。</div>
-          </el-form-item>
-        </template>
+        <el-form-item v-if="item.code === 'onlinesim'" label="服务"><el-input model-value="WhatsApp" disabled /><div class="hint">服务固定使用 WhatsApp，国家在真机注册任务或流程测试中选择，用于接收短信验证码。</div></el-form-item>
         <el-form-item><el-button type="primary" :loading="saving" @click="save(item)">保存配置</el-button></el-form-item>
         <el-form-item v-if="item.code === 'rentws'"><el-button @click="openRentals(item)">查看历史租赁</el-button></el-form-item>
       </el-form>
@@ -55,7 +45,7 @@ const formatBalanceCents = value => value === undefined || value === null ? null
 const normalizeBalance = data => { const root = data?.data && typeof data.data === 'object' ? data.data : data || {}; const cents = root.balanceCents ?? root.data?.balanceCents; if (cents !== undefined && cents !== null) return { value: formatBalanceCents(cents), currency: '元' }; const value = root.balance ?? root.amount ?? root.credits ?? root.data?.balance; return { value: value === undefined || value === null ? null : value, currency: root.currency || root.unit || root.data?.currency || '' } }
 const loadBalance = async item => { item.balanceLoading = true; try { const res = await api.get(`/system/registration-platforms/${item.code}/balance`); const balance = normalizeBalance(res.data); if (balance.value !== null) { item.balance = balance.value; item.balanceCurrency = balance.currency } } catch (e) { ElMessage.error(e.message || '获取平台余额失败') } finally { item.balanceLoading = false } }
 const load = async () => { loading.value = true; try { const res = await api.get('/system/registration-platforms'); platforms.value = (res.data || []).filter(item => item.code === platformCode.value).map(item => ({ ...item, balance: item.code === 'rentws' ? formatBalanceCents(item.balanceCents) : item.balance, balanceCurrency: item.code === 'rentws' ? (item.balanceCents === undefined || item.balanceCents === null ? '' : '元') : '', balanceLoading: false })); platforms.value.filter(item => item.balanceSupported && item.enabled).forEach(loadBalance) } catch (e) { ElMessage.error(e.message || '获取平台配置失败') } finally { loading.value = false } }
-const save = async item => { saving.value = true; try { const res = await api.put(`/system/registration-platforms/${item.code}`, { name: item.name, enabled: item.enabled, baseUrl: item.baseUrl, apiKey: item.apiKey, countryId: item.countryId, applicationId: item.applicationId, rentDays: item.rentDays }); const updated = (res.data || []).find(entry => entry.code === item.code); if (updated) Object.assign(item, updated); ElMessage.success('平台配置已保存') } catch (e) { ElMessage.error(e.message || '保存平台配置失败') } finally { saving.value = false } }
+const save = async item => { saving.value = true; try { const res = await api.put(`/system/registration-platforms/${item.code}`, { name: item.name, enabled: item.enabled, baseUrl: item.baseUrl, apiKey: item.apiKey, countryId: item.countryId, applicationId: item.applicationId }); const updated = (res.data || []).find(entry => entry.code === item.code); if (updated) Object.assign(item, updated); ElMessage.success('平台配置已保存') } catch (e) { ElMessage.error(e.message || '保存平台配置失败') } finally { saving.value = false } }
 const formatDateTime = value => value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '-'
 const openRentals = item => { rentalsPlatform.value = item; rentalsPage.value = 1; rentalsVisible.value = true; loadRentals() }
 const loadRentals = async () => { if (!rentalsPlatform.value) return; rentalsLoading.value = true; try { const res = await api.get(`/system/registration-platforms/${rentalsPlatform.value.code}/rentals`, { params: { page: rentalsPage.value, limit: rentalsLimit.value } }); const data = res.data || {}; rentals.value = data.data || []; rentalsTotal.value = Number(data.total || rentals.value.length) } catch (e) { ElMessage.error(e.message || '获取历史租赁失败') } finally { rentalsLoading.value = false } }
@@ -63,5 +53,5 @@ onMounted(load)
 </script>
 
 <style scoped>
-.platform-page { min-height: 100%; }.page-card { margin-bottom: 16px; }.page-heading { display:flex; justify-content:space-between; align-items:center; }.page-heading h3 { margin:0 0 6px; font-size:18px; }.page-heading p { margin:0; color:var(--muted,#9aa2af); font-size:13px; }.platform-card { margin-bottom:16px; max-width:900px; }.card-header { display:flex; justify-content:space-between; align-items:center; }.code { margin-left:10px; color:#9aa2af; font-size:12px; }.platform-form { max-width:700px; }.hint { color:#9aa2af; font-size:12px; line-height:1.6; }.field-unit { margin-left:8px; color:#9aa2af; font-size:12px; }.balance-value { margin-right:14px; color:#303133; font-size:18px; font-weight:600; }.rentals-pager { display:flex; justify-content:flex-end; margin-top:18px; }.ddd-form { margin-top:18px; }.ddd-form :deep(.el-checkbox) { width:72px; margin-right:8px; }
+.platform-page { min-height: 100%; }.page-card { margin-bottom: 16px; }.page-heading { display:flex; justify-content:space-between; align-items:center; }.page-heading h3 { margin:0 0 6px; font-size:18px; }.page-heading p { margin:0; color:var(--muted,#9aa2af); font-size:13px; }.platform-card { margin-bottom:16px; max-width:900px; }.card-header { display:flex; justify-content:space-between; align-items:center; }.code { margin-left:10px; color:#9aa2af; font-size:12px; }.platform-form { max-width:700px; }.hint { color:#9aa2af; font-size:12px; line-height:1.6; }.balance-value { margin-right:14px; color:#303133; font-size:18px; font-weight:600; }.rentals-pager { display:flex; justify-content:flex-end; margin-top:18px; }.ddd-form { margin-top:18px; }.ddd-form :deep(.el-checkbox) { width:72px; margin-right:8px; }
 </style>
