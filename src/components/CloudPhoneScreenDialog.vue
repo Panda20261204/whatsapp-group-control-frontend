@@ -30,9 +30,8 @@
         <div v-if="!playing" class="screen-status" role="status">{{ status }}</div>
       </div>
       <div v-if="playing && !setupVisible" class="screen-actions screen-controls">
-        <el-button v-for="button in navigation" :key="button.action" size="small" :disabled="!directControlOpen"
+        <el-button v-for="button in navigation" :key="button.action" size="small"
           @click="sendControl({ action: button.action })">{{ button.label }}</el-button>
-        <small v-if="!directControlOpen">正在建立操作通道…</small>
       </div>
     </section>
   </Teleport>
@@ -57,8 +56,6 @@ const setupVisible = ref(false)
 const checkingNetwork = ref(false)
 const networkResult = ref('')
 let networkCheck
-const directControlOpen = ref(false)
-const controlChannelLabel = 'screen-control'
 const navigation = [{ action: 'back', label: '返回' }, { action: 'home', label: '主页' }, { action: 'recents', label: '最近任务' }]
 const screenSize = ref({ width: 0, height: 0 })
 let touch = null
@@ -169,16 +166,9 @@ function finishSetup() {
 }
 
 function sendControl(event) {
-  if (!playing.value) return
-  // 优先走设备建立的 screen-control DataChannel，未建立通道时兼容旧的信令转发。
-  const channel = session?.controlChannel
-  if (channel?.readyState === 'open') {
-    if (event.phase === 'move' && channel.bufferedAmount > 64 * 1024) return
-    channel.send(JSON.stringify({ type: 'control', ...event }))
-    return
-  }
   const socket = session?.socket
-  if (socket?.readyState !== WebSocket.OPEN) return
+  if (!playing.value || socket?.readyState !== WebSocket.OPEN) return
+  // 控制通过已认证的信令通道发送，由后台转发给负责投屏的适配器。
   socket.send(JSON.stringify({ type: 'control', ...event }))
 }
 
@@ -272,14 +262,12 @@ let ending = Promise.resolve()
 function disconnect() {
   const current = session
   endTouch()
-  directControlOpen.value = false
   screenSize.value = { width: 0, height: 0 }
   session = undefined
   playing.value = false
   if (!current) return ending
   clearTimeout(current.timeout)
   current.socket?.close()
-  current.controlChannel?.close()
   current.peer?.close()
   current.stream?.getTracks().forEach(track => track.stop())
   if (video.value) video.value.srcObject = null
@@ -325,7 +313,6 @@ async function connect() {
     current.timeout = setTimeout(() => fail(current, '等待手机画面超时'), 30000)
     socket.onopen = () => {
       if (session !== current) return
-      directControlOpen.value = true
       status.value = '正在等待手机画面…'
     }
     let handling = Promise.resolve()
@@ -334,7 +321,7 @@ async function connect() {
         .catch(() => fail(current, 'WebRTC 信令协商失败'))
     }
     socket.onerror = () => fail(current, '无法连接投屏信令服务')
-    socket.onclose = () => { directControlOpen.value = false; fail(current, '投屏信令已断开') }
+    socket.onclose = () => fail(current, '投屏信令已断开')
   } catch (error) {
     fail(current, error.message || '启动投屏失败')
   }
@@ -343,25 +330,6 @@ async function connect() {
 function openPeer(current, iceServers) {
   const peer = new RTCPeerConnection({ iceServers: iceServers.length ? [{ urls: iceServers }] : [] })
   current.peer = peer
-  peer.ondatachannel = ({ channel }) => {
-    if (session !== current || channel.label !== controlChannelLabel) {
-      if (channel.label === controlChannelLabel) channel.close()
-      return
-    }
-    if (current.controlChannel?.readyState === 'open') {
-      channel.close()
-      return
-    }
-    current.controlChannel = channel
-    const update = () => {
-      if (session !== current || current.controlChannel !== channel) return
-      if (channel.readyState === 'closed') current.controlChannel = null
-      else if (channel.readyState === 'open') directControlOpen.value = true
-    }
-    channel.onopen = update
-    channel.onclose = update
-    update()
-  }
   peer.onicecandidate = ({ candidate }) => {
     if (candidate && session === current && current.socket.readyState === WebSocket.OPEN) {
       current.socket.send(JSON.stringify({ type: 'candidate', ...candidate.toJSON() }))
