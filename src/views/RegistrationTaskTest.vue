@@ -68,7 +68,9 @@ const registrationPlatforms = ref([])
 const registrationPlatformsLoading = ref(false)
 const platformCountries = ref([])
 const platformCountriesLoading = ref(false)
-const platformNeedsCountry = computed(() => ['smsman', 'onlinesim', 'smsbus'].includes(form.platform))
+const platformNeedsCountry = computed(() => ['smsman', 'onlinesim', 'smsbus', '5sim'].includes(form.platform))
+const selectedCountry = computed(() => platformCountries.value.find(item => item.id === form.countryId) || null)
+const selectedCountryKey = computed(() => platformNeedsCountry.value ? (selectedCountry.value?.countryKey || '') : '')
 const activeStep = ref(0)
 const logs = ref([])
 const lastError = ref('')
@@ -242,7 +244,7 @@ const startOrRefresh = async () => {
   lastError.value = ''
   try {
     if (!sessionId.value) {
-      const created = await api.post('/registration/test-sessions', { taskType: form.taskType, containerNumber: form.containerNumber, serialNumber: form.serialNumber, provider: form.provider, platform: form.platform, ddd: platformNeedsCountry.value && form.countryId ? [form.countryId] : [] })
+      const created = await api.post('/registration/test-sessions', { taskType: form.taskType, containerNumber: form.containerNumber, serialNumber: form.serialNumber, provider: form.provider, platform: form.platform, ddd: platformNeedsCountry.value && form.countryId ? [form.countryId] : [], countryKey: selectedCountryKey.value })
       sessionId.value = created.data?.sessionId
       if (!sessionId.value) throw new Error('创建临时流程会话失败')
       stopped.value = false; startStepTimer()
