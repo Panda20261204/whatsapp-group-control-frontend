@@ -765,13 +765,21 @@
         <div
           style="margin-top:12px; display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
           <span style="font-weight:bold; font-size:13px;">对话记录</span>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <el-radio-group v-if="chatMode === 'device_task'" v-model="sessionStatusFilter" size="small" @change="handleSessionStatusChange">
+              <el-radio-button value="">全部</el-radio-button>
+              <el-radio-button value="active">进行中</el-radio-button>
+              <el-radio-button value="completed">完成</el-radio-button>
+              <el-radio-button value="failed">失败</el-radio-button>
+            </el-radio-group>
 
-          <!-- ✅ 加在这里：手动刷新按钮 -->
-          <el-button size="small" type="primary" plain @click="manualRefreshList" :loading="listRefreshing">
-            <el-icon>
-              <Refresh />
-            </el-icon> 刷新列表
-          </el-button>
+            <!-- ✅ 加在这里：手动刷新按钮 -->
+            <el-button size="small" type="primary" plain @click="manualRefreshList" :loading="listRefreshing">
+              <el-icon>
+                <Refresh />
+              </el-icon> 刷新列表
+            </el-button>
+          </div>
         </div>
         <!-- ✅ 对话记录（左右分栏版） -->
         <div
@@ -862,7 +870,7 @@
                 <span v-else>请选择左侧会话</span>
               </span>
               <div style="display:flex; align-items:center; gap:8px;">
-                <el-select v-model="messageFilterStatus" placeholder="全部状态" clearable size="small" style="width:100px"
+                <el-select v-if="chatMode !== 'device_task'" v-model="messageFilterStatus" placeholder="全部状态" clearable size="small" style="width:100px"
                   @change="onMessageFilterChange">
                   <el-option label="全部" value="" />
                   <el-option label="已发送" value="sent" />
@@ -1092,6 +1100,7 @@ const saveDeviceQuotaSchedule = async () => {
 }
 const accountTaskTotalPairs = ref({})
 const searchChatAccount = ref('')
+const sessionStatusFilter = ref('')
 const refreshAccountTimer = ref(null)
 
 const chatSessionList = ref([])
@@ -1155,6 +1164,9 @@ const fetchChatSessions = async (taskId, throwOnFailure = false) => {
     }
     if (chatMode.value === 'device' && detailRegistrationDay.value) {
       params.registration_day = detailRegistrationDay.value
+    }
+    if (chatMode.value === 'device_task' && sessionStatusFilter.value) {
+      params.status = sessionStatusFilter.value
     }
     const res = await api.get(`/chat/tasks/${taskId}/sessions`, {
       params
@@ -1834,6 +1846,11 @@ const handleChatSessionPageChange = () => {
   }
 }
 
+const handleSessionStatusChange = () => {
+  sessionListPage.value = 1
+  handleChatSessionPageChange()
+}
+
 const handleAddAccounts = async () => {
   if (!manageTask.value) return
 
@@ -2261,6 +2278,7 @@ const showTaskDetail = async (row) => {
   currentChatSessionInfo.value = null
   messageTotal.value = 0
   sessionListPage.value = 1
+  sessionStatusFilter.value = ''
   clearPairSearch()
 
   try {
