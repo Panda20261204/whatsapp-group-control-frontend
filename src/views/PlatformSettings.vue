@@ -16,7 +16,7 @@
         <el-form-item label="API Key"><el-input v-model="item.apiKey" type="text" placeholder="请输入 API Key" /><div class="hint">当前密钥明文显示，保存后立即生效。</div></el-form-item>
         <el-form-item v-if="item.code === 'smsman'" label="服务"><el-input model-value="WhatsApp" disabled /><div class="hint">服务固定使用 WhatsApp，系统通过 SMS-Man 服务列表自动获取对应 application_id。</div></el-form-item>
         <el-form-item v-if="item.code === 'onlinesim'" label="服务"><el-input model-value="WhatsApp" disabled /><div class="hint">服务固定使用 WhatsApp，国家在真机注册任务或流程测试中选择，用于接收短信验证码。</div></el-form-item>
-        <el-form-item v-if="item.code === 'smsbus'" label="服务"><el-input model-value="WhatsApp" disabled /><div class="hint">服务固定使用 WhatsApp，系统通过 SMS-Bus 项目列表自动匹配 WhatsApp 项目 ID；国家在真机注册任务或流程测试中选择。</div></el-form-item>
+        <el-form-item v-if="item.code === 'smsbus'" label="服务"><el-input model-value="WhatsApp" disabled /><div class="hint">服务固定使用 WhatsApp（project_id=5）；国家在真机注册任务或流程测试中选择。</div></el-form-item>
         <el-form-item><el-button type="primary" :loading="saving" @click="save(item)">保存配置</el-button></el-form-item>
         <el-form-item v-if="item.code === 'rentws'"><el-button @click="openRentals(item)">查看历史租赁</el-button></el-form-item>
       </el-form>
