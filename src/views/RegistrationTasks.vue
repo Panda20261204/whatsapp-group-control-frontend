@@ -83,7 +83,7 @@
         <el-form-item label="每步超时" required>
           <el-input-number v-model="createStepTimeout" :min="1" :precision="0" controls-position="right" />
           <span class="field-unit">分钟</span>
-          <div class="form-tip">请求注册平台 OTP 固定 90 秒超时，不受此项影响。</div>
+          <div class="form-tip">请求注册平台 OTP 固定 3 分钟超时，不受此项影响。</div>
         </el-form-item>
         <el-form-item label="换号重试">
           <el-switch v-model="createRetryOnFailure" :disabled="isRecoverySelection" />
@@ -113,7 +113,7 @@
         <el-form-item label="每步超时" required>
           <el-input-number v-model="editStepTimeout" :min="1" :precision="0" controls-position="right" />
           <span class="field-unit">分钟</span>
-          <div class="form-tip">新设置从下一次注册尝试起生效；请求注册平台 OTP 固定 90 秒超时。</div>
+          <div class="form-tip">新设置从下一次注册尝试起生效；请求注册平台 OTP 固定 3 分钟超时。</div>
         </el-form-item>
         <el-form-item label="换号重试">
           <el-switch v-model="editRetryOnFailure" :disabled="!editSupportsRetry" />
@@ -257,7 +257,7 @@ const detailSteps = [
   { key: 'prepare', title: '准备云手机', description: '确认设备和在线容量', detail: '确认设备符合条件；需要开机且容量已满时才释放一个在线名额。' },
   { key: 'number', title: '请求平台号码', description: '本平台请求注册平台', detail: '向任务配置的注册平台请求可用号码，并保存租用信息。' },
   { key: 'register', title: '下发注册', description: '云手机开始注册', detail: '设备确认开机后，下发 device.register.start，等待云手机进入注册流程。' },
-  { key: 'otp-request', title: '请求 OTP', description: '云手机请求验证码', detail: '云手机发起 OTP 请求，本平台持续向注册平台查询验证码，等待上限固定为 90 秒。' },
+  { key: 'otp-request', title: '请求 OTP', description: '云手机请求验证码', detail: '云手机发起 OTP 请求，本平台持续向注册平台查询验证码，等待上限固定为 3 分钟。' },
   { key: 'otp-push', title: '推送 OTP', description: '平台下发验证码', detail: '获取 OTP 后向云手机下发 device.otp.push，并等待注册结果。' },
   { key: 'result', title: '注册结果', description: '云手机回传结果', detail: '只有注册成功才计入目标数量。开启换号重试时，已有租赁的注册失败后会在原设备上调用平台换号接口。' }
 ]

@@ -89,7 +89,7 @@ const steps = [
   { key: 'prepare', title: '准备云手机', description: '关机并确认设备', status: '准备中', detail: '本平台先关闭容器内在线且环境有效的设备，然后确认已有环境有效云手机可用于本次任务。', subject: 'cloudphone.v1.provider.cmd.container.device.power.set' },
   { key: 'request-number', title: '请求平台号码', description: '本平台请求注册平台', status: '待请求', detail: '状态同步发现未注册云手机后，本平台请求注册平台号码。', subject: 'registration.platform.rent' },
   { key: 'register', title: '下发注册', description: '云手机开始注册', status: '待下发', detail: '设备开机后，本平台向指定容器下发 device.register.start。', subject: 'cloudphone.v1.provider.cmd.container.device.register.start' },
-  { key: 'otp-request', title: '请求验证码', description: '云手机请求验证码', status: '待请求', detail: '云手机注册过程中向本平台请求验证码，平台最多等待 90 秒获取验证码。', subject: 'cloudphone.v1.provider.req.container.otp.get' },
+  { key: 'otp-request', title: '请求验证码', description: '云手机请求验证码', status: '待请求', detail: '云手机注册过程中向本平台请求验证码，平台最多等待 3 分钟获取验证码。', subject: 'cloudphone.v1.provider.req.container.otp.get' },
   { key: 'otp-push', title: '推送验证码', description: '平台下发验证码', status: '待推送', detail: '本平台从注册平台获取验证码，并向云手机下发 device.otp.push。', subject: 'cloudphone.v1.provider.cmd.container.device.otp.push' },
   { key: 'result', title: '注册结果', description: '云手机回传结果', status: '待回传', detail: '云手机回传 task.completed 或 task.failed，本平台更新注册明细。', subject: 'cloudphone.v1.provider.event.container.task.completed' }
 ]
