@@ -94,7 +94,7 @@ import api from '@/api'
 const route = useRoute(); const router = useRouter(); const task = ref(null); const deviceGroups = ref([]); const expandedKeys = ref([]); const total = ref(0); const page = ref(1); const pageSize = ref(20); const loading = ref(false); const selected = ref(null); const stepsVisible = ref(false); const viewedStep = ref(0); let timer, countdownTimer
 const countdownNow = ref(Date.now())
 const serverClockOffset = ref(0)
-const steps = [{ key: 'prepare', title: '准备云手机', description: '确认设备和在线容量', icon: Monitor, detail: '确认设备符合条件；需要开机且容量已满时才释放一个在线名额。' }, { key: 'number', title: '请求平台号码', description: '请求注册号码', icon: Cellphone, detail: '向任务配置的注册平台请求可用号码，并保存租用信息。' }, { key: 'register', title: '下发注册', description: '云手机开始注册', icon: Upload, detail: '设备确认开机后，下发注册指令并等待云手机进入注册流程。' }, { key: 'otp-request', title: '请求 OTP', description: '请求验证码', icon: Key, detail: '云手机发起 OTP 请求，本平台持续向注册平台查询验证码。' }, { key: 'otp-push', title: '推送 OTP', description: '下发验证码', icon: Setting, detail: '获取 OTP 后向云手机下发验证码，并等待注册结果。' }, { key: 'result', title: '注册结果', description: '等待云手机回传', icon: CircleCheck, detail: '只有注册成功才计入目标数量。开启换号重试时，已有租赁的注册失败后会在原设备上调用平台换号接口。' }]
+const steps = [{ key: 'prepare', title: '准备云手机', description: '确认设备和在线容量', icon: Monitor, detail: '确认设备符合条件；需要开机且容量已满时才释放一个在线名额。' }, { key: 'number', title: '请求平台号码', description: '请求注册号码', icon: Cellphone, detail: '向任务配置的注册平台请求可用号码，并保存租用信息。' }, { key: 'register', title: '下发注册', description: '云手机开始注册', icon: Upload, detail: '设备确认开机后，下发注册指令并等待云手机进入注册流程。' }, { key: 'otp-request', title: '请求 OTP', description: '请求验证码', icon: Key, detail: '云手机发起 OTP 请求，本平台持续向注册平台查询验证码，固定等待 90 秒。' }, { key: 'otp-push', title: '推送 OTP', description: '下发验证码', icon: Setting, detail: '获取 OTP 后向云手机下发验证码，并等待注册结果。' }, { key: 'result', title: '注册结果', description: '等待云手机回传', icon: CircleCheck, detail: '只有注册成功才计入目标数量。开启换号重试时，已有租赁的注册失败后会在原设备上调用平台换号接口。' }]
 const finished = computed(() => Number(task.value?.completed || 0))
 const stepIndexForText = (currentStep, status, errorMessage = '') => { const text = String(`${currentStep || ''} ${errorMessage || ''}`).replace(/\s+/g, ''); if (String(currentStep || '').includes('平台换号')) return 1; if (text.includes('等待云手机请求OTP')) return 2; if (text.includes('查询平台OTP') || text.includes('请求OTP') || text.includes('请求验证码') || text.includes('OTP_TIMEOUT') || text.includes('未获取到OTP')) return 3; if (text.includes('推送OTP') || text.includes('下发验证码')) return 4; if (text.includes('注册失败') || text.includes('等待注册结果') || text.includes('注册完成')) return 5; if (text.includes('等待未注册云手机') || text.includes('等待适配器在线') || text.includes('等待在线容量') || text.includes('检查在线容量') || text.includes('等待关机回传') || text.includes('准备') || text.includes('设备开机') || text.includes('设备准备完成')) return 0; if (text.includes('租号') || text.includes('平台号码') || text.includes('注册号码')) return 1; if (text.includes('等待下发注册') || text.includes('下发注册') || text.includes('云手机开始注册') || text.includes('等待云手机请求OTP') || text.includes('重新登录')) return 2; if (text.includes('结果') || text.includes('注册结果')) return 5; return status === 'failed' ? 5 : 0 }
 const activeStep = computed(() => { const d = selected.value; if (!d) return 0; if (d.status === 'completed') return steps.length; return stepIndexForText(d.currentStep, d.status, d.errorMessage) })
@@ -110,7 +110,9 @@ const stepCountdown = index => {
   if (state === 'active' && Number.isFinite(deadline)) {
     return formatCountdown(Math.max(0, Math.ceil((deadline - countdownNow.value - serverClockOffset.value) / 1000)))
   }
-  return `待开始 · ${formatCountdown((selected.value?.stepTimeoutMinutes || task.value?.stepTimeoutMinutes || 3) * 60)}`
+  const configuredTimeout = (selected.value?.stepTimeoutMinutes || task.value?.stepTimeoutMinutes || 3) * 60
+  const stepTimeout = steps[index]?.key === 'otp-request' ? 90 : configuredTimeout
+  return `待开始 · ${formatCountdown(stepTimeout)}`
 }
 let requestVersion = 0
 const updateExpandedGroups = (_row, expanded) => {
