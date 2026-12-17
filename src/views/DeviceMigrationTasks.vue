@@ -30,6 +30,7 @@
         <el-table-column prop="inProgress" label="迁移中" width="85" />
         <el-table-column prop="completed" label="已完成" width="85" />
         <el-table-column prop="failed" label="失败" width="75" />
+        <el-table-column prop="stopped" label="已停止" width="80" />
         <el-table-column label="进度" width="190">
           <template #default="{ row }">
             <div class="progress-cell">
@@ -226,8 +227,8 @@ const taskProgress = row => {
 }
 const taskStatusLabel = status => ({ pending: '待执行', running: '进行中', stopped: '已停止', completed: '已完成' }[status] || status || '未知')
 const taskStatusType = status => ({ pending: 'info', running: 'success', stopped: 'warning', completed: 'info' }[status] || 'info')
-const detailStatusLabel = status => ({ queued: '待执行', in_progress: '迁移中', completed: '已完成', failed: '失败' }[status] || status || '未知')
-const detailStatusType = status => ({ queued: 'info', in_progress: 'primary', completed: 'success', failed: 'danger' }[status] || 'info')
+const detailStatusLabel = status => ({ queued: '待执行', in_progress: '迁移中', completed: '已完成', failed: '失败', stopped: '已停止' }[status] || status || '未知')
+const detailStatusType = status => ({ queued: 'info', in_progress: 'primary', completed: 'success', failed: 'danger', stopped: 'warning' }[status] || 'info')
 const wsStatusLabel = status => ({ normal: '正常', registered: '正常', muted: '禁言', banned: '封禁', appealing: '申诉中', logout: '登出', logged_out: '登出', unregistered: '未注册' }[status] || status || '未知')
 
 const openCreate = async () => {
@@ -316,7 +317,7 @@ const startTask = async row => {
 
 const stopTask = async row => {
   try {
-    await ElMessageBox.confirm('停止后，尚未下发的设备不会再迁移；已经下发的设备仍可能继续迁移。确定停止该任务吗？', '停止迁移任务', { type: 'warning', confirmButtonText: '停止', cancelButtonText: '取消' })
+    await ElMessageBox.confirm('停止后，尚未下发的设备不会再迁移，迁移中的明细会标记为已停止。确定停止该任务吗？', '停止迁移任务', { type: 'warning', confirmButtonText: '停止', cancelButtonText: '取消' })
     await api.post(`/migration/tasks/${encodeURIComponent(row.id)}/stop`)
     ElMessage.success('迁移任务已停止')
     await fetchTasks(true)
