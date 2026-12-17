@@ -884,7 +884,7 @@
 
             <!-- 消息气泡列表 -->
             <div class="message-list daily-whatsapp-chat detail-whatsapp-chat" ref="messageListRef" style="flex:1; overflow-y:auto;"
-              v-loading="!!currentChatSessionId && detailMessages.length === 0">
+              v-loading="messageLoading">
               <div v-if="detailMessages.length === 0"
                 style="text-align:center; color:#999; padding:20px; font-size:13px;">
                 {{ currentChatSessionId ? '该会话暂无消息' : '请点击左侧会话查看记录' }}
@@ -1362,6 +1362,8 @@ const detailRegistrationDay = ref(null)
 const detailRegistrationDayAccounts = ref({})
 const sessions = ref([])
 const detailMessages = ref([])
+const messageLoading = ref(false)
+let messageLoadSeq = 0
 const messageListRef = ref(null)
 const detailTimer = ref(null)
 const accountPairs = ref({})
@@ -2235,6 +2237,8 @@ const handleMessagePageChange = () => {
 
 const fetchTaskMessages = async () => {
   if (!detailTask.value) return
+  const seq = ++messageLoadSeq
+  messageLoading.value = true
   try {
     const params = {
       page: messagePage.value,
@@ -2256,6 +2260,8 @@ const fetchTaskMessages = async () => {
     }
   } catch (error) {
     console.error(error)
+  } finally {
+    if (seq === messageLoadSeq) messageLoading.value = false
   }
 }
 
@@ -2269,6 +2275,8 @@ const showTaskDetail = async (row) => {
   sessions.value = []
   deviceAccountStates.value = {}
   detailMessages.value = []
+  messageLoading.value = false
+  messageLoadSeq += 1
   messageFilterStatus.value = ''
   messageFilterAccount.value = ''
   showAllAccounts.value = false
@@ -2375,6 +2383,8 @@ const showTaskDetail = async (row) => {
 const fetchChatMessagesOnly = async (throwOnFailure = false) => {
   if (!detailTask.value || !currentChatSessionId.value) return
   const taskId = detailTask.value.id
+  const seq = ++messageLoadSeq
+  messageLoading.value = true
   try {
     const params = {
       session_id: currentChatSessionId.value,
@@ -2395,12 +2405,16 @@ const fetchChatMessagesOnly = async (throwOnFailure = false) => {
     }
   } catch (error) {
     if (throwOnFailure) throw error
+  } finally {
+    if (seq === messageLoadSeq) messageLoading.value = false
   }
 }
 
 const closeDetail = () => {
   if (detailTimer.value) { clearInterval(detailTimer.value); detailTimer.value = null }
   if (refreshAccountTimer.value) { clearInterval(refreshAccountTimer.value); refreshAccountTimer.value = null }
+  messageLoadSeq += 1
+  messageLoading.value = false
   showAllAccounts.value = false
   showAllSessions.value = false
   clearPairSearch()
