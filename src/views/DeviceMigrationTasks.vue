@@ -47,7 +47,7 @@
         <el-table-column label="操作" width="250" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="openDetail(row)">详情</el-button>
-            <el-button v-if="row.status === 'pending' || row.status === 'stopped'" link type="success" @click="startTask(row)">启动</el-button>
+            <el-button v-if="row.status === 'pending' || (row.status === 'stopped' && row.queued > 0)" link type="success" @click="startTask(row)">启动</el-button>
             <el-button v-if="row.status === 'running'" link type="warning" @click="stopTask(row)">停止</el-button>
             <el-button v-if="row.status !== 'running'" link type="danger" @click="deleteTask(row)">删除</el-button>
           </template>
@@ -317,7 +317,7 @@ const startTask = async row => {
 
 const stopTask = async row => {
   try {
-    await ElMessageBox.confirm('停止后，尚未下发的设备不会再迁移，迁移中的明细会标记为已停止。确定停止该任务吗？', '停止迁移任务', { type: 'warning', confirmButtonText: '停止', cancelButtonText: '取消' })
+    await ElMessageBox.confirm('停止后，任务内未完成的明细都会标记为已停止，相关设备可重新用于新的迁移任务。确定停止该任务吗？', '停止迁移任务', { type: 'warning', confirmButtonText: '停止', cancelButtonText: '取消' })
     await api.post(`/migration/tasks/${encodeURIComponent(row.id)}/stop`)
     ElMessage.success('迁移任务已停止')
     await fetchTasks(true)
