@@ -12,10 +12,11 @@
           <span class="hint" v-else>暂未获取</span>
           <el-button link type="primary" :loading="item.balanceLoading" :disabled="!item.enabled" @click="loadBalance(item)">刷新余额</el-button>
         </el-form-item>
-        <el-form-item label="平台地址"><el-input v-model="item.baseUrl" placeholder="https://..." /><div v-if="item.code === 'onlinesim'" class="hint">填写 https://onlinesim.io，系统会自动拼接 /api 接口路径。</div></el-form-item>
+        <el-form-item label="平台地址"><el-input v-model="item.baseUrl" placeholder="https://..." /><div v-if="item.code === 'onlinesim'" class="hint">填写 https://onlinesim.io，系统会自动拼接 /api 接口路径。</div><div v-if="item.code === 'smsbus'" class="hint">填写 https://sms-bus.com，系统会自动拼接 /api/control 接口路径。</div></el-form-item>
         <el-form-item label="API Key"><el-input v-model="item.apiKey" type="text" placeholder="请输入 API Key" /><div class="hint">当前密钥明文显示，保存后立即生效。</div></el-form-item>
         <el-form-item v-if="item.code === 'smsman'" label="服务"><el-input model-value="WhatsApp" disabled /><div class="hint">服务固定使用 WhatsApp，系统通过 SMS-Man 服务列表自动获取对应 application_id。</div></el-form-item>
         <el-form-item v-if="item.code === 'onlinesim'" label="服务"><el-input model-value="WhatsApp" disabled /><div class="hint">服务固定使用 WhatsApp，国家在真机注册任务或流程测试中选择，用于接收短信验证码。</div></el-form-item>
+        <el-form-item v-if="item.code === 'smsbus'" label="服务"><el-input model-value="WhatsApp" disabled /><div class="hint">服务固定使用 WhatsApp，系统通过 SMS-Bus 项目列表自动匹配 WhatsApp 项目 ID；国家在真机注册任务或流程测试中选择。</div></el-form-item>
         <el-form-item><el-button type="primary" :loading="saving" @click="save(item)">保存配置</el-button></el-form-item>
         <el-form-item v-if="item.code === 'rentws'"><el-button @click="openRentals(item)">查看历史租赁</el-button></el-form-item>
       </el-form>
@@ -40,7 +41,7 @@ import { ElMessage } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
 import api from '@/api'
 
-const props = defineProps({ platformCode: { type: String, default: 'rentws' } }); const platformCode = computed(() => props.platformCode); const pageTitle = computed(() => ({ smsman: 'SMS-Man', onlinesim: 'Onlinesim' }[platformCode.value] || 'RentWS')); const platforms = ref([]); const loading = ref(false); const saving = ref(false); const rentalsVisible = ref(false); const rentalsLoading = ref(false); const rentals = ref([]); const rentalsTotal = ref(0); const rentalsPage = ref(1); const rentalsLimit = ref(20); const rentalsPlatform = ref(null)
+const props = defineProps({ platformCode: { type: String, default: 'rentws' } }); const platformCode = computed(() => props.platformCode); const pageTitle = computed(() => ({ smsman: 'SMS-Man', onlinesim: 'Onlinesim', smsbus: 'SMS-Bus' }[platformCode.value] || 'RentWS')); const platforms = ref([]); const loading = ref(false); const saving = ref(false); const rentalsVisible = ref(false); const rentalsLoading = ref(false); const rentals = ref([]); const rentalsTotal = ref(0); const rentalsPage = ref(1); const rentalsLimit = ref(20); const rentalsPlatform = ref(null)
 const formatBalanceCents = value => value === undefined || value === null ? null : (Number(value) / 100).toFixed(2)
 const normalizeBalance = data => { const root = data?.data && typeof data.data === 'object' ? data.data : data || {}; const cents = root.balanceCents ?? root.data?.balanceCents; if (cents !== undefined && cents !== null) return { value: formatBalanceCents(cents), currency: '元' }; const value = root.balance ?? root.amount ?? root.credits ?? root.data?.balance; return { value: value === undefined || value === null ? null : value, currency: root.currency || root.unit || root.data?.currency || '' } }
 const loadBalance = async item => { item.balanceLoading = true; try { const res = await api.get(`/system/registration-platforms/${item.code}/balance`); const balance = normalizeBalance(res.data); if (balance.value !== null) { item.balance = balance.value; item.balanceCurrency = balance.currency } } catch (e) { ElMessage.error(e.message || '获取平台余额失败') } finally { item.balanceLoading = false } }

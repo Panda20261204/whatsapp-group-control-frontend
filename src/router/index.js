@@ -304,6 +304,12 @@ const routes = [
         component: () => import("@/views/OnlinesimPlatformSettings.vue"),
         meta: { title: "Onlinesim", icon: Connection, roles: [1], group: "devices", menuParent: "platform-maintenance", platformCode: "onlinesim" },
       },
+      {
+        path: "platform-settings/smsbus",
+        name: "SMSBusSettings",
+        component: () => import("@/views/SMSBusPlatformSettings.vue"),
+        meta: { title: "SMS-Bus", icon: Connection, roles: [1], group: "devices", menuParent: "platform-maintenance", platformCode: "smsbus" },
+      },
     ],
   },
   // 未匹配到后台路由时展示自定义 404 页面
