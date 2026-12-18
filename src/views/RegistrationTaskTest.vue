@@ -16,18 +16,7 @@
         <el-form-item v-if="platformNeedsCountry" label="国家" required>
           <el-select v-model="form.countryId" style="width:220px" filterable :loading="platformCountriesLoading" placeholder="搜索或选择国家" @change="handleTestCountryChange">
             <el-option v-for="item in platformCountries" :key="item.id"
-                       :label="`${countryDisplayName(item)}（可用 ${item.available ?? 0} 个${item.price != null ? `，价格 ${formatCountryPrice(item.price)}` : '，价格未知'}）`" :value="item.id">
-              <div class="country-option">
-                <div class="country-option-title">{{ countryDisplayName(item) }}</div>
-                <div v-if="item.operators?.length" class="country-option-operators">
-                  <div v-for="operator in item.operators" :key="operator.name" class="country-option-operator">
-                    <span class="operator-name">{{ operator.name }}</span>
-                    <span>库存 {{ operator.available ?? 0 }}</span>
-                    <span>{{ formatOperatorPrice(operator.price) }}</span>
-                  </div>
-                </div>
-              </div>
-            </el-option>
+                       :label="`${countryDisplayName(item)}（可用 ${item.available ?? 0} 个${item.price != null ? `，价格 ${formatCountryPrice(item.price)}` : '，价格未知'}）`" :value="item.id" />
           </el-select>
         </el-form-item>
         <el-form-item v-if="form.platform === '5sim' && selectedCountry && selectedCountryOperators.length && form.taskType !== 'account_recovery'" label="服务商">
@@ -418,5 +407,4 @@ onUnmounted(() => { if (pollTimer) clearInterval(pollTimer); if (stepTimer) clea
 .step-checks{max-width:560px;margin:0 auto 18px;padding:12px 16px;border:1px solid var(--el-border-color-lighter,#ebeef5);border-radius:10px;text-align:left;background:var(--el-fill-color-blank,#fff)}.step-check-title{margin-bottom:8px;font-size:13px;font-weight:600;color:var(--el-text-color-primary,#303133)}.step-check{display:flex;align-items:center;gap:7px;margin:6px 0;color:var(--el-color-warning,#e6a23c);font-size:13px}.step-check.ready{color:var(--el-color-success,#67c23a)}.step-check .el-icon{font-size:15px}.missing-hint{margin-top:9px;color:var(--el-color-danger,#f56c6c);font-size:12px}
 .step-timer{display:inline-flex;align-items:center;margin:0 12px;color:var(--el-text-color-secondary,#909399);font-size:13px;font-variant-numeric:tabular-nums}
 .device-status-summary{display:flex;gap:24px;margin:10px 0;color:var(--el-text-color-secondary,#909399);font-size:13px}.device-status-summary strong{color:var(--el-text-color-primary,#303133);font-weight:500}
-.country-option{padding:2px 0;line-height:1.35}.country-option-title{font-weight:500}.country-option-operators{display:flex;flex-direction:column;gap:2px;margin-top:3px}.country-option-operator{display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:var(--el-text-color-secondary,#909399);font-size:12px}.operator-name{color:var(--el-text-color-primary,#303133);font-weight:600}
 </style>

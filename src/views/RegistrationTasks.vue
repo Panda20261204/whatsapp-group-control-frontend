@@ -77,18 +77,7 @@
           <el-input v-if="taskPlatform === 'rentws'" :model-value="rentWSCountry" :disabled="isRecoverySelection" readonly />
           <el-select v-else v-model="taskCountry" :loading="countryOptionsLoading" :disabled="isRecoverySelection || !countryOptions.length"
                      filterable :remote="false" placeholder="搜索或选择国家" @change="syncSelectedCountry">
-            <el-option v-for="item in countryOptions" :key="item.id" :label="countryDisplayName(item)" :value="item.title || item.name">
-              <div class="country-option">
-                <div class="country-option-title">{{ countryDisplayName(item) }}</div>
-                <div v-if="item.operators?.length" class="country-option-operators">
-                  <div v-for="operator in item.operators" :key="operator.name" class="country-option-operator">
-                    <span class="operator-name">{{ operator.name }}</span>
-                    <span>库存 {{ operator.available ?? 0 }}</span>
-                    <span>{{ formatOperatorPrice(operator.price) }}</span>
-                  </div>
-                </div>
-              </div>
-            </el-option>
+            <el-option v-for="item in countryOptions" :key="item.id" :label="countryDisplayName(item)" :value="item.title || item.name" />
           </el-select>
         </el-form-item>
         <el-form-item v-if="taskPlatform === '5sim' && selectedCountryOption && !isRecoverySelection" label="服务商">
@@ -478,11 +467,6 @@ onBeforeUnmount(() => { if (refreshTimer) window.clearInterval(refreshTimer); if
   align-content: flex-start;
 }
 .registration-device-select :deep(.el-select__selected-item) { max-width: 100%; }
-.country-option { padding: 2px 0; line-height: 1.35; }
-.country-option-title { font-weight: 500; }
-.country-option-operators { display: flex; flex-direction: column; gap: 2px; margin-top: 3px; }
-.country-option-operator { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--el-text-color-secondary, #909399); font-size: 12px; }
-.operator-name { color: var(--el-text-color-primary, #303133); font-weight: 600; }
 .registration-target {
   padding: 10px 10px 9px 0;
   border-radius: 8px;
