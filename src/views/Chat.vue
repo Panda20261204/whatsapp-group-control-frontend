@@ -100,7 +100,7 @@
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="language" label="语言" width="70">
+      <el-table-column v-if="chatMode !== 'device_task'" prop="language" label="语言" width="70">
         <template #default="{ row }">
           {{ getLanguageLabel(row.language) }}
         </template>
@@ -122,7 +122,13 @@
       </el-table-column>
       <el-table-column prop="activeSessions" label="会话数" width="70" align="center" />
       <el-table-column prop="totalMessages" label="消息数" width="70" align="center" />
-      <el-table-column prop="totalPairs" label="配对数" width="70" align="center" />
+      <el-table-column prop="totalPairs" :label="chatMode === 'device_task' ? '互聊搭档' : '配对数'"
+        :width="chatMode === 'device_task' ? 90 : 70" align="center" />
+      <el-table-column v-if="chatMode === 'device_task'" prop="language" label="语言" width="70">
+        <template #default="{ row }">
+          {{ getLanguageLabel(row.language) }}
+        </template>
+      </el-table-column>
       <el-table-column v-if="chatMode !== 'device_task'" prop="status" label="状态" width="90">
         <template #default="{ row }">
           <el-tag :type="getStatusType(row.status)" size="small">
