@@ -13,7 +13,30 @@
         <el-form-item label="云手机平台" required><el-select v-model="form.provider" placeholder="先选择云手机平台" style="width:180px" :loading="containersLoading" @change="handleProviderChange"><el-option v-for="item in cloudphoneProviders" :key="item" :label="item" :value="item" /></el-select></el-form-item>
         <el-form-item label="容器编号" required><el-select v-model="form.containerNumber" placeholder="选择容器" style="width:180px" :loading="containersLoading" :disabled="!form.provider" @change="handleContainerChange"><el-option v-for="item in filteredContainers" :key="item.containerNumber" :label="item.containerNumber" :value="item.containerNumber" /></el-select></el-form-item>
         <el-form-item label="注册平台"><el-select v-model="form.platform" style="width:180px" :loading="registrationPlatformsLoading" @change="handleRegistrationPlatformChange"><el-option v-for="item in registrationPlatforms" :key="item.code" :label="item.name" :value="item.code" /></el-select></el-form-item>
-        <el-form-item v-if="platformNeedsCountry" label="国家" required><el-select v-model="form.countryId" style="width:220px" filterable :loading="platformCountriesLoading" placeholder="搜索或选择国家"><el-option v-for="item in platformCountries" :key="item.id" :label="`${countryDisplayName(item)}（可用 ${item.available ?? 0} 个${item.price != null ? `，价格 ${formatCountryPrice(item.price)}` : '，价格未知'}）`" :value="item.id" /></el-select></el-form-item>
+        <el-form-item v-if="platformNeedsCountry" label="国家" required>
+          <el-select v-model="form.countryId" style="width:220px" filterable :loading="platformCountriesLoading" placeholder="搜索或选择国家" @change="handleTestCountryChange">
+            <el-option v-for="item in platformCountries" :key="item.id"
+                       :label="`${countryDisplayName(item)}（可用 ${item.available ?? 0} 个${item.price != null ? `，价格 ${formatCountryPrice(item.price)}` : '，价格未知'}）`" :value="item.id">
+              <div class="country-option">
+                <div class="country-option-title">{{ countryDisplayName(item) }}</div>
+                <div v-if="item.operators?.length" class="country-option-operators">
+                  <div v-for="operator in item.operators" :key="operator.name" class="country-option-operator">
+                    <span class="operator-name">{{ operator.name }}</span>
+                    <span>库存 {{ operator.available ?? 0 }}</span>
+                    <span>{{ formatOperatorPrice(operator.price) }}</span>
+                  </div>
+                </div>
+              </div>
+            </el-option>
+          </el-select>
+        </el-form-item>
+        <el-form-item v-if="form.platform === '5sim' && selectedCountry && selectedCountryOperators.length && form.taskType !== 'account_recovery'" label="服务商">
+          <el-select v-model="form.operator" style="width:220px" filterable>
+            <el-option label="任意服务商（any）" value="any" />
+            <el-option v-for="operator in selectedCountryOperators" :key="operator.name"
+                       :label="operatorOptionLabel(operator)" :value="operator.name" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="云手机平台"><el-input :model-value="selectedContainer?.provider || ''" placeholder="选择容器后自动显示" style="width:220px" readonly /></el-form-item>
         <el-form-item label="设备序列号"><el-select v-model="form.serialNumber" placeholder="可选择未注册设备跳过创建" style="width:220px" :loading="devicesLoading" :disabled="!form.containerNumber || devicesLoading" @change="handleSerialChange" clearable><el-option v-for="item in unregisteredDevices" :key="item.serialNumber" :label="item.serialNumber" :value="item.serialNumber" /></el-select></el-form-item>
         <el-form-item label="平台返回号码"><el-input v-model="form.phoneNumber" placeholder="可手动填写；留空时点击按钮请求平台号码" style="width:220px" clearable /></el-form-item>
@@ -57,7 +80,7 @@ import { CircleCheck, Monitor, Warning } from '@element-plus/icons-vue'
 import api from '@/api'
 import { canReuseRegistrationNumber } from '@/utils/registrationDevices'
 
-const form = reactive({ taskType: 'new_registration', platform: 'rentws', countryId: null, provider: '', containerNumber: '', serialNumber: '', phoneNumber: '', otp: '' })
+const form = reactive({ taskType: 'new_registration', platform: 'rentws', countryId: null, operator: 'any', provider: '', containerNumber: '', serialNumber: '', phoneNumber: '', otp: '' })
 // 升级缓存版本，避免旧版流程状态（尤其是失效 taskId）阻塞真实测试。
 const flowCacheKey = 'registration-flow-test-cache-v2'
 const containers = ref([])
@@ -70,6 +93,7 @@ const platformCountries = ref([])
 const platformCountriesLoading = ref(false)
 const platformNeedsCountry = computed(() => ['smsman', 'onlinesim', 'smsbus', '5sim'].includes(form.platform))
 const selectedCountry = computed(() => platformCountries.value.find(item => item.id === form.countryId) || null)
+const selectedCountryOperators = computed(() => selectedCountry.value?.operators || [])
 const selectedCountryKey = computed(() => platformNeedsCountry.value ? (selectedCountry.value?.countryKey || '') : '')
 const activeStep = ref(0)
 const logs = ref([])
@@ -173,6 +197,11 @@ const fetchUnregisteredDevices = async (silent = false) => {
 }
 const handleProviderChange = () => { form.containerNumber = ''; form.serialNumber = ''; unregisteredDevices.value = []; activeStep.value = 0 }
 const formatCountryPrice = value => value && typeof value === 'object' ? (value.cost ?? value.price ?? '-') : (value ?? '-')
+const formatOperatorPrice = value => {
+  const price = Number(value)
+  return Number.isFinite(price) && price > 0 ? `$${price.toFixed(2)}` : '价格未知'
+}
+const operatorOptionLabel = operator => `${operator.name}（库存 ${operator.available ?? 0}，${formatOperatorPrice(operator.price)}）`
 const countryDisplayName = item => {
   const fallback = item?.title || item?.name || '-'
   let name = fallback
@@ -182,8 +211,9 @@ const countryDisplayName = item => {
   const callingCode = String(item?.callingCode || '').replace(/^\+/, '').trim()
   return callingCode ? `${name}+${callingCode}` : name
 }
-const loadPlatformCountries = async () => { platformCountriesLoading.value = true; const platform = form.platform; try { const res = await api.get(`/system/registration-platforms/${platform}/options`); if (platform !== form.platform) return; platformCountries.value = res.data || []; if (!platformCountries.value.some(item => item.id === form.countryId)) form.countryId = null } catch (e) { if (platform === form.platform) ElMessage.error(e.message || '获取注册平台国家列表失败') } finally { if (platform === form.platform) platformCountriesLoading.value = false } }
-const handleRegistrationPlatformChange = async () => { form.countryId = null; platformCountries.value = []; if (platformNeedsCountry.value) await loadPlatformCountries(); if (!form.phoneNumber) activeStep.value = Math.min(activeStep.value, 1) }
+const handleTestCountryChange = () => { form.operator = 'any' }
+const loadPlatformCountries = async () => { platformCountriesLoading.value = true; const platform = form.platform; try { const res = await api.get(`/system/registration-platforms/${platform}/options`); if (platform !== form.platform) return; platformCountries.value = res.data || []; if (!platformCountries.value.some(item => item.id === form.countryId)) { form.countryId = null; form.operator = 'any' } } catch (e) { if (platform === form.platform) ElMessage.error(e.message || '获取注册平台国家列表失败') } finally { if (platform === form.platform) platformCountriesLoading.value = false } }
+const handleRegistrationPlatformChange = async () => { form.countryId = null; form.operator = 'any'; platformCountries.value = []; if (platformNeedsCountry.value) await loadPlatformCountries(); if (!form.phoneNumber) activeStep.value = Math.min(activeStep.value, 1) }
 const handleContainerChange = async () => { form.serialNumber = ''; activeStep.value = 0; await fetchUnregisteredDevices() }
 const handleTaskTypeChange = async () => { form.serialNumber = ''; form.phoneNumber = ''; form.otp = ''; activeStep.value = form.taskType === 'account_recovery' ? 2 : 0; await fetchUnregisteredDevices() }
 const handleSerialChange = value => { if (value && selectedContainer.value?.provider) activeStep.value = form.taskType === 'account_recovery' ? 2 : (form.phoneNumber ? 0 : 1) }
@@ -252,7 +282,7 @@ const startOrRefresh = async () => {
   lastError.value = ''
   try {
     if (!sessionId.value) {
-      const created = await api.post('/registration/test-sessions', { taskType: form.taskType, containerNumber: form.containerNumber, serialNumber: form.serialNumber, provider: form.provider, platform: form.platform, ddd: platformNeedsCountry.value && form.countryId ? [form.countryId] : [], countryKey: selectedCountryKey.value })
+      const created = await api.post('/registration/test-sessions', { taskType: form.taskType, containerNumber: form.containerNumber, serialNumber: form.serialNumber, provider: form.provider, platform: form.platform, operator: form.platform === '5sim' ? (form.operator || 'any') : '', ddd: platformNeedsCountry.value && form.countryId ? [form.countryId] : [], countryKey: selectedCountryKey.value })
       sessionId.value = created.data?.sessionId
       if (!sessionId.value) throw new Error('创建临时流程会话失败')
       stopped.value = false; startStepTimer()
@@ -335,7 +365,7 @@ const resetFlow = async () => {
   if (stepTimer) clearInterval(stepTimer)
   if (sessionId.value) { try { await api.put(`/registration/test-sessions/${sessionId.value}/status`) } catch (_) {} }
   sessionId.value = ''; polling.value = false; stopped.value = false; lastError.value = ''; stepStartedAt = 0; stepElapsedSeconds.value = 0; Object.keys(stepStartedAtByKey).forEach(key => delete stepStartedAtByKey[key]); activeStep.value = 0; logs.value = []
-  form.taskType = 'new_registration'; form.platform = 'rentws'; form.countryId = null; form.phoneNumber = ''; form.serialNumber = ''; form.otp = ''; platformCountries.value = []
+  form.taskType = 'new_registration'; form.platform = 'rentws'; form.countryId = null; form.operator = 'any'; form.phoneNumber = ''; form.serialNumber = ''; form.otp = ''; platformCountries.value = []
   localStorage.removeItem(flowCacheKey)
   ElMessage.success('流程缓存已清除')
 }
@@ -388,4 +418,5 @@ onUnmounted(() => { if (pollTimer) clearInterval(pollTimer); if (stepTimer) clea
 .step-checks{max-width:560px;margin:0 auto 18px;padding:12px 16px;border:1px solid var(--el-border-color-lighter,#ebeef5);border-radius:10px;text-align:left;background:var(--el-fill-color-blank,#fff)}.step-check-title{margin-bottom:8px;font-size:13px;font-weight:600;color:var(--el-text-color-primary,#303133)}.step-check{display:flex;align-items:center;gap:7px;margin:6px 0;color:var(--el-color-warning,#e6a23c);font-size:13px}.step-check.ready{color:var(--el-color-success,#67c23a)}.step-check .el-icon{font-size:15px}.missing-hint{margin-top:9px;color:var(--el-color-danger,#f56c6c);font-size:12px}
 .step-timer{display:inline-flex;align-items:center;margin:0 12px;color:var(--el-text-color-secondary,#909399);font-size:13px;font-variant-numeric:tabular-nums}
 .device-status-summary{display:flex;gap:24px;margin:10px 0;color:var(--el-text-color-secondary,#909399);font-size:13px}.device-status-summary strong{color:var(--el-text-color-primary,#303133);font-weight:500}
+.country-option{padding:2px 0;line-height:1.35}.country-option-title{font-weight:500}.country-option-operators{display:flex;flex-direction:column;gap:2px;margin-top:3px}.country-option-operator{display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:var(--el-text-color-secondary,#909399);font-size:12px}.operator-name{color:var(--el-text-color-primary,#303133);font-weight:600}
 </style>

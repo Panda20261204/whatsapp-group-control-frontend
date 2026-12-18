@@ -77,8 +77,27 @@
           <el-input v-if="taskPlatform === 'rentws'" :model-value="rentWSCountry" :disabled="isRecoverySelection" readonly />
           <el-select v-else v-model="taskCountry" :loading="countryOptionsLoading" :disabled="isRecoverySelection || !countryOptions.length"
                      filterable :remote="false" placeholder="搜索或选择国家" @change="syncSelectedCountry">
-            <el-option v-for="item in countryOptions" :key="item.id" :label="countryDisplayName(item)" :value="item.title || item.name" />
+            <el-option v-for="item in countryOptions" :key="item.id" :label="countryDisplayName(item)" :value="item.title || item.name">
+              <div class="country-option">
+                <div class="country-option-title">{{ countryDisplayName(item) }}</div>
+                <div v-if="item.operators?.length" class="country-option-operators">
+                  <div v-for="operator in item.operators" :key="operator.name" class="country-option-operator">
+                    <span class="operator-name">{{ operator.name }}</span>
+                    <span>库存 {{ operator.available ?? 0 }}</span>
+                    <span>{{ formatOperatorPrice(operator.price) }}</span>
+                  </div>
+                </div>
+              </div>
+            </el-option>
           </el-select>
+        </el-form-item>
+        <el-form-item v-if="taskPlatform === '5sim' && selectedCountryOption && !isRecoverySelection" label="服务商">
+          <el-select v-model="taskOperator" filterable :loading="countryOptionsLoading" :disabled="createLoading">
+            <el-option label="任意服务商（any）" value="any" />
+            <el-option v-for="operator in selectedCountryOperators" :key="operator.name"
+                       :label="operatorOptionLabel(operator)" :value="operator.name" />
+          </el-select>
+          <div class="form-tip">默认由 5sim 自动分配；选择具体服务商后，后续请求号码会使用该服务商。</div>
         </el-form-item>
         <el-form-item label="每步超时" required>
           <el-input-number v-model="createStepTimeout" :min="1" :precision="0" controls-position="right" />
@@ -141,6 +160,7 @@ import api from '@/api'
 import { canReuseRegistrationNumber } from '@/utils/registrationDevices'
 const tasks = ref([]); const selectedTasks = ref([]); const loading = ref(false); const page = ref(1); const pageSize = ref(20); const total = ref(0); const details = ref([]); const detailVisible = ref(false); const detailLoading = ref(false); const selectedDetail = ref(null); const detailStep = ref(0); let detailTimer
 const createVisible = ref(false); const createLoading = ref(false); const platforms = ref([]); const taskPlatform = ref(''); const taskCountry = ref(''); const countryOptions = ref([]); const countryOptionsLoading = ref(false); const selectedCountryId = ref(null); const selectedCountryKey = ref(''); const containers = ref([]); const selectedContainerNumbers = ref([]); const devicesByContainer = ref({}); const selectedTaskDeviceIds = ref([]); const taskDevicesLoading = ref(false); const dddOptions = ref([11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 24, 27, 28, 31, 32, 33, 34, 35, 37, 38, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 53, 54, 55, 61, 62, 63, 64, 65, 66, 67, 68, 69, 71, 73, 74, 75, 77, 79, 81, 82, 83, 84, 85, 86, 87, 88, 89, 91, 92, 93, 94, 95, 96, 97, 98, 99]); const taskDDD = ref([...dddOptions.value]); const dddSupported = ref(false); const dddPickerOpen = ref(false); const dddSearch = ref('')
+const taskOperator = ref('any')
 const defaultNumberAttemptLimit = 5
 const createNumberAttemptLimit = ref(defaultNumberAttemptLimit)
 const autoCreateEnabled = ref(false)
@@ -281,7 +301,14 @@ const countryDisplayName = item => {
   const callingCode = String(item?.callingCode || '').replace(/^\+/, '').trim()
   return callingCode ? `${name}+${callingCode}` : name
 }
-const syncSelectedCountry = value => { const item = countryOptions.value.find(option => (option.title || option.name) === value); selectedCountryId.value = taskPlatform.value !== 'rentws' ? (item?.id ?? null) : null; selectedCountryKey.value = taskPlatform.value !== 'rentws' ? (item?.countryKey || '') : '' }
+const selectedCountryOption = computed(() => countryOptions.value.find(option => (option.title || option.name) === taskCountry.value) || null)
+const selectedCountryOperators = computed(() => selectedCountryOption.value?.operators || [])
+const formatOperatorPrice = value => {
+  const price = Number(value)
+  return Number.isFinite(price) && price > 0 ? `$${price.toFixed(2)}` : '价格未知'
+}
+const operatorOptionLabel = operator => `${operator.name}（库存 ${operator.available ?? 0}，${formatOperatorPrice(operator.price)}）`
+const syncSelectedCountry = value => { const item = countryOptions.value.find(option => (option.title || option.name) === value); selectedCountryId.value = taskPlatform.value !== 'rentws' ? (item?.id ?? null) : null; selectedCountryKey.value = taskPlatform.value !== 'rentws' ? (item?.countryKey || '') : ''; taskOperator.value = 'any' }
 const rentWSCountry = '巴西'
 const refreshDDD = async () => {
   const platformCode = taskPlatform.value
@@ -292,6 +319,7 @@ const refreshDDD = async () => {
   selectedCountryId.value = null
   selectedCountryKey.value = ''
   taskCountry.value = ''
+  taskOperator.value = 'any'
   countryOptions.value = []
   countryOptionsLoading.value = false
   if (platformCode === 'rentws') return
@@ -358,7 +386,7 @@ const handleAutoCreateChange = enabled => {
   if (!autoCreateContainer.value) autoCreateContainer.value = effectiveTaskContainers.value[0]?.containerNumber || ''
   if (!Number.isInteger(autoCreateCount.value) || autoCreateCount.value < 1) autoCreateCount.value = 1
 }
-const openCreateTask = async () => { createStepTimeout.value = 3; createRetryOnFailure.value = true; createNumberAttemptLimit.value = defaultNumberAttemptLimit; autoCreateEnabled.value = false; autoCreateContainer.value = ''; autoCreateCount.value = 1; createVisible.value = true; createLoading.value = true; platforms.value = []; taskPlatform.value = ''; taskCountry.value = ''; countryOptions.value = []; selectedCountryId.value = null; selectedCountryKey.value = ''; selectedContainerNumbers.value = []; devicesByContainer.value = {}; selectedTaskDeviceIds.value = []; taskDDD.value = [...dddOptions.value]; dddSupported.value = false; dddPickerOpen.value = false; dddSearch.value = ''; try { const [platformRes, containerRes] = await Promise.all([api.get('/system/registration-platforms'), api.get('/containers/list')]); platforms.value = (platformRes.data || []).filter(item => item.enabled); containers.value = containerRes.data || []; taskPlatform.value = platforms.value[0]?.code || ''; if (taskPlatform.value) await refreshDDD(); await loadTaskDevices() } catch (e) { ElMessage.error(e.message || '获取平台注册配置失败') } finally { createLoading.value = false } }
+const openCreateTask = async () => { createStepTimeout.value = 3; createRetryOnFailure.value = true; createNumberAttemptLimit.value = defaultNumberAttemptLimit; autoCreateEnabled.value = false; autoCreateContainer.value = ''; autoCreateCount.value = 1; taskOperator.value = 'any'; createVisible.value = true; createLoading.value = true; platforms.value = []; taskPlatform.value = ''; taskCountry.value = ''; countryOptions.value = []; selectedCountryId.value = null; selectedCountryKey.value = ''; selectedContainerNumbers.value = []; devicesByContainer.value = {}; selectedTaskDeviceIds.value = []; taskDDD.value = [...dddOptions.value]; dddSupported.value = false; dddPickerOpen.value = false; dddSearch.value = ''; try { const [platformRes, containerRes] = await Promise.all([api.get('/system/registration-platforms'), api.get('/containers/list')]); platforms.value = (platformRes.data || []).filter(item => item.enabled); containers.value = containerRes.data || []; taskPlatform.value = platforms.value[0]?.code || ''; if (taskPlatform.value) await refreshDDD(); await loadTaskDevices() } catch (e) { ElMessage.error(e.message || '获取平台注册配置失败') } finally { createLoading.value = false } }
 const createTask = async () => {
   if (!isRecoverySelection.value && createRetryOnFailure.value && (!Number.isInteger(createNumberAttemptLimit.value) || createNumberAttemptLimit.value < 0)) {
     ElMessage.warning('每台设备尝试次数必须为非负整数')
@@ -414,6 +442,7 @@ const createTask = async () => {
       payload.platform = taskPlatform.value
       payload.country = taskPlatform.value === 'rentws' ? rentWSCountry : taskCountry.value
       payload.countryKey = taskPlatform.value === 'rentws' ? '' : selectedCountryKey.value
+      if (taskPlatform.value === '5sim') payload.operator = taskOperator.value || 'any'
       payload.ddd = dddSupported.value ? taskDDD.value : (selectedCountryId.value ? [selectedCountryId.value] : [])
     }
     await api.post('/registration/tasks', payload)
@@ -449,6 +478,11 @@ onBeforeUnmount(() => { if (refreshTimer) window.clearInterval(refreshTimer); if
   align-content: flex-start;
 }
 .registration-device-select :deep(.el-select__selected-item) { max-width: 100%; }
+.country-option { padding: 2px 0; line-height: 1.35; }
+.country-option-title { font-weight: 500; }
+.country-option-operators { display: flex; flex-direction: column; gap: 2px; margin-top: 3px; }
+.country-option-operator { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--el-text-color-secondary, #909399); font-size: 12px; }
+.operator-name { color: var(--el-text-color-primary, #303133); font-weight: 600; }
 .registration-target {
   padding: 10px 10px 9px 0;
   border-radius: 8px;

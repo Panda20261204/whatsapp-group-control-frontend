@@ -7,7 +7,7 @@
       </div>
     </el-card>
     <el-card class="summary-card" v-if="task">
-      <div class="summary-grid"><div><label>任务编号</label><span>{{ task.id }}</span></div><div><label>注册类型</label><span>{{ taskKindLabel(task.taskType) }}</span></div><div><label>注册平台</label><span>{{ task.platform || '未配置' }}</span></div><div><label>容器编号</label><span>{{ task.containerNumbers?.length ? task.containerNumbers.join('、') : task.containerNumber || '自动分配' }}</span></div><div v-if="task.autoCreateCount"><label>自动创建</label><span>{{ task.autoCreateContainer || '-' }} / {{ task.autoCreateCount }} 台</span></div><div><label>任务状态</label><el-tag :type="taskType(task.status)">{{ taskLabel(task.status) }}</el-tag></div><div><label>完成进度</label><span>{{ finished }}/{{ task.total || 0 }}</span></div></div>
+      <div class="summary-grid"><div><label>任务编号</label><span>{{ task.id }}</span></div><div><label>注册类型</label><span>{{ taskKindLabel(task.taskType) }}</span></div><div><label>注册平台</label><span>{{ task.platform || '未配置' }}</span></div><div v-if="task.operator"><label>服务商</label><span>{{ task.operator === 'any' ? '任意服务商' : task.operator }}</span></div><div><label>容器编号</label><span>{{ task.containerNumbers?.length ? task.containerNumbers.join('、') : task.containerNumber || '自动分配' }}</span></div><div v-if="task.autoCreateCount"><label>自动创建</label><span>{{ task.autoCreateContainer || '-' }} / {{ task.autoCreateCount }} 台</span></div><div><label>任务状态</label><el-tag :type="taskType(task.status)">{{ taskLabel(task.status) }}</el-tag></div><div><label>完成进度</label><span>{{ finished }}/{{ task.total || 0 }}</span></div></div>
     </el-card>
     <el-card class="filter-card">
       <el-form :inline="true" class="filters" @submit.prevent="search">
