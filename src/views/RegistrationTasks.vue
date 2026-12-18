@@ -272,7 +272,15 @@ const selectDetail = row => { selectedDetail.value = row; detailStep.value = det
 const fetchDetails = async (showLoading = false) => { if (!detailVisible.value || !selectedDetail.value?.taskId) return; if (showLoading) detailLoading.value = true; try { const res = await api.get(`/registration/tasks/${selectedDetail.value.taskId}/details`); details.value = res.data.data || []; const previousId = selectedDetail.value.id; const current = details.value.find(item => item.id === previousId) || details.value[0]; if (current) { selectedDetail.value = current; if (current.id !== previousId) detailStep.value = detailStepIndex(current) } } catch (e) { if (showLoading) ElMessage.error(e.message || '获取注册详情失败') } finally { if (showLoading) detailLoading.value = false } }
 const openDetails = async row => { detailVisible.value = true; detailLoading.value = true; try { const res = await api.get(`/registration/tasks/${row.id}/details`); details.value = res.data.data || []; selectDetail(details.value[0]) } catch (e) { ElMessage.error(e.message || '获取注册详情失败') } finally { detailLoading.value = false } if (detailTimer) clearInterval(detailTimer); detailTimer = window.setInterval(() => fetchDetails(false), 3000) }
 const closeDetails = () => { if (detailTimer) { clearInterval(detailTimer); detailTimer = null } selectedDetail.value = null; detailStep.value = 0 }
-const countryDisplayName = item => { if (!item?.code) return item?.title || item?.name || '-'; try { return new Intl.DisplayNames(['zh-CN'], { type: 'region' }).of(item.code.toUpperCase()) || item.title || item.name || '-' } catch { return item.title || item.name || '-' } }
+const countryDisplayName = item => {
+  const fallback = item?.title || item?.name || '-'
+  let name = fallback
+  if (item?.code) {
+    try { name = new Intl.DisplayNames(['zh-CN'], { type: 'region' }).of(item.code.toUpperCase()) || fallback } catch { name = fallback }
+  }
+  const callingCode = String(item?.callingCode || '').replace(/^\+/, '').trim()
+  return callingCode ? `${name}+${callingCode}` : name
+}
 const syncSelectedCountry = value => { const item = countryOptions.value.find(option => (option.title || option.name) === value); selectedCountryId.value = taskPlatform.value !== 'rentws' ? (item?.id ?? null) : null; selectedCountryKey.value = taskPlatform.value !== 'rentws' ? (item?.countryKey || '') : '' }
 const rentWSCountry = '巴西'
 const refreshDDD = async () => {

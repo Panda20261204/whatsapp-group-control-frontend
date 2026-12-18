@@ -13,7 +13,7 @@
         <el-form-item label="云手机平台" required><el-select v-model="form.provider" placeholder="先选择云手机平台" style="width:180px" :loading="containersLoading" @change="handleProviderChange"><el-option v-for="item in cloudphoneProviders" :key="item" :label="item" :value="item" /></el-select></el-form-item>
         <el-form-item label="容器编号" required><el-select v-model="form.containerNumber" placeholder="选择容器" style="width:180px" :loading="containersLoading" :disabled="!form.provider" @change="handleContainerChange"><el-option v-for="item in filteredContainers" :key="item.containerNumber" :label="item.containerNumber" :value="item.containerNumber" /></el-select></el-form-item>
         <el-form-item label="注册平台"><el-select v-model="form.platform" style="width:180px" :loading="registrationPlatformsLoading" @change="handleRegistrationPlatformChange"><el-option v-for="item in registrationPlatforms" :key="item.code" :label="item.name" :value="item.code" /></el-select></el-form-item>
-        <el-form-item v-if="platformNeedsCountry" label="国家" required><el-select v-model="form.countryId" style="width:220px" :loading="platformCountriesLoading" placeholder="选择国家"><el-option v-for="item in platformCountries" :key="item.id" :label="`${countryDisplayName(item)}（可用 ${item.available ?? 0} 个${item.price != null ? `，价格 ${formatCountryPrice(item.price)}` : '，价格未知'}）`" :value="item.id" /></el-select></el-form-item>
+        <el-form-item v-if="platformNeedsCountry" label="国家" required><el-select v-model="form.countryId" style="width:220px" filterable :loading="platformCountriesLoading" placeholder="搜索或选择国家"><el-option v-for="item in platformCountries" :key="item.id" :label="`${countryDisplayName(item)}（可用 ${item.available ?? 0} 个${item.price != null ? `，价格 ${formatCountryPrice(item.price)}` : '，价格未知'}）`" :value="item.id" /></el-select></el-form-item>
         <el-form-item label="云手机平台"><el-input :model-value="selectedContainer?.provider || ''" placeholder="选择容器后自动显示" style="width:220px" readonly /></el-form-item>
         <el-form-item label="设备序列号"><el-select v-model="form.serialNumber" placeholder="可选择未注册设备跳过创建" style="width:220px" :loading="devicesLoading" :disabled="!form.containerNumber || devicesLoading" @change="handleSerialChange" clearable><el-option v-for="item in unregisteredDevices" :key="item.serialNumber" :label="item.serialNumber" :value="item.serialNumber" /></el-select></el-form-item>
         <el-form-item label="平台返回号码"><el-input v-model="form.phoneNumber" placeholder="可手动填写；留空时点击按钮请求平台号码" style="width:220px" clearable /></el-form-item>
@@ -173,7 +173,15 @@ const fetchUnregisteredDevices = async (silent = false) => {
 }
 const handleProviderChange = () => { form.containerNumber = ''; form.serialNumber = ''; unregisteredDevices.value = []; activeStep.value = 0 }
 const formatCountryPrice = value => value && typeof value === 'object' ? (value.cost ?? value.price ?? '-') : (value ?? '-')
-const countryDisplayName = item => { if (!item?.code) return item?.title || item?.name || '-'; try { return new Intl.DisplayNames(['zh-CN'], { type: 'region' }).of(item.code.toUpperCase()) || item.title || item.name || '-' } catch { return item.title || item.name || '-' } }
+const countryDisplayName = item => {
+  const fallback = item?.title || item?.name || '-'
+  let name = fallback
+  if (item?.code) {
+    try { name = new Intl.DisplayNames(['zh-CN'], { type: 'region' }).of(item.code.toUpperCase()) || fallback } catch { name = fallback }
+  }
+  const callingCode = String(item?.callingCode || '').replace(/^\+/, '').trim()
+  return callingCode ? `${name}+${callingCode}` : name
+}
 const loadPlatformCountries = async () => { platformCountriesLoading.value = true; const platform = form.platform; try { const res = await api.get(`/system/registration-platforms/${platform}/options`); if (platform !== form.platform) return; platformCountries.value = res.data || []; if (!platformCountries.value.some(item => item.id === form.countryId)) form.countryId = null } catch (e) { if (platform === form.platform) ElMessage.error(e.message || '获取注册平台国家列表失败') } finally { if (platform === form.platform) platformCountriesLoading.value = false } }
 const handleRegistrationPlatformChange = async () => { form.countryId = null; platformCountries.value = []; if (platformNeedsCountry.value) await loadPlatformCountries(); if (!form.phoneNumber) activeStep.value = Math.min(activeStep.value, 1) }
 const handleContainerChange = async () => { form.serialNumber = ''; activeStep.value = 0; await fetchUnregisteredDevices() }
