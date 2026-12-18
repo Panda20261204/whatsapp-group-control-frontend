@@ -2335,10 +2335,16 @@ const showTaskDetail = async (row) => {
     }
 
     try {
+      const taskId = detailTask.value.id
+      if (chatMode.value === 'device_task' && !listRefreshing.value) {
+        await fetchChatSessions(taskId)
+        if (!showDetailDialog.value || detailTask.value?.id !== taskId) return
+      }
+
       // ✅ 定时刷新也带上分页参数
       const detailParams = { page: 1, page_size: 20 }
       if (detailRegistrationDay.value) detailParams.registration_day = detailRegistrationDay.value
-      const res = await api.get(`/chat/tasks/${detailTask.value.id}`, { params: detailParams })
+      const res = await api.get(`/chat/tasks/${taskId}`, { params: detailParams })
       if (res.code === 0) {
         const candidateSet = new Set(detailRegistrationCandidates.value)
         sessions.value = detailRegistrationDay.value
