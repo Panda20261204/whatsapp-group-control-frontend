@@ -77,6 +77,13 @@
         <el-table-column label="任务状态" width="98">
           <template #default="{ row }"><el-tag :type="detailType(row.latest.status)">{{ detailLabel(row.latest.status) }}</el-tag></template>
         </el-table-column>
+        <el-table-column label="操作" width="126" fixed="right">
+          <template #default="{ row }">
+            <el-button link type="primary" :disabled="!canOpenScreen(row)"
+                       :title="canOpenScreen(row) ? '查看手机画面' : '设备开机后才能查看手机画面'"
+                       @click="openScreen(row)">查看画面</el-button>
+          </template>
+        </el-table-column>
       </el-table>
       <div class="pager"><el-pagination v-model:current-page="page" v-model:page-size="pageSize" :page-sizes="[10,20,50,100]" :total="total" layout="total, sizes, prev, pager, next, jumper" @size-change="fetchData(true)" @current-change="fetchData(true)" /></div>
     </el-card>
@@ -182,6 +189,33 @@ const reset = () => {
 }
 const refundStatusLabel = status => ({ pending: '待平台确认', requested: '已受理', expired: '未确认', skipped: '已跳过' }[status] || '—')
 const formatDetailTime = value => value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '—'
+const normalizeRuntimeStatus = status => String(status || '').trim().toLowerCase()
+const screenWindows = new Map()
+const canOpenScreen = row => {
+  const device = row?.latest
+  const deviceID = String(device?.deviceId || '')
+  return Boolean(deviceID && deviceID !== '000000000000000000000000' && normalizeRuntimeStatus(device?.deviceStatus) === 'online')
+}
+const openScreen = row => {
+  if (!canOpenScreen(row)) return
+  const device = row.latest
+  const deviceID = String(device.deviceId)
+  const existing = screenWindows.get(deviceID)
+  if (existing && !existing.closed) {
+    existing.focus()
+    return
+  }
+  screenWindows.delete(deviceID)
+  const href = router.resolve({ name: 'DeviceScreen', params: { id: deviceID }, query: { serial: device.deviceSerial || '' } }).href
+  const features = 'popup=yes,width=600,height=900,resizable=yes,scrollbars=yes,location=no,toolbar=no,menubar=no,status=no'
+  const opened = window.open(href, `geekws-screen-${deviceID}`, features)
+  if (!opened) {
+    ElMessage.warning('浏览器阻止了画面窗口，请允许本站弹出窗口后重试')
+    return
+  }
+  screenWindows.set(deviceID, opened)
+  opened.focus()
+}
 // Failed registrations must open on the result node.  Do not leave the
 // dialog on the previously selected/default preparation node when the row has
 // already reached a terminal failure state.
