@@ -1394,11 +1394,24 @@ const detailParticipantAccounts = computed(() => [...new Set(sessions.value.flat
 const detailStatusAccounts = computed(() => chatMode.value === 'device'
   ? (detailTask.value?.accounts || [])
   : (detailTask.value?.accounts || []))
+const deviceTaskWSStatusOrder = { normal: 1, muted: 2, banned: 3, appealing: 4, logout: 5, unregistered: 6, unknown: 7 }
+const sortDeviceTaskAccountsByWSStatus = (accounts) => [...accounts].sort((a, b) => {
+  const orderA = deviceTaskWSStatusOrder[getAccountStatus(a).status] ?? 99
+  const orderB = deviceTaskWSStatusOrder[getAccountStatus(b).status] ?? 99
+  if (orderA !== orderB) return orderA - orderB
+  return a.localeCompare(b)
+})
 const displayGroupedAccounts = computed(() => {
-  if (groupedAccounts.value.length > 0) return groupedAccounts.value
-  return detailStatusAccounts.value.length > 0
-    ? [{ groupName: chatMode.value === 'device' ? '符合当前注册天数' : '任务账号', accounts: detailStatusAccounts.value }]
-    : []
+  const groups = groupedAccounts.value.length > 0
+    ? groupedAccounts.value
+    : (detailStatusAccounts.value.length > 0
+      ? [{ groupName: chatMode.value === 'device' ? '符合当前注册天数' : '任务账号', accounts: detailStatusAccounts.value }]
+      : [])
+  if (chatMode.value !== 'device_task') return groups
+  return groups.map(group => ({
+    ...group,
+    accounts: sortDeviceTaskAccountsByWSStatus(group.accounts || [])
+  }))
 })
 
 // ============ 配对记录查询 ============
