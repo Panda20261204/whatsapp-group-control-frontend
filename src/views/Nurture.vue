@@ -790,6 +790,7 @@ import { Plus, Refresh } from '@element-plus/icons-vue'
 import { useRoute } from 'vue-router'
 import nurtureApi from '@/api/nurture'
 import api from '@/api'
+import { getErrorMessage } from '@/utils/errors'
 import dayjs from 'dayjs'
 
 const accountStatuses = ref({})
@@ -1285,7 +1286,7 @@ const handleCreate = async () => {
             fetchTasks()
         }
     } catch (error) {
-        ElMessage.error('创建失败: ' + (error.message || ''))
+        ElMessage.error(getErrorMessage(error, '创建失败'))
     } finally {
         creating.value = false
     }
@@ -1297,7 +1298,7 @@ const handleStart = async (row) => {
         const res = await nurtureApi.startTask(row.id)
         if (res.code === 0) { ElMessage.success('任务已启动'); fetchTasks() }
     } catch (error) {
-        if (error !== 'cancel') ElMessage.error('启动失败')
+        if (error !== 'cancel' && error !== 'close') ElMessage.error(getErrorMessage(error, '启动失败'))
     }
 }
 
@@ -1307,7 +1308,7 @@ const handlePause = async (row) => {
         const res = await nurtureApi.pauseTask(row.id)
         if (res.code === 0) { ElMessage.success('任务已暂停'); fetchTasks() }
     } catch (error) {
-        if (error !== 'cancel') ElMessage.error('暂停失败')
+        if (error !== 'cancel' && error !== 'close') ElMessage.error(getErrorMessage(error, '暂停失败'))
     }
 }
 
@@ -1317,7 +1318,7 @@ const handleResume = async (row) => {
         const res = await nurtureApi.resumeTask(row.id)
         if (res.code === 0) { ElMessage.success('任务已恢复'); fetchTasks() }
     } catch (error) {
-        if (error !== 'cancel') ElMessage.error('恢复失败')
+        if (error !== 'cancel' && error !== 'close') ElMessage.error(getErrorMessage(error, '恢复失败'))
     }
 }
 
@@ -1327,7 +1328,7 @@ const handleDelete = async (row) => {
         const res = await nurtureApi.deleteTask(row.id)
         if (res.code === 0) { ElMessage.success('删除成功'); fetchTasks() }
     } catch (error) {
-        if (error !== 'cancel') ElMessage.error('删除失败')
+        if (error !== 'cancel' && error !== 'close') ElMessage.error(getErrorMessage(error, '删除失败'))
     }
 }
 

@@ -21,7 +21,7 @@
             <button type="button" class="provider-title" :aria-expanded="isProviderExpanded(provider.name)" @click="toggleProvider(provider.name)"><span><el-icon><Connection /></el-icon>{{ provider.name }}<el-tag size="small" :type="providerStatusFor(provider.name).status === 'online' ? 'success' : 'danger'">平台{{ providerStatusFor(provider.name).status === 'online' ? '在线' : '离线' }}</el-tag></span><span class="provider-title-right"><b>{{ provider.containers.length }}</b><el-icon class="provider-toggle"><ArrowDown /></el-icon></span></button>
             <div v-show="isProviderExpanded(provider.name)" class="provider-containers">
               <button v-for="item in provider.containers" :key="item.name" class="group-item container-item" :class="{ active: deviceFilters.containerNumber === item.name }" @click="selectContainer(item.name)">
-            <span class="group-item-main"><el-icon><Folder /></el-icon><span><strong>{{ item.name }}</strong><small v-if="item.onlineLimit > 0" class="container-capacity">在线 {{ item.onlineCount }}/{{ item.onlineLimit }} · <b>容量 {{ item.count }}/{{ item.count + item.availableSlots }}</b></small><small v-else class="container-capacity"><b>容量 {{ item.count }}/{{ item.count + item.availableSlots }}</b></small><small class="container-capacity ws-status-counts">WS 状态 {{ formatWSStatusCounts(item.wsStatusCounts) }}</small><small class="container-capacity">最后同步 {{ item.updatedAt ? formatDateTime(item.updatedAt) : '-' }}</small></span></span>
+            <span class="group-item-main"><el-icon><Folder /></el-icon><span><strong>{{ item.name }}</strong><small class="container-capacity container-occupancy" :class="{ 'is-occupied': item.occupant }" :title="containerOccupancyTitle(item)">{{ containerOccupancyLabel(item) }}</small><small v-if="item.onlineLimit > 0" class="container-capacity">在线 {{ item.onlineCount }}/{{ item.onlineLimit }} · <b>容量 {{ item.count }}/{{ item.count + item.availableSlots }}</b></small><small v-else class="container-capacity"><b>容量 {{ item.count }}/{{ item.count + item.availableSlots }}</b></small><small class="container-capacity ws-status-counts">WS 状态 {{ formatWSStatusCounts(item.wsStatusCounts) }}</small><small class="container-capacity">最后同步 {{ item.updatedAt ? formatDateTime(item.updatedAt) : '-' }}</small></span></span>
             <span class="group-item-side"><el-button link size="small" title="创建设备" aria-label="创建设备" :disabled="createCapacity(item) <= 0" @click.stop="openCreateDevices(item)"><el-icon><Plus /></el-icon></el-button><el-button link size="small" title="编辑容器" aria-label="编辑容器" @click.stop="openEditContainer(item)"><el-icon><Edit /></el-icon></el-button><el-button link size="small" type="danger" title="删除空容器" aria-label="删除空容器" :disabled="item.count > 0" @click.stop="deleteContainer(item)"><el-icon><Delete /></el-icon></el-button></span>
               </button>
             </div>
@@ -187,6 +187,8 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowDown, Connection, Delete, DocumentCopy, Edit, Folder, MoreFilled, Plus, Refresh } from '@element-plus/icons-vue'
 import api from '@/api'
 import { copyToClipboard } from '@/utils/clipboard'
+import { containerOccupancyLabel, containerOccupancyTitle } from '@/utils/containerOccupancy'
+import { getErrorMessage } from '@/utils/errors'
 import TableColumnSettings from '@/components/TableColumnSettings.vue'
 
 const router = useRouter()
@@ -261,7 +263,9 @@ const containerGroups = computed(() => {
     proxyGroups: item.proxyGroups || [],
     onlineCount: Number(item.onlineCount || 0),
     onlineLimit: Number(item.onlineLimit || 0),
-    availableSlots: Number(item.availableSlots || 0)
+    availableSlots: Number(item.availableSlots || 0),
+    occupant: item.occupant || null,
+    occupancyLabel: item.occupancyLabel || ''
   }]))
   // 兼容旧服务端未返回 deviceCount 的情况；只在没有权威统计值时使用当前结果集兜底。
   devices.value.forEach(item => {
@@ -270,7 +274,7 @@ const containerGroups = computed(() => {
     if (group && !group.countAuthoritative) {
       group.count = (group.count || 0) + 1
     } else if (!group) {
-      groups.set(item.containerNumber, { name: item.containerNumber, provider: item.provider || '', count: 1, countAuthoritative: false, wsStatusCounts: {}, updatedAt: '', proxyGroups: [], onlineCount: 0, onlineLimit: 0, availableSlots: 0 })
+      groups.set(item.containerNumber, { name: item.containerNumber, provider: item.provider || '', count: 1, countAuthoritative: false, wsStatusCounts: {}, updatedAt: '', proxyGroups: [], onlineCount: 0, onlineLimit: 0, availableSlots: 0, occupant: null, occupancyLabel: '' })
     }
   })
   groups.forEach(group => { if (group.count == null) group.count = 0 })
@@ -373,14 +377,14 @@ const fetchProviderStatus = async () => { try { const res = await api.get('/clou
 const fetchDevices = async (silent = false) => { if (!silent) loading.value = true; try { const [res] = await Promise.all([api.get('/devices/list', { params: { ...deviceFilters, page: devicePage.value, page_size: devicePageSize.value } }), fetchProviderStatus()]); devices.value = res.data.data || []; deviceTotal.value = res.data.total || 0; await nextTick(); updateOperationColumnWidth() } catch (e) { if (!silent) ElMessage.error(e.message || '获取设备失败') } finally { if (!silent) loading.value = false } }
 const fetchContainers = async (silent = false) => { try { const res = await api.get('/containers/list'); containers.value = res.data || [] } catch (e) { if (!silent) ElMessage.error(e.message || '获取容器失败') } }
 const fetchProxyGroups = async () => { try { const res = await api.get('/proxies/groups'); proxyGroups.value = res.data || [] } catch (e) { ElMessage.error(e.message || '获取代理分组失败') } }
-const refreshCurrent = () => fetchDevices()
+const refreshCurrent = () => Promise.all([fetchDevices(), fetchContainers()])
 const selectContainer = value => { deviceFilters.containerNumber = value; devicePage.value = 1; fetchDevices() }
 const openCreateDevices = item => { createDeviceForm.containerNumber = item.containerNumber || item.name; createDeviceForm.availableSlots = Math.max(0, Number(item.availableSlots || 0)); createDeviceForm.createLimit = createCapacity(item); createDeviceForm.count = createDeviceForm.createLimit > 0 ? 1 : 0; createDeviceVisible.value = true }
 const createDevices = async () => { const count = Number(createDeviceForm.count); if (!createDeviceForm.containerNumber || count < 1 || count > createDeviceForm.createLimit) { ElMessage.warning(`创建数量必须在 1-${createDeviceForm.createLimit} 之间`); return } createDeviceLoading.value = true; try { const res = await api.post(`/containers/${encodeURIComponent(createDeviceForm.containerNumber)}/devices`, { count }); ElMessage.success(`已提交创建设备请求（${res.data?.count || count} 台）`); createDeviceVisible.value = false; await fetchContainers(); await fetchDevices() } catch (e) { ElMessage.error(e.message || '创建设备失败') } finally { createDeviceLoading.value = false } }
 const openEditContainer = async item => { const number = item.containerNumber || item.name; editingContainer.value = { ...item, containerNumber: number }; editForm.proxyGroup = item.proxyGroups?.[0] || containerByNumber(number)?.proxyGroups?.[0] || ''; await fetchProxyGroups(); editVisible.value = true }
 const updateContainer = async () => { if (!editingContainer.value?.containerNumber || !editForm.proxyGroup) { ElMessage.warning('请选择代理分组'); return } editLoading.value = true; try { const number = editingContainer.value.containerNumber; const res = await api.put(`/containers/${encodeURIComponent(number)}`, { proxyGroups: [editForm.proxyGroup] }); ElMessage.success(`容器 ${number} 已更新，已重新分配 ${res.data?.assigned || 0} 个账号代理`); editVisible.value = false; await fetchContainers(); await fetchDevices() } catch (e) { ElMessage.error(e.message || '更新容器失败') } finally { editLoading.value = false } }
 const deleteContainer = async item => { const number = item.containerNumber || item.name; if (item.count > 0) { ElMessage.warning(`容器 ${number} 仍有 ${item.count} 台云手机，不能删除`); return } try { await ElMessageBox.confirm(`确定删除空容器 ${number} 吗？此操作只删除容器配置，不会删除云手机。`, '删除容器', { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }); await api.delete(`/containers/${encodeURIComponent(number)}`); ElMessage.success(`容器 ${number} 已删除`); if (deviceFilters.containerNumber === number) deviceFilters.containerNumber = ''; await fetchContainers(); await fetchDevices() } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '删除容器失败') } }
-const togglePower = async row => { if (row.environmentStatus !== 'valid') { ElMessage.warning('环境检测未通过，只有环境有效的设备才能开关机'); return } try { await api.put(`/devices/${row.id}/power`, null, { params: { status: normalizeRuntimeStatus(row.deviceStatus) === 'online' ? 'offline' : 'online' } }); ElMessage.success('设备命令已发布'); fetchDevices() } catch (e) { ElMessage.error(e.message || '发布设备命令失败') } }
+const togglePower = async row => { if (row.environmentStatus !== 'valid') { ElMessage.warning('环境检测未通过，只有环境有效的设备才能开关机'); return } try { await api.put(`/devices/${row.id}/power`, null, { params: { status: normalizeRuntimeStatus(row.deviceStatus) === 'online' ? 'offline' : 'online' } }); ElMessage.success('设备命令已发布'); fetchDevices(); fetchContainers(true) } catch (e) { ElMessage.error(getErrorMessage(e, '发布设备命令失败')); fetchContainers(true) } }
 const canSendMessage = row => Boolean(row.wsNumber && normalizeRuntimeStatus(row.deviceStatus) === 'online' && normalizeRuntimeStatus(row.agentStatus) === 'online')
 const canWebLink = row => Boolean(normalizeRuntimeStatus(row.deviceStatus) === 'online' && row.environmentStatus === 'valid' && ['normal', 'registered'].includes(row.wsStatus) && row.wsNumber && row.webStatus !== 'linked')
 const webLinkDisabledReason = row => { if (normalizeRuntimeStatus(row.deviceStatus) !== 'online') return '设备必须处于开机状态'; if (row.environmentStatus !== 'valid') return '环境检测有效后才能网页关联'; if (!['normal', 'registered'].includes(row.wsStatus) || !row.wsNumber) return 'WS 状态必须为正常且已有 WS 号码'; return '' }
@@ -472,7 +476,7 @@ const fetchMatchRecords = async () => { if (!matchDevice.value) return; matchLoa
 const openMatchRecords = async row => { matchDevice.value = row; matchPage.value = 1; matchTotalMatches.value = 0; matchUniquePartners.value = 0; matchVisible.value = true; await fetchMatchRecords() }
 onMounted(async () => {
   countdownTimer = window.setInterval(() => { countdownNow.value = Date.now() }, 1000)
-  await Promise.all([refreshCurrent(), fetchContainers(), fetchProxyGroups()])
+  await Promise.all([refreshCurrent(), fetchProxyGroups()])
   silentRefreshTimer = window.setInterval(async () => {
     if (silentRefreshing.value || messageLoading.value || createDeviceLoading.value || editLoading.value) return
     silentRefreshing.value = true
@@ -524,6 +528,10 @@ onBeforeUnmount(() => { if (silentRefreshTimer) window.clearInterval(silentRefre
  .container-item .group-item-main > .el-icon { color:#8794aa; }
  .container-item.active .group-item-main > .el-icon { color:#3f7cff; }
  .container-capacity { margin-top:4px; line-height:18px; }
+ .container-capacity.container-occupancy { color:#909399; font-weight:600; }
+ .container-capacity.container-occupancy.is-occupied { color:#d97706; }
+ :global(.dark) .container-capacity.container-occupancy { color:#a3aab8; }
+ :global(.dark) .container-capacity.container-occupancy.is-occupied { color:#f0b75c; }
  .group-item .ws-status-counts { white-space:normal; overflow:visible; }
  .container-capacity b { color:#455676; }
  .group-item-side { top:10px; right:8px; padding:3px; border:1px solid #e7ebf3; border-radius:8px; background:#fafbfd; }

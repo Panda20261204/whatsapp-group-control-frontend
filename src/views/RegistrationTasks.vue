@@ -35,6 +35,8 @@
                        :label="containerOptionLabel(item.containerNumber)"
                        :value="item.containerNumber" />
           </el-select>
+          <el-alert v-if="occupiedEffectiveContainers.length" class="container-occupancy-alert" type="warning" :closable="false" show-icon
+            :title="`以下容器当前被占用：${occupiedContainersText(occupiedEffectiveContainers)}。注册任务创建后需等待容器释放才能启动。`" />
         </el-form-item>
         <el-form-item label="指定设备">
           <el-select v-model="selectedTaskDeviceIds" class="registration-device-select" multiple clearable filterable
@@ -53,7 +55,7 @@
           <el-form-item label="创建设备容器" required>
             <el-select v-model="autoCreateContainer" :disabled="createLoading || !effectiveTaskContainers.length" placeholder="请选择容器">
               <el-option v-for="item in effectiveTaskContainers" :key="item.containerNumber"
-                         :label="`${item.containerNumber}（剩余可创建 ${item.availableSlots || 0} 台）`"
+                         :label="`${item.containerNumber}（${containerOccupancyLabel(item)}，剩余可创建 ${item.availableSlots || 0} 台）`"
                          :value="item.containerNumber" />
             </el-select>
           </el-form-item>
@@ -146,6 +148,8 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Refresh } from '@element-plus/icons-vue'
 import api from '@/api'
+import { containerOccupancyLabel, occupiedContainersText } from '@/utils/containerOccupancy'
+import { getErrorMessage } from '@/utils/errors'
 import { canReuseRegistrationNumber } from '@/utils/registrationDevices'
 const tasks = ref([]); const selectedTasks = ref([]); const loading = ref(false); const page = ref(1); const pageSize = ref(20); const total = ref(0); const details = ref([]); const detailVisible = ref(false); const detailLoading = ref(false); const selectedDetail = ref(null); const detailStep = ref(0); let detailTimer
 const createVisible = ref(false); const createLoading = ref(false); const platforms = ref([]); const taskPlatform = ref(''); const taskCountry = ref(''); const countryOptions = ref([]); const countryOptionsLoading = ref(false); const selectedCountryId = ref(null); const selectedCountryKey = ref(''); const containers = ref([]); const selectedContainerNumbers = ref([]); const devicesByContainer = ref({}); const selectedTaskDeviceIds = ref([]); const taskDevicesLoading = ref(false); const dddOptions = ref([11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 24, 27, 28, 31, 32, 33, 34, 35, 37, 38, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 53, 54, 55, 61, 62, 63, 64, 65, 66, 67, 68, 69, 71, 73, 74, 75, 77, 79, 81, 82, 83, 84, 85, 86, 87, 88, 89, 91, 92, 93, 94, 95, 96, 97, 98, 99]); const taskDDD = ref([...dddOptions.value]); const dddSupported = ref(false); const dddPickerOpen = ref(false); const dddSearch = ref('')
@@ -167,6 +171,7 @@ const savingRetry = ref(false)
 const effectiveTaskContainers = computed(() => selectedContainerNumbers.value.length
   ? containers.value.filter(container => selectedContainerNumbers.value.includes(container.containerNumber))
   : containers.value)
+const occupiedEffectiveContainers = computed(() => effectiveTaskContainers.value.filter(container => container.occupant))
 const taskDevices = computed(() =>
   effectiveTaskContainers.value.flatMap(({ containerNumber }) => devicesByContainer.value[containerNumber] || []))
 const selectedTaskDevices = computed(() => taskDevices.value.filter(device => selectedTaskDeviceIds.value.includes(device.id)))
@@ -218,7 +223,8 @@ const containerOptionLabel = containerNumber => {
   const { registration, recovery } = candidatesForContainer(containerNumber)
   const total = registration.length + recovery.length
   const breakdown = registration.length && recovery.length ? `，新号 ${registration.length} / 找回 ${recovery.length}` : ''
-  return `${containerNumber}（可选 ${total} 台${breakdown}）`
+  const container = containers.value.find(item => item.containerNumber === containerNumber)
+  return `${containerNumber}（${containerOccupancyLabel(container)}，可选 ${total} 台${breakdown}）`
 }
 const registrationDevices = computed(() => selectedTaskDevices.value.length
   ? selectedTaskDevices.value
@@ -248,7 +254,7 @@ const targetCountHint = computed(() => {
 const filteredDDDOptions = computed(() => dddOptions.value.filter(item => String(item).includes(dddSearch.value.trim())))
 let refreshTimer
 const fetchTasks = async (showLoading = false) => { if (showLoading) loading.value = true; try { const res = await api.get('/registration/tasks', { params: { page: page.value, page_size: pageSize.value } }); tasks.value = res.data.data || []; total.value = res.data.total || 0 } catch (e) { if (showLoading) ElMessage.error(e.message || '获取任务失败') } finally { if (showLoading) loading.value = false } }
-const setTaskStatus = async (row, status) => { if (status === 'running' && taskStatus(row) === 'completed') { ElMessage.warning('已完成的任务不能重新启动'); return }; try { await api.put(`/registration/tasks/${row.id}/status`, null, { params: { status } }); ElMessage.success(status === 'running' ? '任务已启动' : '任务已暂停'); fetchTasks() } catch (e) { ElMessage.error(e.message || '更新任务状态失败') } }
+const setTaskStatus = async (row, status) => { if (status === 'running' && taskStatus(row) === 'completed') { ElMessage.warning('已完成的任务不能重新启动'); return }; try { await api.put(`/registration/tasks/${row.id}/status`, null, { params: { status } }); ElMessage.success(status === 'running' ? '任务已启动' : '任务已暂停'); fetchTasks() } catch (e) { ElMessage.error(getErrorMessage(e, '更新任务状态失败')) } }
 const deleteTask = async row => { try { await ElMessageBox.confirm('删除后任务及其注册明细不可恢复，是否继续？', '确认删除注册任务', { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }); await api.delete(`/registration/tasks/${row.id}`); ElMessage.success('注册任务已删除'); await fetchTasks() } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '删除注册任务失败') } }
 const deleteSelectedTasks = async () => {
   const deletable = selectedTasks.value.filter(row => ['completed', 'stopped'].includes(taskStatus(row)))
@@ -411,7 +417,10 @@ const createTask = async () => {
   }
   try {
     const autoCreateSummary = autoCreateTargetCount.value ? `（含自动创建 ${autoCreateTargetCount.value} 台）` : ''
-    await ElMessageBox.confirm(`${taskCountSummary.value}${autoCreateSummary}。确定创建任务吗？`, '新建注册任务')
+    const occupiedHint = occupiedEffectiveContainers.value.length
+      ? `\n\n注意：以下容器当前被占用：${occupiedContainersText(occupiedEffectiveContainers.value)}。任务创建后需等待容器释放才能启动。`
+      : ''
+    await ElMessageBox.confirm(`${taskCountSummary.value}${autoCreateSummary}。${occupiedHint}确定创建任务吗？`, '新建注册任务')
     const payload = {
       count,
       stepTimeoutMinutes: createStepTimeout.value,
@@ -439,7 +448,7 @@ const createTask = async () => {
     createVisible.value = false
     await fetchTasks(true)
   } catch (error) {
-    if (error !== 'cancel' && error !== 'close') ElMessage.error(error.message || '创建任务失败')
+    if (error !== 'cancel' && error !== 'close') ElMessage.error(getErrorMessage(error, '创建任务失败'))
   }
 }
 const taskFinished = row => Number(row.completed || 0)
@@ -472,6 +481,7 @@ onBeforeUnmount(() => { if (refreshTimer) window.clearInterval(refreshTimer); if
   border-radius: 8px;
   background: var(--el-fill-color-light);
 }
+.container-occupancy-alert { margin-top: 8px; }
 @media (max-width: 520px) {
   .registration-create-form :deep(.el-form-item) { display: block; }
   .registration-create-form :deep(.el-form-item__label) { display: block; width: auto !important; text-align: left; }

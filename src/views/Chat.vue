@@ -225,8 +225,10 @@
           </el-form-item>
           <el-form-item v-if="chatMode === 'device_task'" label="容器" required>
             <el-select v-model="createForm.containers" multiple filterable placeholder="选择容器" style="width:100%" size="large">
-              <el-option v-for="item in containers" :key="item.containerNumber" :value="item.containerNumber" :label="item.containerNumber" />
+              <el-option v-for="item in containers" :key="item.containerNumber" :value="item.containerNumber" :label="containerOptionLabel(item.containerNumber)" />
             </el-select>
+            <el-alert v-if="createSelectedOccupiedContainers.length" class="container-occupancy-alert" type="warning" :closable="false" show-icon
+              :title="`以下容器当前被占用：${occupiedContainersText(createSelectedOccupiedContainers)}。任务创建后需等待容器释放才能启动。`" />
           </el-form-item>
           <el-form-item v-if="chatMode === 'web'" label="账号分组" required>
             <el-select v-model="createForm.accountGroups" multiple placeholder="选择账号分组" style="width:100%" size="large">
@@ -942,9 +944,11 @@
     </el-dialog>
     <el-dialog v-model="showDeviceContainerEditor" title="编辑任务容器" width="560px" append-to-body>
       <el-select v-model="editedDeviceContainers" multiple filterable placeholder="请选择至少一个容器" style="width: 100%">
-        <el-option v-for="number in deviceContainerOptions" :key="number" :value="number" :label="number" />
+        <el-option v-for="number in deviceContainerOptions" :key="number" :value="number" :label="containerOptionLabel(number)" />
       </el-select>
-      <p>运行中保存后，下次调度将同步账号。因移除容器而退出任务的账号，其活跃匹配会结束。</p>
+      <el-alert v-if="editOccupiedContainers.length" class="container-occupancy-alert" type="warning" :closable="false" show-icon
+        :title="`以下容器当前被占用：${occupiedContainersText(editOccupiedContainers)}。恢复任务前需等待容器释放。`" />
+      <p>请先暂停任务再修改容器，保存后恢复任务时生效。因移除容器而退出任务的账号，其活跃匹配会结束。</p>
       <template #footer>
         <el-button @click="showDeviceContainerEditor = false">取消</el-button>
         <el-button type="primary" :disabled="editedDeviceContainers.length === 0" :loading="savingDeviceContainers" @click="saveDeviceContainers">保存</el-button>
@@ -1028,6 +1032,8 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Refresh, Search, Timer } from '@element-plus/icons-vue'
 import api from '@/api'
 import DeviceChatQuotaTable from '@/components/DeviceChatQuotaTable.vue'
+import { containerOccupancyLabel, occupiedContainersText } from '@/utils/containerOccupancy'
+import { getErrorMessage } from '@/utils/errors'
 import dayjs from 'dayjs'
 import { useRoute } from 'vue-router'
 const route = useRoute()
@@ -1036,10 +1042,18 @@ const showDeviceContainerEditor = ref(false)
 const editedDeviceContainers = ref([])
 const editingDeviceContainerTaskId = ref('')
 const savingDeviceContainers = ref(false)
+const containerByNumber = number => containers.value.find(item => item.containerNumber === number)
+const containerOptionLabel = number => {
+  const container = containerByNumber(number)
+  return container ? `${number}（${containerOccupancyLabel(container)}）` : number
+}
 const deviceContainerOptions = computed(() => [...new Set([
   ...(detailTask.value?.containers || []),
   ...containers.value.map(item => item.containerNumber)
 ])])
+const editOccupiedContainers = computed(() => editedDeviceContainers.value
+  .map(containerByNumber)
+  .filter(item => item?.occupant))
 const openDeviceContainerEditor = async () => {
   const task = detailTask.value
   if (!task) return
@@ -1560,6 +1574,9 @@ const createForm = reactive({
   groupCooldowns: {}, // ✅ 新增
   dailyConfigs: []
 })
+const createSelectedOccupiedContainers = computed(() => (createForm.containers || [])
+  .map(containerByNumber)
+  .filter(item => item?.occupant))
 
 const makeDefaultDailyConfigs = () => Array.from({ length: 30 }, (_, index) => ({
   day: index + 1,
@@ -2136,6 +2153,18 @@ const handleCreate = async () => {
     return
   }
 
+  if (chatMode.value === 'device_task' && createSelectedOccupiedContainers.value.length) {
+    try {
+      await ElMessageBox.confirm(
+        `以下容器当前被占用：${occupiedContainersText(createSelectedOccupiedContainers.value)}。任务创建后需等待容器释放才能启动，是否继续创建？`,
+        '容器占用提示',
+        { type: 'warning', confirmButtonText: '继续创建', cancelButtonText: '取消' }
+      )
+    } catch {
+      return
+    }
+  }
+
   creating.value = true
   try {
     const res = await api.post('/chat/tasks', {
@@ -2159,7 +2188,7 @@ const handleCreate = async () => {
       fetchTasks()
     }
   } catch (error) {
-    ElMessage.error('创建失败: ' + (error.message || ''))
+    ElMessage.error(getErrorMessage(error, '创建失败'))
   } finally {
     creating.value = false
   }
@@ -2172,7 +2201,7 @@ const handleStart = async (row) => {
     const res = await api.post(`/chat/tasks/${row.id}/start`)
     if (res.code === 0) { ElMessage.success('任务已启动'); fetchTasks() }
   } catch (error) {
-    if (error !== 'cancel') ElMessage.error('启动失败')
+    if (error !== 'cancel' && error !== 'close') ElMessage.error(getErrorMessage(error, '启动失败'))
   }
 }
 
@@ -2182,7 +2211,7 @@ const handlePause = async (row) => {
     const res = await api.post(`/chat/tasks/${row.id}/pause`)
     if (res.code === 0) { ElMessage.success('任务已暂停'); fetchTasks() }
   } catch (error) {
-    if (error !== 'cancel') ElMessage.error('暂停失败')
+    if (error !== 'cancel' && error !== 'close') ElMessage.error(getErrorMessage(error, '暂停失败'))
   }
 }
 
@@ -2192,7 +2221,7 @@ const handleResume = async (row) => {
     const res = await api.post(`/chat/tasks/${row.id}/resume`)
     if (res.code === 0) { ElMessage.success('任务已恢复'); fetchTasks() }
   } catch (error) {
-    if (error !== 'cancel') ElMessage.error('恢复失败')
+    if (error !== 'cancel' && error !== 'close') ElMessage.error(getErrorMessage(error, '恢复失败'))
   }
 }
 
@@ -2202,7 +2231,7 @@ const handleStop = async (row) => {
     const res = await api.post(`/chat/tasks/${row.id}/stop`)
     if (res.code === 0) { ElMessage.success('任务已停止'); fetchTasks() }
   } catch (error) {
-    if (error !== 'cancel') ElMessage.error('停止失败')
+    if (error !== 'cancel' && error !== 'close') ElMessage.error(getErrorMessage(error, '停止失败'))
   }
 }
 
@@ -2212,7 +2241,7 @@ const handleDelete = async (row) => {
     const res = await api.delete(`/chat/tasks/${row.id}`)
     if (res.code === 0) { ElMessage.success('删除成功'); fetchTasks() }
   } catch (error) {
-    if (error !== 'cancel') ElMessage.error('删除失败')
+    if (error !== 'cancel' && error !== 'close') ElMessage.error(getErrorMessage(error, '删除失败'))
   }
 }
 
@@ -2972,4 +3001,5 @@ onBeforeUnmount(() => {
 .device-chat-state-dot.state-matching { background: var(--el-color-primary, #409eff); }
 .device-chat-state-dot.state-waiting { background: var(--el-color-success, #67c23a); }
 .device-chat-state-legend .device-chat-state-dot { margin-right: 0; }
+.container-occupancy-alert { margin-top: 8px; }
 </style>
