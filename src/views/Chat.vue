@@ -740,7 +740,7 @@
 
           <!-- 查不到 -->
           <div v-else-if="pairSearchDone" style="color:#999;font-size:13px;padding:4px 0;">
-            该号码在任务里没有配对记录
+            {{ pairSearchMissMessage || '该号码在任务里没有配对记录' }}
           </div>
         </div>
 
@@ -1432,6 +1432,7 @@ const displayGroupedAccounts = computed(() => {
 const pairSearchAccount = ref('')
 const pairSearchResult = ref(null)
 const pairSearchDone = ref(false)
+const pairSearchMissMessage = ref('')
 
 // ============ 修改会话上限 ============
 const showEditMaxPairsDialog = ref(false)
@@ -1669,6 +1670,7 @@ const formatTime = (time) => {
 }
 
 // ✅ 新增：前端自动拼接号码和分组
+const normalizeAccount = value => String(value || '').trim().replace(/[\s+\-()]/g, '')
 const formatAccount = (acc) => {
   if (!acc) return ''
   const found = allAccounts.value.find(a => a.account === acc)
@@ -1755,8 +1757,9 @@ const getCurrentRound = (session) => {
 const searchPairRecord = () => {
   pairSearchDone.value = false
   pairSearchResult.value = null
+  pairSearchMissMessage.value = ''
 
-  const acc = (pairSearchAccount.value || '').trim()
+  const acc = normalizeAccount(pairSearchAccount.value)
   if (!acc) {
     ElMessage.warning('请输入号码')
     return
@@ -1766,10 +1769,31 @@ const searchPairRecord = () => {
 
   const pairs = detailTask.value.accountPairs || {}
   const pairCount = detailTask.value.pairCount || {}
-  const pairedWith = pairs[acc]
+  const partnerSet = new Set()
+  for (const [account, peers] of Object.entries(pairs)) {
+    const normalizedAccount = normalizeAccount(account)
+    if (normalizedAccount === acc) {
+      for (const peer of peers || []) {
+        const normalizedPeer = normalizeAccount(peer)
+        if (normalizedPeer) partnerSet.add(normalizedPeer)
+      }
+    }
+    for (const peer of peers || []) {
+      if (normalizeAccount(peer) === acc) {
+        const normalizedPeer = normalizeAccount(account)
+        if (normalizedPeer) partnerSet.add(normalizedPeer)
+      }
+    }
+  }
+  for (const key of Object.keys(pairCount)) {
+    const [accountA, accountB] = String(key).split('|').map(normalizeAccount)
+    if (accountA === acc && accountB) partnerSet.add(accountB)
+    if (accountB === acc && accountA) partnerSet.add(accountA)
+  }
+  partnerSet.delete(acc)
 
-  if (pairedWith && pairedWith.length > 0) {
-    const list = pairedWith.map(other => {
+  if (partnerSet.size > 0) {
+    const list = [...partnerSet].map(other => {
       const key = acc < other ? `${acc}|${other}` : `${other}|${acc}`
       return {
         account: other,
@@ -1784,6 +1808,8 @@ const searchPairRecord = () => {
     }
   } else {
     pairSearchDone.value = true
+    const accountInTask = (detailTask.value.accounts || []).some(account => normalizeAccount(account) === acc)
+    pairSearchMissMessage.value = accountInTask ? '该号码在任务里没有配对记录' : '该号码不在当前任务的账号列表里'
   }
 }
 
@@ -1791,6 +1817,7 @@ const clearPairSearch = () => {
   pairSearchAccount.value = ''
   pairSearchResult.value = null
   pairSearchDone.value = false
+  pairSearchMissMessage.value = ''
 }
 
 // ============ 修改会话上限 ============
