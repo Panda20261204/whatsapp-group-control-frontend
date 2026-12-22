@@ -152,14 +152,11 @@ const fetchData = async (showLoading = false) => {
   if (showLoading) loading.value = true
   try {
     const taskID = route.params.id
-    const [taskRes, detailRes] = await Promise.all([
-      api.get('/registration/tasks', { params: { page: 1, page_size: 100 } }),
-      api.get(`/registration/tasks/${taskID}/details`, {
-        params: { ...appliedFilters, page: page.value, page_size: pageSize.value, group_by: 'device_serial' }
-      })
-    ])
+    const detailRes = await api.get(`/registration/tasks/${taskID}/details`, {
+      params: { ...appliedFilters, page: page.value, page_size: pageSize.value, group_by: 'device_serial' }
+    })
     if (request !== requestVersion) return
-    task.value = (taskRes.data.data || []).find(item => String(item.id) === String(taskID)) || { id: taskID }
+    task.value = detailRes.data.task || { id: taskID }
     const serverNow = Date.parse(detailRes.data.serverTime)
     if (Number.isFinite(serverNow)) serverClockOffset.value = serverNow - Date.now()
     deviceGroups.value = detailRes.data.data || []

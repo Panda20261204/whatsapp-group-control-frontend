@@ -1,6 +1,6 @@
 <template>
   <div class="tasks-page">
-    <el-card class="page-card"><div class="page-toolbar"><div><h3>真机注册任务</h3><p>从已选择的容器中分配环境有效的云手机。未注册设备可注册新号；登出或申诉满 24 小时的设备可复用原 WS 号码</p></div><div class="toolbar-actions"><el-button @click="$router.push('/registration-tasks/test')">流程测试</el-button><el-button type="primary" @click="openCreateTask"><el-icon><Plus /></el-icon>新建任务</el-button><el-button @click="fetchTasks"><el-icon><Refresh /></el-icon>刷新</el-button></div></div></el-card>
+    <el-card class="page-card"><div class="page-toolbar"><div><h3>真机注册任务</h3><p>从已选择的容器中分配环境有效的云手机。未注册设备可注册新号；仅 RentWS 支持登出或申诉满 24 小时的设备复用原 WS 号码</p></div><div class="toolbar-actions"><el-button @click="$router.push('/registration-tasks/test')">流程测试</el-button><el-button type="primary" @click="openCreateTask"><el-icon><Plus /></el-icon>新建任务</el-button><el-button @click="fetchTasks"><el-icon><Refresh /></el-icon>刷新</el-button></div></div></el-card>
     <el-card>
       <div class="batch-toolbar"><el-button type="danger" plain :disabled="!selectedTasks.length" @click="deleteSelectedTasks">批量删除</el-button><span v-if="selectedTasks.length" class="batch-hint">已选择 {{ selectedTasks.length }} 个任务</span></div>
       <el-table :data="tasks" v-loading="loading" @selection-change="selectedTasks = $event">
@@ -45,7 +45,7 @@
             <el-option v-for="item in taskDevices" :key="item.id" :value="item.id"
                        :label="`${item.containerNumber} / ${item.serialNumber}（${wsStatusLabel(item.wsStatus)}）`" />
           </el-select>
-          <div class="form-tip">可跨容器选择新号注册和老号找回设备。</div>
+          <div class="form-tip">可跨容器选择设备；仅 RentWS 支持新号注册和老号找回混选。</div>
         </el-form-item>
         <el-form-item label="自动创建设备">
           <el-checkbox v-model="autoCreateEnabled" :disabled="createLoading" @change="handleAutoCreateChange">自动创建新设备</el-checkbox>
@@ -154,6 +154,7 @@ import { canReuseRegistrationNumber } from '@/utils/registrationDevices'
 const tasks = ref([]); const selectedTasks = ref([]); const loading = ref(false); const page = ref(1); const pageSize = ref(20); const total = ref(0); const details = ref([]); const detailVisible = ref(false); const detailLoading = ref(false); const selectedDetail = ref(null); const detailStep = ref(0); let detailTimer
 const createVisible = ref(false); const createLoading = ref(false); const platforms = ref([]); const taskPlatform = ref(''); const taskCountry = ref(''); const countryOptions = ref([]); const countryOptionsLoading = ref(false); const selectedCountryId = ref(null); const selectedCountryKey = ref(''); const containers = ref([]); const selectedContainerNumbers = ref([]); const devicesByContainer = ref({}); const selectedTaskDeviceIds = ref([]); const taskDevicesLoading = ref(false); const dddOptions = ref([11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 24, 27, 28, 31, 32, 33, 34, 35, 37, 38, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 53, 54, 55, 61, 62, 63, 64, 65, 66, 67, 68, 69, 71, 73, 74, 75, 77, 79, 81, 82, 83, 84, 85, 86, 87, 88, 89, 91, 92, 93, 94, 95, 96, 97, 98, 99]); const taskDDD = ref([...dddOptions.value]); const dddSupported = ref(false); const dddPickerOpen = ref(false); const dddSearch = ref('')
 const taskOperator = ref('any')
+const isRecoveryPlatform = computed(() => taskPlatform.value === 'rentws')
 const defaultNumberAttemptLimit = 5
 const createNumberAttemptLimit = ref(defaultNumberAttemptLimit)
 const autoCreateEnabled = ref(false)
@@ -173,7 +174,9 @@ const effectiveTaskContainers = computed(() => selectedContainerNumbers.value.le
   : containers.value)
 const occupiedEffectiveContainers = computed(() => effectiveTaskContainers.value.filter(container => container.occupant))
 const taskDevices = computed(() =>
-  effectiveTaskContainers.value.flatMap(({ containerNumber }) => devicesByContainer.value[containerNumber] || []))
+  effectiveTaskContainers.value
+    .flatMap(({ containerNumber }) => devicesByContainer.value[containerNumber] || [])
+    .filter(device => isRegistrationCandidate(device)))
 const selectedTaskDevices = computed(() => taskDevices.value.filter(device => selectedTaskDeviceIds.value.includes(device.id)))
 
 const openEditRetry = row => {
@@ -216,7 +219,7 @@ const candidatesForContainer = containerNumber => {
   const devices = devicesByContainer.value[containerNumber] || []
   return {
     registration: devices.filter(device => String(device.wsStatus || '').trim().toLowerCase() === 'unregistered'),
-    recovery: devices.filter(device => canReuseRegistrationNumber(device))
+    recovery: isRecoveryPlatform.value ? devices.filter(device => canReuseRegistrationNumber(device)) : []
   }
 }
 const containerOptionLabel = containerNumber => {
@@ -315,6 +318,8 @@ const refreshDDD = async () => {
   selectedCountryKey.value = ''
   taskCountry.value = ''
   taskOperator.value = 'any'
+  const eligibleIDs = new Set(taskDevices.value.map(device => device.id))
+  selectedTaskDeviceIds.value = selectedTaskDeviceIds.value.filter(id => eligibleIDs.has(id))
   countryOptions.value = []
   countryOptionsLoading.value = false
   if (platformCode === 'rentws') return
@@ -333,10 +338,15 @@ const refreshDDD = async () => {
     if (platformCode === taskPlatform.value) countryOptionsLoading.value = false
   }
 }
-const isRegistrationCandidate = device => {
+function isRegistrationLoadCandidate(device) {
   const status = String(device.wsStatus || '').trim().toLowerCase()
   return String(device.environmentStatus || '').trim().toLowerCase() === 'valid' &&
     (status === 'unregistered' || canReuseRegistrationNumber(device))
+}
+function isRegistrationCandidate(device) {
+  if (!isRegistrationLoadCandidate(device)) return false
+  const status = String(device.wsStatus || '').trim().toLowerCase()
+  return status === 'unregistered' || isRecoveryPlatform.value
 }
 const fetchContainerCandidates = async containerNumber => {
   const pageSize = 1000
@@ -345,7 +355,7 @@ const fetchContainerCandidates = async containerNumber => {
     const res = await api.get('/devices/list', { params: { containerNumber, page, page_size: pageSize } })
     const devices = res.data?.data || []
     for (const device of devices) {
-      if (isRegistrationCandidate(device)) candidates.set(device.id, device)
+      if (isRegistrationLoadCandidate(device)) candidates.set(device.id, device)
     }
     if (devices.length < pageSize || page * pageSize >= res.data?.total) break
   }

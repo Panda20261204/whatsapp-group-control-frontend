@@ -2,14 +2,14 @@
   <div class="flow-page">
     <el-card class="page-card">
       <div class="page-toolbar">
-        <div><h3>注册流程测试</h3><p>按注册协议模拟云手机与本平台之间的完整交互流程</p></div>
+        <div><h3>注册流程测试</h3><p>按注册协议模拟云手机与本平台之间的完整交互流程；老号找回仅支持 RentWS</p></div>
         <div class="toolbar-actions"><el-button @click="$router.push('/registration-tasks')">返回注册任务</el-button><el-button :disabled="starting || polling || stopping" @click="resetFlow">重置流程</el-button></div>
       </div>
     </el-card>
 
     <el-card class="page-card">
       <el-form :model="form" label-width="100px" inline>
-        <el-form-item label="任务类型" required><el-select v-model="form.taskType" style="width:180px" @change="handleTaskTypeChange"><el-option label="新号注册" value="new_registration" /><el-option label="老号找回" value="account_recovery" /></el-select></el-form-item>
+        <el-form-item label="任务类型" required><el-select v-model="form.taskType" style="width:180px" @change="handleTaskTypeChange"><el-option label="新号注册" value="new_registration" /><el-option label="老号找回" value="account_recovery" :disabled="!isRecoveryPlatform" /></el-select></el-form-item>
         <el-form-item label="云手机平台" required><el-select v-model="form.provider" placeholder="先选择云手机平台" style="width:180px" :loading="containersLoading" @change="handleProviderChange"><el-option v-for="item in cloudphoneProviders" :key="item" :label="item" :value="item" /></el-select></el-form-item>
         <el-form-item label="容器编号" required><el-select v-model="form.containerNumber" placeholder="选择容器" style="width:180px" :loading="containersLoading" :disabled="!form.provider" @change="handleContainerChange"><el-option v-for="item in filteredContainers" :key="item.containerNumber" :label="item.containerNumber" :value="item.containerNumber" /></el-select></el-form-item>
         <el-form-item label="注册平台"><el-select v-model="form.platform" style="width:180px" :loading="registrationPlatformsLoading" @change="handleRegistrationPlatformChange"><el-option v-for="item in registrationPlatforms" :key="item.code" :label="item.name" :value="item.code" /></el-select></el-form-item>
@@ -70,6 +70,7 @@ import api from '@/api'
 import { canReuseRegistrationNumber } from '@/utils/registrationDevices'
 
 const form = reactive({ taskType: 'new_registration', platform: 'rentws', countryId: null, operator: 'any', provider: '', containerNumber: '', serialNumber: '', phoneNumber: '', otp: '' })
+const isRecoveryPlatform = computed(() => form.platform === 'rentws')
 // 升级缓存版本，避免旧版流程状态（尤其是失效 taskId）阻塞真实测试。
 const flowCacheKey = 'registration-flow-test-cache-v2'
 const containers = ref([])
@@ -202,7 +203,16 @@ const countryDisplayName = item => {
 }
 const handleTestCountryChange = () => { form.operator = 'any' }
 const loadPlatformCountries = async () => { platformCountriesLoading.value = true; const platform = form.platform; try { const res = await api.get(`/system/registration-platforms/${platform}/options`); if (platform !== form.platform) return; platformCountries.value = res.data || []; if (!platformCountries.value.some(item => item.id === form.countryId)) { form.countryId = null; form.operator = 'any' } } catch (e) { if (platform === form.platform) ElMessage.error(e.message || '获取注册平台国家列表失败') } finally { if (platform === form.platform) platformCountriesLoading.value = false } }
-const handleRegistrationPlatformChange = async () => { form.countryId = null; form.operator = 'any'; platformCountries.value = []; if (platformNeedsCountry.value) await loadPlatformCountries(); if (!form.phoneNumber) activeStep.value = Math.min(activeStep.value, 1) }
+const normalizeRecoveryTaskType = () => {
+  if (isRecoveryPlatform.value || form.taskType !== 'account_recovery') return false
+  form.taskType = 'new_registration'
+  form.serialNumber = ''
+  form.phoneNumber = ''
+  form.otp = ''
+  activeStep.value = 0
+  return true
+}
+const handleRegistrationPlatformChange = async () => { form.countryId = null; form.operator = 'any'; platformCountries.value = []; if (normalizeRecoveryTaskType()) await fetchUnregisteredDevices(); if (platformNeedsCountry.value) await loadPlatformCountries(); if (!form.phoneNumber) activeStep.value = Math.min(activeStep.value, 1) }
 const handleContainerChange = async () => { form.serialNumber = ''; activeStep.value = 0; await fetchUnregisteredDevices() }
 const handleTaskTypeChange = async () => { form.serialNumber = ''; form.phoneNumber = ''; form.otp = ''; activeStep.value = form.taskType === 'account_recovery' ? 2 : 0; await fetchUnregisteredDevices() }
 const handleSerialChange = value => { if (value && selectedContainer.value?.provider) activeStep.value = form.taskType === 'account_recovery' ? 2 : (form.phoneNumber ? 0 : 1) }
@@ -336,6 +346,7 @@ const restoreFlow = () => {
     const cached = JSON.parse(localStorage.getItem(flowCacheKey) || 'null')
     if (!cached) return
     Object.assign(form, cached.form || {})
+    normalizeRecoveryTaskType()
     sessionId.value = cached.sessionId || ''
     activeStep.value = Number.isInteger(cached.activeStep) ? Math.min(cached.activeStep, steps.length - 1) : 0
     logs.value = Array.isArray(cached.logs) ? cached.logs : []
@@ -362,7 +373,7 @@ onMounted(async () => {
   restoreFlow()
   await pollDetails(true)
   registrationPlatformsLoading.value = true
-  try { const res = await api.get('/system/registration-platforms'); registrationPlatforms.value = (res.data || []).filter(item => item.enabled); if (!registrationPlatforms.value.some(item => item.code === form.platform)) form.platform = registrationPlatforms.value[0]?.code || 'rentws'; if (platformNeedsCountry.value) await loadPlatformCountries() } catch (e) { ElMessage.error(e.message || '获取平台注册配置失败') } finally { registrationPlatformsLoading.value = false }
+  try { const res = await api.get('/system/registration-platforms'); registrationPlatforms.value = (res.data || []).filter(item => item.enabled); if (!registrationPlatforms.value.some(item => item.code === form.platform)) form.platform = registrationPlatforms.value[0]?.code || 'rentws'; normalizeRecoveryTaskType(); if (platformNeedsCountry.value) await loadPlatformCountries() } catch (e) { ElMessage.error(e.message || '获取平台注册配置失败') } finally { registrationPlatformsLoading.value = false }
   await fetchContainers()
   if (form.containerNumber) await fetchUnregisteredDevices()
   // 静默刷新只同步容器和设备状态，不自动推进当前手动流程步骤。
