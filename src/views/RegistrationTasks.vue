@@ -66,7 +66,9 @@
           </el-form-item>
         </template>
         <el-form-item label="目标成功数" class="registration-target" required>
-          <el-input class="registration-target-count" :model-value="targetCount" readonly />
+          <el-input-number v-model="targetCount" class="registration-target-count"
+                           :min="minTargetCount" :max="maxTargetCount" :precision="0" :controls="false"
+                           :disabled="createLoading || !maxTargetCount" />
           <span class="field-unit">台</span>
           <div class="form-tip">{{ targetCountHint }}</div>
         </el-form-item>
@@ -232,13 +234,40 @@ const containerOptionLabel = containerNumber => {
 const registrationDevices = computed(() => selectedTaskDevices.value.length
   ? selectedTaskDevices.value
   : taskDevices.value.filter(device => isRegistrationCandidate(device)))
-const recoveryCount = computed(() => registrationDevices.value.filter(device => canReuseRegistrationNumber(device)).length)
 const autoCreateTargetCount = computed(() => autoCreateEnabled.value ? Math.max(0, Number(autoCreateCount.value) || 0) : 0)
 const autoCreateAvailableSlots = computed(() => {
   const container = effectiveTaskContainers.value.find(item => item.containerNumber === autoCreateContainer.value)
   return Math.max(0, Number(container?.availableSlots) || 0)
 })
-const targetCount = computed(() => registrationDevices.value.length + autoCreateTargetCount.value)
+const maxTargetCount = computed(() => registrationDevices.value.length + autoCreateTargetCount.value)
+const minTargetCount = computed(() => {
+  const autoCount = autoCreateTargetCount.value
+  if (selectedTaskDevices.value.length) return selectedTaskDevices.value.length + autoCount
+  if (autoCount > 0) return autoCount
+  return maxTargetCount.value > 0 ? 1 : 0
+})
+const targetCountEdited = ref(false)
+const targetCountInput = ref(0)
+const targetCount = computed({
+  get() {
+    if (!targetCountEdited.value) return maxTargetCount.value
+    const value = Number(targetCountInput.value)
+    if (!Number.isFinite(value)) return minTargetCount.value
+    return Math.min(maxTargetCount.value, Math.max(minTargetCount.value, Math.trunc(value)))
+  },
+  set(value) {
+    targetCountEdited.value = true
+    const numeric = Number(value)
+    targetCountInput.value = Number.isFinite(numeric)
+      ? Math.min(maxTargetCount.value, Math.max(minTargetCount.value, Math.trunc(numeric)))
+      : minTargetCount.value
+  }
+})
+const targetDeviceCount = computed(() => Math.max(0, Math.min(registrationDevices.value.length, targetCount.value - autoCreateTargetCount.value)))
+const effectiveRegistrationDevices = computed(() => selectedTaskDevices.value.length
+  ? selectedTaskDevices.value
+  : registrationDevices.value.slice(0, targetDeviceCount.value))
+const recoveryCount = computed(() => effectiveRegistrationDevices.value.filter(device => canReuseRegistrationNumber(device)).length)
 const newRegistrationCount = computed(() => targetCount.value - recoveryCount.value)
 const isRecoverySelection = computed(() => recoveryCount.value > 0 && newRegistrationCount.value === 0)
 const taskCountSummary = computed(() => [
@@ -246,12 +275,13 @@ const taskCountSummary = computed(() => [
   recoveryCount.value ? `老号找回 ${recoveryCount.value} 台` : ''
 ].filter(Boolean).join('，'))
 const targetCountHint = computed(() => {
-  if (!targetCount.value) return '当前范围内没有可自动分配的设备，且未设置自动创建数量。'
+  if (!maxTargetCount.value) return '当前范围内没有可自动分配的设备，且未设置自动创建数量。'
   const parts = []
-  if (registrationDevices.value.length) {
-    parts.push(selectedTaskDevices.value.length ? `已指定 ${registrationDevices.value.length} 台` : `自动分配现有 ${registrationDevices.value.length} 台`)
+  if (targetDeviceCount.value) {
+    parts.push(selectedTaskDevices.value.length ? `已指定 ${targetDeviceCount.value} 台` : `从符合条件的设备中分配 ${targetDeviceCount.value} 台`)
   }
   if (autoCreateTargetCount.value) parts.push(`自动创建 ${autoCreateTargetCount.value} 台`)
+  parts.push(`当前条件下最多 ${maxTargetCount.value} 台`)
   return `${parts.join('，')}，${taskCountSummary.value}。`
 })
 const filteredDDDOptions = computed(() => dddOptions.value.filter(item => String(item).includes(dddSearch.value.trim())))
@@ -391,7 +421,7 @@ const handleAutoCreateChange = enabled => {
   if (!autoCreateContainer.value) autoCreateContainer.value = effectiveTaskContainers.value[0]?.containerNumber || ''
   if (!Number.isInteger(autoCreateCount.value) || autoCreateCount.value < 1) autoCreateCount.value = 1
 }
-const openCreateTask = async () => { createStepTimeout.value = 3; createRetryOnFailure.value = true; createNumberAttemptLimit.value = defaultNumberAttemptLimit; autoCreateEnabled.value = false; autoCreateContainer.value = ''; autoCreateCount.value = 1; taskOperator.value = 'any'; createVisible.value = true; createLoading.value = true; platforms.value = []; taskPlatform.value = ''; taskCountry.value = ''; countryOptions.value = []; selectedCountryId.value = null; selectedCountryKey.value = ''; selectedContainerNumbers.value = []; devicesByContainer.value = {}; selectedTaskDeviceIds.value = []; taskDDD.value = [...dddOptions.value]; dddSupported.value = false; dddPickerOpen.value = false; dddSearch.value = ''; try { const [platformRes, containerRes] = await Promise.all([api.get('/system/registration-platforms'), api.get('/containers/list')]); platforms.value = (platformRes.data || []).filter(item => item.enabled); containers.value = containerRes.data || []; taskPlatform.value = platforms.value[0]?.code || ''; if (taskPlatform.value) await refreshDDD(); await loadTaskDevices() } catch (e) { ElMessage.error(e.message || '获取平台注册配置失败') } finally { createLoading.value = false } }
+const openCreateTask = async () => { createStepTimeout.value = 3; createRetryOnFailure.value = true; createNumberAttemptLimit.value = defaultNumberAttemptLimit; autoCreateEnabled.value = false; autoCreateContainer.value = ''; autoCreateCount.value = 1; targetCountEdited.value = false; targetCountInput.value = 0; taskOperator.value = 'any'; createVisible.value = true; createLoading.value = true; platforms.value = []; taskPlatform.value = ''; taskCountry.value = ''; countryOptions.value = []; selectedCountryId.value = null; selectedCountryKey.value = ''; selectedContainerNumbers.value = []; devicesByContainer.value = {}; selectedTaskDeviceIds.value = []; taskDDD.value = [...dddOptions.value]; dddSupported.value = false; dddPickerOpen.value = false; dddSearch.value = ''; try { const [platformRes, containerRes] = await Promise.all([api.get('/system/registration-platforms'), api.get('/containers/list')]); platforms.value = (platformRes.data || []).filter(item => item.enabled); containers.value = containerRes.data || []; taskPlatform.value = platforms.value[0]?.code || ''; if (taskPlatform.value) await refreshDDD(); await loadTaskDevices() } catch (e) { ElMessage.error(e.message || '获取平台注册配置失败') } finally { createLoading.value = false } }
 const createTask = async () => {
   if (!isRecoverySelection.value && createRetryOnFailure.value && (!Number.isInteger(createNumberAttemptLimit.value) || createNumberAttemptLimit.value < 0)) {
     ElMessage.warning('每台设备尝试次数必须为非负整数')
@@ -419,7 +449,7 @@ const createTask = async () => {
       return
     }
   }
-  const selectedDevices = registrationDevices.value
+  const selectedDevices = effectiveRegistrationDevices.value
   const count = targetCount.value
   if (!count) {
     ElMessage.warning('当前范围内没有可用设备')
