@@ -115,6 +115,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { Cellphone, CircleCheck, Key, Monitor, Refresh, Setting, Upload } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import api from '@/api'
+import { moveScreenWindowToOtherDisplay, requestScreenDetails } from '@/utils/screenWindow'
 const route = useRoute(); const router = useRouter(); const task = ref(null); const deviceGroups = ref([]); const expandedKeys = ref([]); const total = ref(0); const page = ref(1); const pageSize = ref(20); const loading = ref(false); const selected = ref(null); const stepsVisible = ref(false); const viewedStep = ref(0); let timer, countdownTimer
 const emptyFilters = () => ({ deviceSerial: '', number: '', otp: '', status: '' })
 const filters = reactive(emptyFilters())
@@ -205,6 +206,7 @@ const openScreen = row => {
   screenWindows.delete(deviceID)
   const href = router.resolve({ name: 'DeviceScreen', params: { id: deviceID }, query: { serial: device.deviceSerial || '' } }).href
   const features = 'popup=yes,width=600,height=900,resizable=yes,scrollbars=yes,location=no,toolbar=no,menubar=no,status=no'
+  const screenDetails = requestScreenDetails()
   const opened = window.open(href, `geekws-screen-${deviceID}`, features)
   if (!opened) {
     ElMessage.warning('浏览器阻止了画面窗口，请允许本站弹出窗口后重试')
@@ -212,6 +214,7 @@ const openScreen = row => {
   }
   screenWindows.set(deviceID, opened)
   opened.focus()
+  moveScreenWindowToOtherDisplay(opened, screenDetails)
 }
 // Failed registrations must open on the result node.  Do not leave the
 // dialog on the previously selected/default preparation node when the row has

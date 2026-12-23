@@ -189,6 +189,7 @@ import api from '@/api'
 import { copyToClipboard } from '@/utils/clipboard'
 import { containerOccupancyLabel, containerOccupancyTitle } from '@/utils/containerOccupancy'
 import { getErrorMessage } from '@/utils/errors'
+import { moveScreenWindowToOtherDisplay, requestScreenDetails } from '@/utils/screenWindow'
 import TableColumnSettings from '@/components/TableColumnSettings.vue'
 
 const router = useRouter()
@@ -411,10 +412,12 @@ const openScreenWindow = row => {
   screenWindows.delete(row.id)
   const href = router.resolve({ name: 'DeviceScreen', params: { id: row.id }, query: { serial: row.serialNumber || '' } }).href
   const features = 'popup=yes,width=600,height=900,resizable=yes,scrollbars=yes,location=no,toolbar=no,menubar=no,status=no'
+  const screenDetails = requestScreenDetails()
   const opened = window.open(href, `geekws-screen-${row.id}`, features)
   if (!opened) return false
   screenWindows.set(row.id, opened)
   opened.focus()
+  moveScreenWindowToOtherDisplay(opened, screenDetails)
   return true
 }
 const openSelectedScreens = () => {
