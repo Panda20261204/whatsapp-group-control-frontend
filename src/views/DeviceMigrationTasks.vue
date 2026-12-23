@@ -88,8 +88,16 @@
           <el-form-item label="源容器设备" required>
             <div v-if="devicesLoading" class="form-tip">正在加载设备…</div>
             <div v-else-if="!createForm.sourceContainerNumber" class="form-tip">请先选择源容器。</div>
-            <div v-else-if="!sourceDevices.length" class="form-tip">该容器下没有设备。</div>
-            <el-table v-else :data="sourceDevices" max-height="320" @selection-change="selectedSourceDevices = $event">
+            <template v-else>
+            <div class="source-device-filter">
+              <span>WS状态</span>
+              <el-select v-model="sourceWsStatus" placeholder="全部" clearable style="width:140px" @change="onSourceWsStatusChange">
+                <el-option label="全部" value="" />
+                <el-option v-for="item in wsStatusFilterOptions" :key="item.value" :label="item.label" :value="item.value" />
+              </el-select>
+            </div>
+            <div v-if="!sourceDevices.length" class="form-tip">该容器下没有符合筛选条件的设备。</div>
+            <el-table v-else ref="sourceDeviceTable" :data="sourceDevices" max-height="320" @selection-change="selectedSourceDevices = $event">
               <el-table-column type="selection" width="46" />
               <el-table-column prop="serialNumber" label="序列号" min-width="170" />
               <el-table-column prop="wsNumber" label="WS号码" min-width="130" />
@@ -98,6 +106,7 @@
               <el-table-column label="WS状态" width="90"><template #default="{ row }">{{ wsStatusLabel(row.wsStatus) }}</template></el-table-column>
             </el-table>
             <div v-if="sourceDevices.length" class="form-tip">已选择 {{ selectedSourceDevices.length }} 台设备。</div>
+            </template>
           </el-form-item>
         </div>
         <div v-show="createStep === 3">
@@ -151,7 +160,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Refresh } from '@element-plus/icons-vue'
 import api from '@/api'
@@ -160,7 +169,7 @@ import { getErrorMessage } from '@/utils/errors'
 
 const loading = ref(false); const createLoading = ref(false); const devicesLoading = ref(false); const detailLoading = ref(false)
 const tasks = ref([]); const total = ref(0); const page = ref(1); const pageSize = ref(20); const filterStatus = ref('')
-const containers = ref([]); const sourceDevices = ref([]); const selectedSourceDevices = ref([])
+const containers = ref([]); const sourceDevices = ref([]); const selectedSourceDevices = ref([]); const sourceWsStatus = ref(''); const sourceDeviceTable = ref(null)
 const createVisible = ref(false); const createStep = ref(0); const createForm = reactive({ provider: '', sourceContainerNumber: '', toContainerNumber: '' })
 const detailVisible = ref(false); const detailTask = ref(null); const detailItems = ref([]); const selectedTaskId = ref('')
 let refreshTimer; let detailTimer; let sourceDeviceRequest = 0
@@ -238,12 +247,14 @@ const taskStatusType = status => ({ pending: 'info', running: 'success', stopped
 const detailStatusLabel = status => ({ queued: '待执行', in_progress: '迁移中', completed: '已完成', failed: '失败', stopped: '已停止' }[status] || status || '未知')
 const detailStatusType = status => ({ queued: 'info', in_progress: 'primary', completed: 'success', failed: 'danger', stopped: 'warning' }[status] || 'info')
 const wsStatusLabel = status => ({ normal: '正常', registered: '正常', muted: '禁言', banned: '封禁', appealing: '申诉中', logout: '登出', logged_out: '登出', unregistered: '未注册' }[status] || status || '未知')
+const wsStatusFilterOptions = [{ label: '未注册', value: 'unregistered' }, { label: '正常', value: 'normal' }, { label: '禁言', value: 'muted' }, { label: '封禁', value: 'banned' }, { label: '申诉中', value: 'appealing' }, { label: '登出', value: 'logout' }]
 
 const openCreate = async () => {
   createForm.provider = ''
   createForm.sourceContainerNumber = ''
   createForm.toContainerNumber = ''
   createStep.value = 0
+  sourceWsStatus.value = ''
   sourceDeviceRequest += 1
   devicesLoading.value = false
   sourceDevices.value = []
@@ -255,16 +266,21 @@ const openCreate = async () => {
 const onPlatformChange = () => {
   createForm.sourceContainerNumber = ''
   createForm.toContainerNumber = ''
+  sourceWsStatus.value = ''
   sourceDeviceRequest += 1
   devicesLoading.value = false
   sourceDevices.value = []
   selectedSourceDevices.value = []
 }
 
-const onSourceChange = async () => {
-  const requestID = ++sourceDeviceRequest
-  createForm.toContainerNumber = ''
+const clearSourceSelection = () => {
   selectedSourceDevices.value = []
+  sourceDeviceTable.value?.clearSelection()
+}
+
+const loadSourceDevices = async () => {
+  const requestID = ++sourceDeviceRequest
+  clearSourceSelection()
   sourceDevices.value = []
   if (!createForm.sourceContainerNumber) {
     devicesLoading.value = false
@@ -273,16 +289,28 @@ const onSourceChange = async () => {
   devicesLoading.value = true
   try {
     const res = await api.get('/devices/list', {
-      params: { containerNumber: createForm.sourceContainerNumber, page: 1, page_size: 500 },
+      params: { containerNumber: createForm.sourceContainerNumber, wsStatus: sourceWsStatus.value, page: 1, page_size: 500 },
     })
     if (requestID !== sourceDeviceRequest) return
     sourceDevices.value = res.data.data || []
+    await nextTick()
+    sourceDeviceTable.value?.clearSelection()
   } catch (e) {
     if (requestID !== sourceDeviceRequest) return
     ElMessage.error(e.message || '获取源容器设备失败')
   } finally {
     if (requestID === sourceDeviceRequest) devicesLoading.value = false
   }
+}
+
+const onSourceChange = async () => {
+  createForm.toContainerNumber = ''
+  sourceWsStatus.value = ''
+  await loadSourceDevices()
+}
+
+const onSourceWsStatusChange = async () => {
+  await loadSourceDevices()
 }
 
 const prevCreateStep = () => {
@@ -411,6 +439,7 @@ onBeforeUnmount(() => {
 .progress-cell span { min-width: 42px; text-align: right; color: #909399; font-size: 12px; }
 .pager { display: flex; justify-content: flex-end; margin-top: 18px; }
 .form-tip { margin-top: 6px; color: #909399; font-size: 12px; }
+.source-device-filter { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; color: #606266; font-size: 13px; }
 .detail-summary { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 12px; color: #606266; font-size: 13px; }
 .create-steps { margin-bottom: 22px; }
 .create-steps :deep(.el-step__title) { font-size: 13px; }
