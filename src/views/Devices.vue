@@ -95,7 +95,7 @@
             <el-table-column v-if="column.key === 'proxyGroup'" label="代理分组" min-width="140"><template #default="{ row }"><span>{{ containerByNumber(row.containerNumber)?.proxyGroups?.[0] || '-' }}</span></template></el-table-column>
             <el-table-column v-if="column.key === 'pairingCode'" prop="pairingCode" label="配对码" width="120"><template #default="{ row }">{{ row.pairingCode || '-' }}</template></el-table-column>
             <el-table-column v-if="column.key === 'twoFactorPassword'" prop="twoFactorPassword" label="两步认证密码" width="140"><template #default="{ row }">{{ row.twoFactorPassword || '-' }}</template></el-table-column>
-            <el-table-column v-if="column.key === 'actions'" class-name="device-operation-column" label-class-name="device-operation-column" label="操作" :width="operationColumnWidth" :min-width="operationColumnWidth" fixed="right"><template #default="{ row }"><el-button link :type="normalizeRuntimeStatus(row.deviceStatus) === 'online' ? 'danger' : 'success'" @click="togglePower(row)">{{ normalizeRuntimeStatus(row.deviceStatus) === 'online' ? '关机' : '开机' }}</el-button><el-button link type="success" :disabled="!canSendMessage(row)" @click="openMessage(row)">发消息</el-button><el-dropdown trigger="click" @command="command => handleDeviceAction(command, row)"><el-button link type="primary">更多<el-icon class="el-icon--right"><MoreFilled /></el-icon></el-button><template #dropdown><el-dropdown-menu><el-dropdown-item command="screen" :disabled="normalizeRuntimeStatus(row.deviceStatus) !== 'online'">查看手机画面</el-dropdown-item><el-dropdown-item v-if="row.webStatus !== 'linked'" command="webLink" :disabled="!canWebLink(row)">网页关联</el-dropdown-item><el-dropdown-item v-if="!row.twoFactorPassword" command="twoFactor">两步认证</el-dropdown-item><el-dropdown-item v-if="canDeleteDevice(row)" command="delete" divided>删除</el-dropdown-item></el-dropdown-menu></template></el-dropdown></template></el-table-column>
+            <el-table-column v-if="column.key === 'actions'" class-name="device-operation-column" label-class-name="device-operation-column" label="操作" :width="operationColumnWidth" :min-width="operationColumnWidth" fixed="right"><template #default="{ row }"><el-button link :type="normalizeRuntimeStatus(row.deviceStatus) === 'online' ? 'danger' : 'success'" @click="togglePower(row)">{{ normalizeRuntimeStatus(row.deviceStatus) === 'online' ? '关机' : '开机' }}</el-button><el-button link type="success" :disabled="!canSendMessage(row)" @click="openMessage(row)">发消息</el-button><el-dropdown trigger="click" @command="command => handleDeviceAction(command, row)"><el-button link type="primary">更多<el-icon class="el-icon--right"><MoreFilled /></el-icon></el-button><template #dropdown><el-dropdown-menu><el-dropdown-item command="screen" :disabled="normalizeRuntimeStatus(row.deviceStatus) !== 'online'">查看手机画面</el-dropdown-item><el-dropdown-item v-if="row.webStatus !== 'linked'" command="webLink" :disabled="!canWebLink(row)">网页关联</el-dropdown-item><el-dropdown-item v-if="!row.twoFactorPassword" command="twoFactor">两步认证</el-dropdown-item><el-dropdown-item command="syncContacts">同步联系人</el-dropdown-item><el-dropdown-item v-if="canDeleteDevice(row)" command="delete" divided>删除</el-dropdown-item></el-dropdown-menu></template></el-dropdown></template></el-table-column>
             </template>
           </el-table>
           <div class="pager"><el-pagination v-model:current-page="devicePage" v-model:page-size="devicePageSize" :page-sizes="[10, 20, 50, 100]" :total="deviceTotal" layout="total, sizes, prev, pager, next, jumper" @size-change="fetchDevices" @current-change="fetchDevices" /></div>
@@ -138,6 +138,17 @@
         <div v-if="messageLoading" class="receipt-countdown">消息已下发，等待云手机异步回执：{{ messageReceiptCountdown }} 秒</div>
       </el-form>
       <template #footer><el-button v-if="messageLoading" type="warning" plain @click="cancelMessageWait">取消等待</el-button><el-button v-else @click="messageVisible = false">取消</el-button><el-button type="primary" :loading="messageLoading" :disabled="messageLoading" @click="sendMessage">发送</el-button></template>
+    </el-dialog>
+
+    <el-dialog v-model="contactsVisible" title="同步联系人" width="520px">
+      <el-form :model="contactsForm" label-width="90px">
+        <el-form-item label="设备序列号"><span>{{ contactsDevice?.serialNumber || '-' }}</span></el-form-item>
+        <el-form-item label="号码列表" required>
+          <el-input v-model="contactsForm.numbers" type="textarea" :rows="6" placeholder="每行一个号码，也可用逗号分隔，例如：5511999999999" />
+          <div class="form-tip">只需要号码列表，系统会去重后下发同步命令。</div>
+        </el-form-item>
+      </el-form>
+      <template #footer><el-button @click="contactsVisible = false">取消</el-button><el-button type="primary" :loading="contactsLoading" @click="syncContacts">同步</el-button></template>
     </el-dialog>
 
     <el-dialog v-model="detailVisible" title="注册详情" width="1100px"><el-table :data="details" v-loading="detailLoading"><el-table-column prop="id" label="ID" width="220" show-overflow-tooltip /><el-table-column prop="deviceSerial" label="设备序列号" width="180" /><el-table-column prop="number" label="号码" width="150" /><el-table-column prop="otp" label="OTP" width="100" /><el-table-column prop="otpTime" label="OTP时间" width="170" /><el-table-column prop="currentStep" label="当前步骤" width="110" /><el-table-column prop="errorMessage" label="错误描述" min-width="180" /><el-table-column prop="status" label="状态" width="100"><template #default="{ row }"><el-tag>{{ detailLabel(row.status) }}</el-tag></template></el-table-column></el-table></el-dialog>
@@ -206,6 +217,7 @@ const details = ref([]); const detailVisible = ref(false); const createDeviceVis
 const matchVisible = ref(false); const matchLoading = ref(false); const matchDevice = ref(null); const matchRecords = ref([]); const matchPage = ref(1); const matchPageSize = ref(20); const matchTotal = ref(0); const matchTotalMatches = ref(0); const matchUniquePartners = ref(0)
 const collapsedProviders = ref(new Set())
 const messageVisible = ref(false); const messageLoading = ref(false); const messageReceiptCountdown = ref(0); const messageWaitCancelled = ref(false); const messageDevice = ref(null); const messageForm = reactive({ receiverNumber: '', content: '' })
+const contactsVisible = ref(false); const contactsLoading = ref(false); const contactsDevice = ref(null); const contactsForm = reactive({ numbers: '' })
 const deviceFilters = reactive({ serialNumber: '', containerNumber: '', country: '', wsNumber: '', wsStatus: '', deviceStatus: '', agentStatus: '', webStatus: '', environmentStatus: '' })
 const deviceColumns = ref([
   { key: 'selection', label: '选择', visible: true },
@@ -442,6 +454,7 @@ const handleDeviceAction = (command, row) => {
   }
   if (command === 'webLink') return webLink(row)
   if (command === 'twoFactor') return setTwoFactor(row)
+  if (command === 'syncContacts') return openSyncContacts(row)
   if (command === 'delete') return deleteDevice(row)
 }
 const setTwoFactor = async row => {
@@ -451,6 +464,34 @@ const setTwoFactor = async row => {
     ElMessage.success('两步认证命令已发布，等待云手机异步确认')
     await fetchDevices()
   } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '设置两步认证失败') }
+}
+const openSyncContacts = row => { contactsDevice.value = row; contactsForm.numbers = ''; contactsVisible.value = true }
+const parseContactsNumbers = () => {
+  const text = contactsForm.numbers.trim()
+  if (!text) return []
+  if (text.startsWith('[')) {
+    try {
+      const list = JSON.parse(text)
+      if (Array.isArray(list)) return list.map(item => String(item).trim()).filter(Boolean)
+    } catch (_) {}
+  }
+  return text.split(/[\s,，;；]+/).map(item => item.trim()).filter(Boolean)
+}
+const syncContacts = async () => {
+  if (!contactsDevice.value?.id) return
+  const numbers = parseContactsNumbers()
+  if (!numbers.length) { ElMessage.warning('请输入号码列表'); return }
+  contactsLoading.value = true
+  try {
+    const res = await api.post(`/devices/${encodeURIComponent(contactsDevice.value.id)}/sync-contacts`, { numbers })
+    ElMessage.success(`同步联系人命令已下发，共 ${res.data?.count || numbers.length} 个号码`)
+    contactsVisible.value = false
+    await fetchDevices()
+  } catch (e) {
+    ElMessage.error(getErrorMessage(e, '同步联系人失败'))
+  } finally {
+    contactsLoading.value = false
+  }
 }
 const appealDevice = async row => {
   try {
