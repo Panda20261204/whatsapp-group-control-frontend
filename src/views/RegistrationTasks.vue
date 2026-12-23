@@ -101,6 +101,10 @@
           <el-switch v-model="createRetryOnFailure" :disabled="isRecoverySelection" />
           <div class="form-tip">适用于 RentWS 新号注册，老号找回使用原 WS 号码。</div>
         </el-form-item>
+        <el-form-item label="完成后关机">
+          <el-switch v-model="createShutdownAfterCompletion" :disabled="createLoading" />
+          <div class="form-tip">任务完成或停止后，自动关闭本任务使用的设备。</div>
+        </el-form-item>
         <el-form-item label="每台设备尝试次数">
           <el-input-number v-model="createNumberAttemptLimit" :disabled="isRecoverySelection || !createRetryOnFailure" :min="0" :precision="0" controls-position="right" />
           <span class="field-unit">次，包含首次注册</span>
@@ -163,6 +167,7 @@ const autoCreateEnabled = ref(false)
 const autoCreateContainer = ref('')
 const autoCreateCount = ref(1)
 const createRetryOnFailure = ref(true)
+const createShutdownAfterCompletion = ref(true)
 const createStepTimeout = ref(3)
 const editRetryVisible = ref(false)
 const editRetryOnFailure = ref(true)
@@ -421,7 +426,7 @@ const handleAutoCreateChange = enabled => {
   if (!autoCreateContainer.value) autoCreateContainer.value = effectiveTaskContainers.value[0]?.containerNumber || ''
   if (!Number.isInteger(autoCreateCount.value) || autoCreateCount.value < 1) autoCreateCount.value = 1
 }
-const openCreateTask = async () => { createStepTimeout.value = 3; createRetryOnFailure.value = true; createNumberAttemptLimit.value = defaultNumberAttemptLimit; autoCreateEnabled.value = false; autoCreateContainer.value = ''; autoCreateCount.value = 1; targetCountEdited.value = false; targetCountInput.value = 0; taskOperator.value = 'any'; createVisible.value = true; createLoading.value = true; platforms.value = []; taskPlatform.value = ''; taskCountry.value = ''; countryOptions.value = []; selectedCountryId.value = null; selectedCountryKey.value = ''; selectedContainerNumbers.value = []; devicesByContainer.value = {}; selectedTaskDeviceIds.value = []; taskDDD.value = [...dddOptions.value]; dddSupported.value = false; dddPickerOpen.value = false; dddSearch.value = ''; try { const [platformRes, containerRes] = await Promise.all([api.get('/system/registration-platforms'), api.get('/containers/list')]); platforms.value = (platformRes.data || []).filter(item => item.enabled); containers.value = containerRes.data || []; taskPlatform.value = platforms.value[0]?.code || ''; if (taskPlatform.value) await refreshDDD(); await loadTaskDevices() } catch (e) { ElMessage.error(e.message || '获取平台注册配置失败') } finally { createLoading.value = false } }
+const openCreateTask = async () => { createStepTimeout.value = 3; createRetryOnFailure.value = true; createShutdownAfterCompletion.value = true; createNumberAttemptLimit.value = defaultNumberAttemptLimit; autoCreateEnabled.value = false; autoCreateContainer.value = ''; autoCreateCount.value = 1; targetCountEdited.value = false; targetCountInput.value = 0; taskOperator.value = 'any'; createVisible.value = true; createLoading.value = true; platforms.value = []; taskPlatform.value = ''; taskCountry.value = ''; countryOptions.value = []; selectedCountryId.value = null; selectedCountryKey.value = ''; selectedContainerNumbers.value = []; devicesByContainer.value = {}; selectedTaskDeviceIds.value = []; taskDDD.value = [...dddOptions.value]; dddSupported.value = false; dddPickerOpen.value = false; dddSearch.value = ''; try { const [platformRes, containerRes] = await Promise.all([api.get('/system/registration-platforms'), api.get('/containers/list')]); platforms.value = (platformRes.data || []).filter(item => item.enabled); containers.value = containerRes.data || []; taskPlatform.value = platforms.value[0]?.code || ''; if (taskPlatform.value) await refreshDDD(); await loadTaskDevices() } catch (e) { ElMessage.error(e.message || '获取平台注册配置失败') } finally { createLoading.value = false } }
 const createTask = async () => {
   if (!isRecoverySelection.value && createRetryOnFailure.value && (!Number.isInteger(createNumberAttemptLimit.value) || createNumberAttemptLimit.value < 0)) {
     ElMessage.warning('每台设备尝试次数必须为非负整数')
@@ -463,6 +468,7 @@ const createTask = async () => {
     await ElMessageBox.confirm(`${taskCountSummary.value}${autoCreateSummary}。${occupiedHint}确定创建任务吗？`, '新建注册任务')
     const payload = {
       count,
+      shutdownAfterCompletion: createShutdownAfterCompletion.value,
       stepTimeoutMinutes: createStepTimeout.value,
       deviceIds: selectedDevices.map(device => device.id),
       containerNumbers: effectiveTaskContainers.value.map(container => container.containerNumber)
@@ -493,7 +499,7 @@ const createTask = async () => {
 }
 const taskFinished = row => Number(row.completed || 0)
 const taskProgress = row => { const totalCount = Number(row.total || 0); return totalCount > 0 ? Math.min(100, Math.round(taskFinished(row) / totalCount * 100)) : 0 }
-const taskStatus = row => (Number(row.total || 0) > 0 && taskFinished(row) >= Number(row.total || 0)) ? 'completed' : row.status === 'completed' ? 'stopped' : row.status
+const taskStatus = row => row.status || ((Number(row.total || 0) > 0 && taskFinished(row) >= Number(row.total || 0)) ? 'completed' : 'stopped')
 const taskLabel = status => ({ running: '进行中', stopped: '已停止', completed: '已完成' }[status] || status || '未知'); const taskType = status => status === 'running' ? 'success' : status === 'completed' ? 'info' : 'warning'
 const formatTime = value => value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '-'
 onMounted(async () => { await fetchTasks(true); refreshTimer = window.setInterval(() => fetchTasks(false), 5000) })
