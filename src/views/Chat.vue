@@ -869,6 +869,16 @@
                     {{ item.session.lastTime ? formatTime(item.session.lastTime).slice(5, 16) : '暂无记录' }}
                   </span>
                 </div>
+                <div v-if="item.session.status === 'active' && item.session.preparation"
+                  class="chat-session-prep-row">
+                  <el-tag size="small" effect="plain"
+                    :type="preparationTagType(item.session.preparation.stage)">
+                    {{ item.session.preparation.label }}
+                  </el-tag>
+                  <span class="chat-session-prep-detail" :title="item.session.preparation.detail">
+                    {{ item.session.preparation.detail }}
+                  </span>
+                </div>
               </div>
               <div v-if="chatSessionList.length === 0" style="text-align:center; padding:20px; color:#999;">暂无会话记录</div>
             </div>
@@ -905,6 +915,64 @@
                   <el-option label="失败" value="failed" />
                 </el-select>
                 <span style="color:#999;font-size:12px;">共 {{ messageTotal }} 条</span>
+              </div>
+            </div>
+
+            <!-- 真机互聊发送前实时准备流程 -->
+            <div v-if="chatMode === 'device_task' && currentChatSessionInfo?.preparation"
+              class="device-chat-prep-card">
+              <div class="device-chat-prep-head">
+                <div class="device-chat-prep-head-left">
+                  <span class="device-chat-prep-title">发送前流程</span>
+                  <el-tag size="small" effect="plain"
+                    :type="preparationTagType(currentChatSessionInfo.preparation.stage)">
+                    {{ currentChatSessionInfo.preparation.label }}
+                  </el-tag>
+                </div>
+                <span class="device-chat-prep-updated">
+                  更新于 {{ formatPreparationTime(currentChatSessionInfo.preparation.updatedAt) }}
+                </span>
+              </div>
+              <div class="device-chat-prep-detail">{{ currentChatSessionInfo.preparation.detail }}</div>
+              <div class="device-chat-prep-flow">
+                <template v-for="(step, index) in currentChatSessionInfo.preparation.steps" :key="step.key">
+                  <div class="device-chat-prep-step" :class="`is-${step.status}`">
+                    <i>{{ preparationStepIcon(step.status) }}</i>
+                    <div>
+                      <strong>{{ step.label }}</strong>
+                      <span v-if="step.detail">{{ step.detail }}</span>
+                    </div>
+                  </div>
+                  <div v-if="index < currentChatSessionInfo.preparation.steps.length - 1"
+                    class="device-chat-prep-line"></div>
+                </template>
+              </div>
+              <div class="device-chat-prep-accounts">
+                <div v-for="account in currentChatSessionInfo.preparation.accounts" :key="account.role"
+                  class="device-chat-prep-account">
+                  <span class="device-chat-prep-role">{{ account.role }}</span>
+                  <span class="device-chat-prep-account-number">{{ formatAccount(account.account) }}</span>
+                  <el-tag size="small" effect="plain" :type="account.online ? 'success' : 'info'">
+                    {{ account.online ? '在线' : '离线' }}
+                  </el-tag>
+                  <el-tag v-if="account.wsStatus" size="small" effect="plain"
+                    :type="getAccountStatus(account.account).type">
+                    WS {{ getAccountStatus(account.account).label }}
+                  </el-tag>
+                  <span class="device-chat-prep-contacts" :class="`is-${account.contactsStatus}`">
+                    通讯录：{{ account.contactsDetail || account.contactsStatus }}
+                  </span>
+                  <span v-if="account.contactsError" class="device-chat-prep-error">
+                    {{ account.contactsError }}
+                  </span>
+                  <span v-if="account.retryAt" class="device-chat-prep-retry">
+                    重试：{{ formatPreparationTime(account.retryAt) }}
+                  </span>
+                </div>
+              </div>
+              <div class="device-chat-prep-deadlines">
+                <span>首条确认截止：{{ formatPreparationTime(currentChatSessionInfo.preparation.firstReceiptDeadline) }}</span>
+                <span>匹配截止：{{ formatPreparationTime(currentChatSessionInfo.preparation.matchDeadline) }}</span>
               </div>
             </div>
 
@@ -1724,6 +1792,28 @@ const getAccountStatus = (account) => {
     'unlinked': { status: 'unlinked', label: '解绑', type: 'info' }
   }
   return statusMap[found.status] || { status: 'unknown', label: '未知', type: 'info' }
+}
+
+const preparationTagType = (stage) => ({
+  waiting_online: 'info',
+  syncing_contacts: 'warning',
+  ready_to_send: 'primary',
+  waiting_first_receipt: 'warning',
+  first_receipt_timeout: 'danger',
+  paused: 'info',
+  provider_offline: 'danger'
+}[stage] || 'info')
+
+const preparationStepIcon = (status) => ({
+  done: '✓',
+  active: '●',
+  failed: '!',
+  pending: '○'
+}[status] || '•')
+
+const formatPreparationTime = (time) => {
+  if (!time) return '-'
+  return dayjs(time).format('MM-DD HH:mm:ss')
 }
 
 const isAccountCooling = (account) => {
@@ -3057,4 +3147,183 @@ onBeforeUnmount(() => {
 .device-chat-state-dot.state-waiting { background: var(--el-color-success, #67c23a); }
 .device-chat-state-legend .device-chat-state-dot { margin-right: 0; }
 .container-occupancy-alert { margin-top: 8px; }
+
+.chat-session-prep-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--el-text-color-secondary, #909399);
+}
+.chat-session-prep-row .el-tag {
+  flex-shrink: 0;
+  height: 19px;
+  font-size: 11px;
+}
+.chat-session-prep-detail {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.device-chat-prep-card {
+  padding: 12px 16px;
+  background: #fff;
+  border-bottom: 1px solid #ebeef5;
+}
+.device-chat-prep-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.device-chat-prep-head-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.device-chat-prep-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #303133;
+  white-space: nowrap;
+}
+.device-chat-prep-updated {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: #909399;
+}
+.device-chat-prep-detail {
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: #606266;
+  line-height: 1.45;
+}
+.device-chat-prep-flow {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 0 9px;
+  overflow-x: auto;
+}
+.device-chat-prep-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 116px;
+  color: #909399;
+  font-size: 12px;
+}
+.device-chat-prep-step > i {
+  display: grid;
+  place-items: center;
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #c0c4cc;
+  color: #fff;
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+.device-chat-prep-step > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.device-chat-prep-step strong {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.device-chat-prep-step span {
+  color: #a8abb2;
+  font-size: 11px;
+  line-height: 1.35;
+}
+.device-chat-prep-step.is-done { color: #409eff; }
+.device-chat-prep-step.is-done > i { background: #409eff; }
+.device-chat-prep-step.is-active { color: #67c23a; }
+.device-chat-prep-step.is-active > i {
+  background: #67c23a;
+  animation: chat-flow-pulse 1.5s ease-in-out infinite;
+}
+.device-chat-prep-step.is-failed { color: #f56c6c; }
+.device-chat-prep-step.is-failed > i { background: #f56c6c; }
+.device-chat-prep-line {
+  flex: 0 0 18px;
+  height: 2px;
+  margin-top: 8px;
+  background: repeating-linear-gradient(90deg, #c0c4cc 0 5px, transparent 5px 9px);
+}
+.device-chat-prep-accounts {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 8px;
+  border-top: 1px dashed #ebeef5;
+}
+.device-chat-prep-account {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 12px;
+  color: #606266;
+}
+.device-chat-prep-role {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ecf5ff;
+  color: #409eff;
+  font-size: 10px;
+  font-weight: 700;
+}
+.device-chat-prep-account-number {
+  font-weight: 600;
+  color: #303133;
+}
+.device-chat-prep-account .el-tag {
+  height: 19px;
+  font-size: 11px;
+}
+.device-chat-prep-contacts {
+  color: #606266;
+}
+.device-chat-prep-contacts.is-synced { color: #67c23a; }
+.device-chat-prep-contacts.is-syncing { color: #e6a23c; }
+.device-chat-prep-contacts.is-retrying { color: #f56c6c; }
+.device-chat-prep-error {
+  color: #f56c6c;
+  word-break: break-all;
+}
+.device-chat-prep-retry {
+  color: #e6a23c;
+}
+.device-chat-prep-deadlines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px dashed #ebeef5;
+  color: #909399;
+  font-size: 11px;
+}
+.device-chat-prep-deadlines .is-overdue { color: #f56c6c; }
+
+@media (max-width: 900px) {
+  .device-chat-prep-updated { display: none; }
+  .device-chat-prep-step { min-width: 104px; }
+}
 </style>
