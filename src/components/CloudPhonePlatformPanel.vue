@@ -77,7 +77,7 @@ const deviceLoading = ref(false)
 let subscriptionTimer
 
 const selectOptions = { status: [{ label: '在线', value: 'online' }, { label: '离线', value: 'offline' }], wsStatus: [{ label: '未注册', value: 'unregistered' }, { label: '正常', value: 'normal' }, { label: '登出', value: 'logout' }, { label: '封禁', value: 'banned' }, { label: '申诉中', value: 'appealing' }, { label: '禁言', value: 'muted' }], environmentStatus: [{ label: '未开始', value: 'not_started' }, { label: '检测中', value: 'checking' }, { label: '有效', value: 'valid' }, { label: '无效', value: 'invalid' }], messageType: [{ label: '文本', value: 'text' }] }
-const commandForm = reactive({ serialNumber: '', serialNumbers: '', numbers: '', status: 'online', count: 1, taskId: '', detailId: '', phoneNumber: '', whatsappNumber: '', country: 'BR', iso: '', app: 'whatsapp', otp: '123456', verificationCode: 'ABCD-EFGH', expiresAt: '', senderNumber: '', receiverNumber: '', content: '', messageType: 'text' })
+const commandForm = reactive({ serialNumber: '', serialNumbers: '', numbers: '', status: 'online', count: 1, taskId: '', detailId: '', phoneNumber: '', whatsappNumber: '', country: 'BR', iso: '', app: 'whatsapp', otp: '123456', verificationCode: 'ABCD-EFGH', expiresAt: '', senderNumber: '', receiverNumber: '', content: '', messageType: 'text', port: '10001' })
 const commandFieldMap = {
   'device.power.set': [{ key: 'serialNumber', label: '设备序列号', placeholder: '可为空' }, { key: 'status', label: '目标状态', type: 'select', options: selectOptions.status }],
   'device.refresh': [{ key: 'serialNumber', label: '设备序列号', placeholder: '可为空' }],
@@ -85,7 +85,7 @@ const commandFieldMap = {
   'device.create': [{ key: 'count', label: '创建数量', type: 'number', placeholder: '正整数' }],
   'device.delete': [{ key: 'serialNumbers', label: '设备序列号', placeholder: '多个序列号用逗号分隔' }],
   'device.appeal': [{ key: 'serialNumbers', label: '设备序列号', placeholder: '多个序列号用逗号分隔' }],
-  'container.ip.switch': [],
+  'container.ip.switch': [{ key: 'port', label: '端口' }],
   'device.contacts.sync': [{ key: 'serialNumber', label: '设备序列号' }, { key: 'numbers', label: '号码列表', placeholder: '多个号码用逗号或换行分隔' }],
   'device.register.start': [{ key: 'serialNumber', label: '设备序列号', placeholder: '可为空' }, { key: 'taskId', label: '任务 ID' }, { key: 'detailId', label: '明细 ID' }, { key: 'phoneNumber', label: '注册号码' }, { key: 'country', label: '国家' }, { key: 'iso', label: '国家区号', placeholder: '例如 55' }, { key: 'app', label: '应用' }],
   'device.register.stop': [{ key: 'serialNumber', label: '设备序列号', placeholder: '可为空' }, { key: 'taskId', label: '任务 ID' }, { key: 'detailId', label: '明细 ID' }], 'device.otp.push': [{ key: 'serialNumber', label: '设备序列号', placeholder: '可为空' }, { key: 'taskId', label: '任务 ID' }, { key: 'detailId', label: '明细 ID' }, { key: 'phoneNumber', label: '注册号码' }, { key: 'otp', label: 'OTP' }], 'device.login.start': [{ key: 'serialNumber', label: '设备序列号' }, { key: 'whatsappNumber', label: 'WhatsApp号码' }, { key: 'taskId', label: '任务 ID' }, { key: 'detailId', label: '明细 ID' }],
