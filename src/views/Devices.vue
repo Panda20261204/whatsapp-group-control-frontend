@@ -121,6 +121,10 @@
           </el-select>
           <div class="form-tip">保存后，容器内账号会在该代理分组内按代理使用次数平均分配。</div>
         </el-form-item>
+        <el-form-item label="端口">
+          <el-input v-model="editForm.port" placeholder="状态同步端口，也可手动填写" clearable />
+          <div class="form-tip">状态同步会自动更新端口；也可以在这里手动填写或覆盖。</div>
+        </el-form-item>
       </el-form>
       <template #footer><el-button @click="editVisible = false">取消</el-button><el-button type="primary" :loading="editLoading" @click="updateContainer">保存</el-button></template>
     </el-dialog>
@@ -231,7 +235,7 @@ const deviceColumns = ref([
 const visibleDeviceColumns = computed(() => deviceColumns.value.filter(column => column.visible !== false || ['selection', 'actions'].includes(column.key)))
 const providerStatuses = ref([]); const providerStatusFor = name => providerStatuses.value.find(item => item.provider === name) || { status: 'offline' }
 const createDeviceForm = reactive({ containerNumber: '', availableSlots: 0, createLimit: 0, count: 1 })
-const editForm = reactive({ proxyGroup: '' })
+const editForm = reactive({ proxyGroup: '', port: '' })
 const mergeWSStatusCounts = (total, counts) => {
   const merged = Object.assign(Object.create(null), total)
   for (const [status, count] of Object.entries(counts)) {
@@ -383,8 +387,8 @@ const refreshCurrent = () => Promise.all([fetchDevices(), fetchContainers()])
 const selectContainer = value => { deviceFilters.containerNumber = value; devicePage.value = 1; fetchDevices() }
 const openCreateDevices = item => { createDeviceForm.containerNumber = item.containerNumber || item.name; createDeviceForm.availableSlots = Math.max(0, Number(item.availableSlots || 0)); createDeviceForm.createLimit = createCapacity(item); createDeviceForm.count = createDeviceForm.createLimit > 0 ? 1 : 0; createDeviceVisible.value = true }
 const createDevices = async () => { const count = Number(createDeviceForm.count); if (!createDeviceForm.containerNumber || count < 1 || count > createDeviceForm.createLimit) { ElMessage.warning(`创建数量必须在 1-${createDeviceForm.createLimit} 之间`); return } createDeviceLoading.value = true; try { const res = await api.post(`/containers/${encodeURIComponent(createDeviceForm.containerNumber)}/devices`, { count }); ElMessage.success(`已提交创建设备请求（${res.data?.count || count} 台）`); createDeviceVisible.value = false; await fetchContainers(); await fetchDevices() } catch (e) { ElMessage.error(e.message || '创建设备失败') } finally { createDeviceLoading.value = false } }
-const openEditContainer = async item => { const number = item.containerNumber || item.name; editingContainer.value = { ...item, containerNumber: number }; editForm.proxyGroup = item.proxyGroups?.[0] || containerByNumber(number)?.proxyGroups?.[0] || ''; await fetchProxyGroups(); editVisible.value = true }
-const updateContainer = async () => { if (!editingContainer.value?.containerNumber || !editForm.proxyGroup) { ElMessage.warning('请选择代理分组'); return } editLoading.value = true; try { const number = editingContainer.value.containerNumber; const res = await api.put(`/containers/${encodeURIComponent(number)}`, { proxyGroups: [editForm.proxyGroup] }); ElMessage.success(`容器 ${number} 已更新，已重新分配 ${res.data?.assigned || 0} 个账号代理`); editVisible.value = false; await fetchContainers(); await fetchDevices() } catch (e) { ElMessage.error(e.message || '更新容器失败') } finally { editLoading.value = false } }
+const openEditContainer = async item => { const number = item.containerNumber || item.name; editingContainer.value = { ...item, containerNumber: number }; editForm.proxyGroup = item.proxyGroups?.[0] || containerByNumber(number)?.proxyGroups?.[0] || ''; editForm.port = item.port || containerByNumber(number)?.port || ''; await fetchProxyGroups(); editVisible.value = true }
+const updateContainer = async () => { if (!editingContainer.value?.containerNumber || !editForm.proxyGroup) { ElMessage.warning('请选择代理分组'); return } editLoading.value = true; try { const number = editingContainer.value.containerNumber; const res = await api.put(`/containers/${encodeURIComponent(number)}`, { proxyGroups: [editForm.proxyGroup], port: editForm.port }); ElMessage.success(`容器 ${number} 已更新，已重新分配 ${res.data?.assigned || 0} 个账号代理`); editVisible.value = false; await fetchContainers(); await fetchDevices() } catch (e) { ElMessage.error(e.message || '更新容器失败') } finally { editLoading.value = false } }
 const deleteContainer = async item => { const number = item.containerNumber || item.name; if (item.count > 0) { ElMessage.warning(`容器 ${number} 仍有 ${item.count} 台云手机，不能删除`); return } try { await ElMessageBox.confirm(`确定删除空容器 ${number} 吗？此操作只删除容器配置，不会删除云手机。`, '删除容器', { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }); await api.delete(`/containers/${encodeURIComponent(number)}`); ElMessage.success(`容器 ${number} 已删除`); if (deviceFilters.containerNumber === number) deviceFilters.containerNumber = ''; await fetchContainers(); await fetchDevices() } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '删除容器失败') } }
 const switchContainerIP = async item => { const number = item.containerNumber || item.name; if (!number || switchingContainerIP.value) return; try { await ElMessageBox.confirm(`确定为容器 ${number} 下发切换IP命令吗？`, '切换IP', { type: 'warning', confirmButtonText: '下发切换', cancelButtonText: '取消' }); switchingContainerIP.value = number; await api.post(`/containers/${encodeURIComponent(number)}/switch-ip`); ElMessage.success('切换IP命令已下发，端口将在状态同步后更新'); await fetchContainers(true) } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(getErrorMessage(e, '切换IP失败')) } finally { switchingContainerIP.value = '' } }
 const togglePower = async row => { try { await api.put(`/devices/${row.id}/power`, null, { params: { status: normalizeRuntimeStatus(row.deviceStatus) === 'online' ? 'offline' : 'online' } }); ElMessage.success('设备命令已发布'); fetchDevices(); fetchContainers(true) } catch (e) { ElMessage.error(getErrorMessage(e, '发布设备命令失败')); fetchContainers(true) } }
