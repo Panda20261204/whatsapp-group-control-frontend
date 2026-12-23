@@ -1085,7 +1085,7 @@ const makeDeviceQuotaSchedule = task => Array.from({ length: 30 }, (_, index) =>
   const existing = task?.quotaSchedule?.[index]
   return {
     day,
-    maxPairsPerAccount: existing?.maxPairsPerAccount ?? task?.maxPairsPerAccount ?? day
+    maxPairsPerAccount: existing?.maxPairsPerAccount ?? task?.maxPairsPerAccount ?? Math.ceil(day / 2)
   }
 })
 const deviceQuotaSchedule = ref(makeDeviceQuotaSchedule())
