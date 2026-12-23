@@ -65,8 +65,6 @@
         <el-step title="选择源容器设备" />
         <el-step title="选择目标容器" />
       </el-steps>
-      <el-alert v-if="occupiedMigrationContainers.length" class="container-occupancy-alert" type="warning" :closable="false" show-icon
-        :title="`以下容器当前被占用：${occupiedContainersText(occupiedMigrationContainers)}。迁移任务创建后需等待容器释放才能启动。`" />
       <el-form label-width="110px">
         <div v-show="createStep === 0">
           <el-form-item label="云手机平台" required>
@@ -79,7 +77,7 @@
         <div v-show="createStep === 1">
           <el-form-item label="源容器" required>
             <el-select v-model="createForm.sourceContainerNumber" placeholder="请选择源容器" style="width:100%" filterable @change="onSourceChange">
-              <el-option v-for="item in platformContainers" :key="item.containerNumber" :label="`${item.containerNumber}（${containerOccupancyLabel(item)}）`" :value="item.containerNumber" />
+              <el-option v-for="item in platformContainers" :key="item.containerNumber" :label="item.containerNumber" :value="item.containerNumber" />
             </el-select>
             <div v-if="!platformContainers.length" class="form-tip">该云手机平台下没有可用容器。</div>
           </el-form-item>
@@ -112,7 +110,7 @@
         <div v-show="createStep === 3">
           <el-form-item label="目标容器" required>
             <el-select v-model="createForm.toContainerNumber" placeholder="请选择目标容器" style="width:100%" filterable>
-              <el-option v-for="item in targetContainers" :key="item.containerNumber" :label="`${item.containerNumber}（${containerOccupancyLabel(item)}）`" :value="item.containerNumber" />
+              <el-option v-for="item in targetContainers" :key="item.containerNumber" :label="item.containerNumber" :value="item.containerNumber" />
             </el-select>
             <div v-if="!targetContainers.length" class="form-tip">当前云手机平台下没有可迁移的目标容器（需设备类型一致，且不能是源容器）。</div>
             <div v-else class="form-tip">目标容器只展示当前平台下、设备类型一致且未选作源容器的容器。</div>
@@ -164,7 +162,6 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'v
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Refresh } from '@element-plus/icons-vue'
 import api from '@/api'
-import { containerOccupancyLabel, occupiedContainersText } from '@/utils/containerOccupancy'
 import { getErrorMessage } from '@/utils/errors'
 
 const loading = ref(false); const createLoading = ref(false); const devicesLoading = ref(false); const detailLoading = ref(false)
@@ -217,10 +214,6 @@ const targetContainers = computed(() => {
     if (source.deviceType && item.deviceType && item.deviceType !== source.deviceType) return false
     return true
   })
-})
-const occupiedMigrationContainers = computed(() => {
-  const target = containers.value.find(item => item.containerNumber === createForm.toContainerNumber)
-  return [sourceContainer.value, target].filter(item => item?.occupant)
 })
 const canNext = computed(() => {
   if (createStep.value === 0) return Boolean(createForm.provider)
@@ -323,17 +316,6 @@ const nextCreateStep = () => {
 
 const createTask = async () => {
   if (!canCreate.value) { ElMessage.warning('请完成云手机平台、源容器、设备和目标容器的选择'); return }
-  if (occupiedMigrationContainers.value.length) {
-    try {
-      await ElMessageBox.confirm(
-        `以下容器当前被占用：${occupiedContainersText(occupiedMigrationContainers.value)}。迁移任务创建后需等待容器释放才能启动，是否继续创建？`,
-        '容器占用提示',
-        { type: 'warning', confirmButtonText: '继续创建', cancelButtonText: '取消' }
-      )
-    } catch {
-      return
-    }
-  }
   createLoading.value = true
   try {
     await api.post('/migration/tasks', {
@@ -447,7 +429,6 @@ onBeforeUnmount(() => {
 .migration-step-summary > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 8px 10px; border: 1px solid #ebeef5; border-radius: 8px; background: #f8f9fb; }
 .migration-step-summary span { color: #909399; font-size: 12px; }
 .migration-step-summary strong { color: #303133; font-size: 13px; overflow-wrap: anywhere; }
-.container-occupancy-alert { margin-bottom: 12px; }
 @media (max-width: 700px) {
   .migration-step-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-left: 0; }
 }
