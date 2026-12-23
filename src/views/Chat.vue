@@ -819,9 +819,23 @@
                 <div
                   style="display: flex; justify-content: space-between; align-items: center; font-weight: bold; font-size: 13px; margin-bottom: 6px;">
                   <span style="flex: 1; margin-right: 8px; word-break: break-all; line-height: 1.4;">
-                    <span style="color: #409eff; font-weight: 600;">{{ formatAccount(item.session.accountA) }}</span>
+                    <span class="chat-session-account">
+                      <span style="color: #409eff; font-weight: 600;">{{ formatAccount(item.session.accountA) }}</span>
+                      <el-tag v-if="chatMode === 'device_task'" size="small" effect="plain"
+                        :type="getAccountStatus(item.session.accountA).type" class="chat-session-ws-tag"
+                        :title="`WS 状态：${getAccountStatus(item.session.accountA).label}`">
+                        {{ getAccountStatus(item.session.accountA).label }}
+                      </el-tag>
+                    </span>
                     <span style="color:#909399; font-weight: normal; margin: 0 4px;">↔</span>
-                    <span style="color: #67c23a; font-weight: 600;">{{ formatAccount(item.session.accountB) }}</span>
+                    <span class="chat-session-account">
+                      <span style="color: #67c23a; font-weight: 600;">{{ formatAccount(item.session.accountB) }}</span>
+                      <el-tag v-if="chatMode === 'device_task'" size="small" effect="plain"
+                        :type="getAccountStatus(item.session.accountB).type" class="chat-session-ws-tag"
+                        :title="`WS 状态：${getAccountStatus(item.session.accountB).label}`">
+                        {{ getAccountStatus(item.session.accountB).label }}
+                      </el-tag>
+                    </span>
                     <span v-if="chatMode === 'device_task'" class="chat-session-count">
                       {{ item.session_count ?? item.session.relatedSessionIds?.length ?? 1 }} 次会话
                     </span>
@@ -2352,6 +2366,7 @@ const showTaskDetail = async (row) => {
   detailRegistrationDay.value = chatMode.value === 'device' && row.day ? row.day : null
   detailRegistrationDayAccounts.value = row.registrationDayAccounts || {}
   sessions.value = []
+  deviceAccountStatuses.value = {}
   deviceAccountStates.value = {}
   detailMessages.value = []
   messageLoading.value = false
@@ -2995,6 +3010,19 @@ onBeforeUnmount(() => {
   font-size: 12px;
   font-weight: normal;
   white-space: nowrap;
+}
+.chat-session-account {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  vertical-align: middle;
+}
+.chat-session-ws-tag {
+  height: 18px;
+  padding: 0 5px;
+  line-height: 16px;
+  font-size: 10px;
+  font-weight: normal;
 }
 .device-chat-state-legend {
   display: flex;
