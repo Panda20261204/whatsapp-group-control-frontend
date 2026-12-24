@@ -30,7 +30,13 @@
     </el-card>
     <el-dialog v-model="createVisible" title="新建注册任务" width="min(660px, calc(100vw - 24px))" :close-on-click-modal="false">
       <el-alert v-if="createLoading" title="正在加载容器、设备和注册平台…" type="info" :closable="false" show-icon />
+      <el-steps :active="createStep" finish-status="success" align-center class="registration-steps">
+        <el-step title="设备与数量" />
+        <el-step title="注册参数" />
+        <el-step title="执行设置" />
+      </el-steps>
       <el-form class="registration-create-form" label-width="128px">
+        <div v-show="createStep === 0">
         <el-form-item label="任务容器">
           <el-select v-model="selectedContainerNumbers" multiple collapse-tags collapse-tags-tooltip clearable
                      :disabled="createLoading" placeholder="未指定时使用全部容器" @change="handleTaskContainersChange">
@@ -83,6 +89,8 @@
           <span class="field-unit">台</span>
           <div class="form-tip">{{ targetCountHint }}</div>
         </el-form-item>
+        </div>
+        <div v-show="createStep === 1">
         <el-form-item label="注册平台" :required="!isRecoverySelection">
           <el-select v-model="taskPlatform" :loading="createLoading" :disabled="createLoading || isRecoverySelection || !platforms.length" @change="refreshDDD">
             <el-option v-for="item in platforms" :key="item.code" :label="item.name" :value="item.code" />
@@ -103,6 +111,8 @@
           </el-select>
           <div class="form-tip">默认由 5sim 自动分配；选择具体服务商后，后续请求号码会使用该服务商。</div>
         </el-form-item>
+        </div>
+        <div v-show="createStep === 2">
         <el-form-item label="每步超时" required>
           <el-input-number v-model="createStepTimeout" :min="1" :precision="0" controls-position="right" />
           <span class="field-unit">分钟</span>
@@ -129,6 +139,8 @@
           <span class="field-unit">次，包含首次注册</span>
           <div class="form-tip">0 表示不限次数，一直换号直到成功。</div>
         </el-form-item>
+        </div>
+        <div v-show="createStep === 1">
         <template v-if="dddSupported">
           <el-form-item label="优先区号">
             <div class="ddd-picker">
@@ -140,11 +152,22 @@
             </div>
           </el-form-item>
         </template>
+        </div>
       </el-form>
-      <template #footer><el-button @click="createVisible = false">取消</el-button><el-button type="primary" :loading="createLoading" :disabled="createLoading || !targetCount || (autoCreateEnabled && (!autoCreateContainer || !autoCreateCount)) || (!isRecoverySelection && (!taskPlatform || (dddSupported && !taskDDD.length) || (taskPlatform !== 'rentws' && !selectedCountryId)))" @click="createTask">创建任务</el-button></template>
+      <template #footer>
+        <el-button @click="createVisible = false">取消</el-button>
+        <el-button v-if="createStep > 0" @click="createStep -= 1">上一步</el-button>
+        <el-button v-if="createStep < 2" type="primary" :disabled="createLoading" @click="nextCreateStep">下一步</el-button>
+        <el-button v-if="createStep === 2" type="primary" :loading="createLoading" :disabled="createLoading || !targetCount || (autoCreateEnabled && (!autoCreateContainer || !autoCreateCount)) || (!isRecoverySelection && (!taskPlatform || (dddSupported && !taskDDD.length) || (taskPlatform !== 'rentws' && !selectedCountryId)))" @click="createTask">创建任务</el-button>
+      </template>
     </el-dialog>
-    <el-dialog v-model="editRetryVisible" title="修改注册任务" width="min(460px, calc(100vw - 24px))">
+    <el-dialog v-model="editRetryVisible" title="修改注册任务" width="min(520px, calc(100vw - 24px))">
+      <el-steps :active="editStep" finish-status="success" align-center class="registration-steps">
+        <el-step title="执行参数" />
+        <el-step title="重试设置" />
+      </el-steps>
       <el-form class="registration-create-form" label-width="128px">
+        <div v-show="editStep === 0">
         <el-form-item label="每步超时" required>
           <el-input-number v-model="editStepTimeout" :min="1" :precision="0" controls-position="right" />
           <span class="field-unit">分钟</span>
@@ -154,6 +177,8 @@
           <el-input-number v-model="editMaxConcurrent" :min="0" :precision="0" controls-position="right" />
           <div class="form-tip">0 表示不额外限制；每个容器的实际并发仍不超过该容器在线上限。</div>
         </el-form-item>
+        </div>
+        <div v-show="editStep === 1">
         <el-form-item label="换号重试">
           <el-switch v-model="editRetryOnFailure" :disabled="!editSupportsRetry" />
           <div class="form-tip">保存后对后续失败生效，已安排的尝试会继续执行。</div>
@@ -163,10 +188,13 @@
           <span class="field-unit">次，包含首次注册</span>
           <div class="form-tip">0 表示不限次数，一直换号直到成功。</div>
         </el-form-item>
+        </div>
       </el-form>
       <template #footer>
         <el-button @click="editRetryVisible = false">取消</el-button>
-        <el-button type="primary" :loading="savingRetry" @click="saveRetry">保存</el-button>
+        <el-button v-if="editStep > 0" @click="editStep -= 1">上一步</el-button>
+        <el-button v-if="editStep < 1" type="primary" @click="nextEditStep">下一步</el-button>
+        <el-button v-if="editStep === 1" type="primary" :loading="savingRetry" @click="saveRetry">保存</el-button>
       </template>
     </el-dialog>
 
@@ -193,12 +221,14 @@ const createRetryOnFailure = ref(true)
 const createShutdownAfterCompletion = ref(true)
 const createTwoFactorAfterSuccess = ref(true)
 const createMaxConcurrent = ref(0)
+const createStep = ref(0)
 const createStepTimeout = ref(3)
 const editRetryVisible = ref(false)
 const editRetryOnFailure = ref(true)
 const editNumberAttemptLimit = ref(defaultNumberAttemptLimit)
 const editStepTimeout = ref(3)
 const editMaxConcurrent = ref(0)
+const editStep = ref(0)
 const editSupportsRetry = ref(true)
 const editingTaskId = ref('')
 const savingRetry = ref(false)
@@ -223,6 +253,7 @@ const taskDevices = computed(() => taskCandidateDevices.value.filter(device => {
 const selectedTaskDevices = computed(() => taskDevices.value.filter(device => selectedTaskDeviceIds.value.includes(device.id)))
 
 const openEditRetry = row => {
+  editStep.value = 0
   editingTaskId.value = row.id
   editRetryOnFailure.value = row.retryOnFailure !== false
   editNumberAttemptLimit.value = row.numberRetryUnlimited ? 0 : (row.numberRetryLimit || defaultNumberAttemptLimit)
@@ -473,7 +504,30 @@ const handleAutoCreateChange = enabled => {
   if (!autoCreateContainer.value) autoCreateContainer.value = effectiveTaskContainers.value[0]?.containerNumber || ''
   if (!Number.isInteger(autoCreateCount.value) || autoCreateCount.value < 1) autoCreateCount.value = 1
 }
-const openCreateTask = async () => { createStepTimeout.value = 3; createMaxConcurrent.value = 0; createRetryOnFailure.value = true; createShutdownAfterCompletion.value = true; createTwoFactorAfterSuccess.value = true; createNumberAttemptLimit.value = defaultNumberAttemptLimit; autoCreateEnabled.value = false; autoCreateContainer.value = ''; autoCreateCount.value = 1; targetCountEdited.value = false; targetCountInput.value = 0; taskOperator.value = 'any'; createVisible.value = true; createLoading.value = true; platforms.value = []; taskPlatform.value = ''; taskCountry.value = ''; countryOptions.value = []; selectedCountryId.value = null; selectedCountryKey.value = ''; selectedContainerNumbers.value = []; devicesByContainer.value = {}; selectedTaskDeviceIds.value = []; taskWsStatuses.value = []; taskDDD.value = [...dddOptions.value]; dddSupported.value = false; dddPickerOpen.value = false; dddSearch.value = ''; try { const [platformRes, containerRes] = await Promise.all([api.get('/system/registration-platforms'), api.get('/containers/list')]); platforms.value = (platformRes.data || []).filter(item => item.enabled); containers.value = containerRes.data || []; taskPlatform.value = platforms.value[0]?.code || ''; if (taskPlatform.value) await refreshDDD(); await loadTaskDevices() } catch (e) { ElMessage.error(e.message || '获取平台注册配置失败') } finally { createLoading.value = false } }
+const openCreateTask = async () => { createStep.value = 0; createStepTimeout.value = 3; createMaxConcurrent.value = 0; createRetryOnFailure.value = true; createShutdownAfterCompletion.value = true; createTwoFactorAfterSuccess.value = true; createNumberAttemptLimit.value = defaultNumberAttemptLimit; autoCreateEnabled.value = false; autoCreateContainer.value = ''; autoCreateCount.value = 1; targetCountEdited.value = false; targetCountInput.value = 0; taskOperator.value = 'any'; createVisible.value = true; createLoading.value = true; platforms.value = []; taskPlatform.value = ''; taskCountry.value = ''; countryOptions.value = []; selectedCountryId.value = null; selectedCountryKey.value = ''; selectedContainerNumbers.value = []; devicesByContainer.value = {}; selectedTaskDeviceIds.value = []; taskWsStatuses.value = []; taskDDD.value = [...dddOptions.value]; dddSupported.value = false; dddPickerOpen.value = false; dddSearch.value = ''; try { const [platformRes, containerRes] = await Promise.all([api.get('/system/registration-platforms'), api.get('/containers/list')]); platforms.value = (platformRes.data || []).filter(item => item.enabled); containers.value = containerRes.data || []; taskPlatform.value = platforms.value[0]?.code || ''; if (taskPlatform.value) await refreshDDD(); await loadTaskDevices() } catch (e) { ElMessage.error(e.message || '获取平台注册配置失败') } finally { createLoading.value = false } }
+const nextCreateStep = () => {
+  if (createLoading.value) return
+  if (createStep.value === 0) {
+    if (autoCreateEnabled.value) {
+      if (!autoCreateContainer.value) { ElMessage.warning('请选择自动创建设备容器'); return }
+      if (!Number.isInteger(autoCreateCount.value) || autoCreateCount.value < 1) { ElMessage.warning('自动创建设备数量必须为正整数'); return }
+      if (autoCreateCount.value > autoCreateAvailableSlots.value) { ElMessage.warning(`容器剩余设备容量不足，最多可创建 ${autoCreateAvailableSlots.value} 台`); return }
+    }
+    if (!targetCount.value) { ElMessage.warning('请先选择设备或设置自动创建数量'); return }
+  }
+  if (createStep.value === 1) {
+    if (!isRecoverySelection.value && !taskPlatform.value) { ElMessage.warning('请选择注册平台'); return }
+    if (!isRecoverySelection.value && taskPlatform.value !== 'rentws' && !taskCountry.value) { ElMessage.warning('请选择国家'); return }
+    if (!isRecoverySelection.value && dddSupported.value && !taskDDD.value.length) { ElMessage.warning('请选择至少一个优先区号'); return }
+  }
+  dddPickerOpen.value = false
+  if (createStep.value < 2) createStep.value += 1
+}
+const nextEditStep = () => {
+  if (!Number.isInteger(editStepTimeout.value) || editStepTimeout.value < 1) { ElMessage.warning('每步超时必须为正整数分钟'); return }
+  if (!Number.isInteger(editMaxConcurrent.value) || editMaxConcurrent.value < 0) { ElMessage.warning('最大并发必须为非负整数'); return }
+  if (editStep.value < 1) editStep.value += 1
+}
 const createTask = async () => {
   if (!isRecoverySelection.value && createRetryOnFailure.value && (!Number.isInteger(createNumberAttemptLimit.value) || createNumberAttemptLimit.value < 0)) {
     ElMessage.warning('每台设备尝试次数必须为非负整数')
@@ -562,6 +616,8 @@ onBeforeUnmount(() => { if (refreshTimer) window.clearInterval(refreshTimer); if
 
 <style scoped>
 .field-unit { margin-left: 8px; color: var(--el-text-color-secondary); }
+.registration-steps { margin-bottom: 18px; }
+.registration-steps :deep(.el-step__title) { font-size: 13px; }
 .registration-create-form :deep(.el-form-item) { margin-bottom: 16px; }
 .registration-create-form :deep(.el-form-item__label) { white-space: nowrap; }
 .registration-create-form :deep(.el-select) { width: 100%; }
