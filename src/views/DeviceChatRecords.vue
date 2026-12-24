@@ -1,11 +1,13 @@
 <template>
   <div class="device-chat-records">
-    <el-card class="page-header" shadow="never">
-      <div>
-        <h2>{{ isPairs ? '搭档记录-真机' : '聊天记录-真机' }}</h2>
-        <p>{{ isPairs ? '查看真机账号的互聊搭档及消息统计' : '查看云手机确认发送成功的真机互聊消息' }}</p>
+    <el-card class="page-card">
+      <div class="page-toolbar">
+        <div>
+          <h3>{{ isPairs ? '搭档记录-真机' : '聊天记录-真机' }}</h3>
+          <p>{{ isPairs ? '查看真机账号的互聊搭档及消息统计' : '查看云手机确认发送成功的真机互聊消息' }}</p>
+        </div>
+        <el-button @click="fetchRecords"><el-icon><Refresh /></el-icon>刷新</el-button>
       </div>
-      <el-button :icon="Refresh" :loading="loading" @click="fetchRecords">刷新</el-button>
     </el-card>
 
     <el-card class="filter-card" shadow="never">
@@ -54,7 +56,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import dayjs from 'dayjs'
-import { Refresh, RefreshRight, Search } from '@element-plus/icons-vue'
+import { RefreshRight, Search } from '@element-plus/icons-vue'
 import api from '@/api'
 
 const route = useRoute()
@@ -88,10 +90,11 @@ watch(isPairs, () => { page.value = 1; rows.value = []; fetchRecords() }, { imme
 </script>
 
 <style scoped>
-.device-chat-records { padding: 16px; }
-.page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
-.page-header h2 { margin: 0 0 6px; font-size: 20px; }
-.page-header p { margin: 0; color: var(--el-text-color-secondary); }
+.device-chat-records { min-height: 100%; }
+.page-card { margin-bottom: 16px; }
+.page-toolbar { display: flex; align-items: center; justify-content: space-between; }
+.page-toolbar h3 { margin: 0 0 6px; font-size: 18px; }
+.page-toolbar p { margin: 0; color: var(--muted, #9aa2af); font-size: 13px; }
 .filter-card { margin-bottom: 16px; }
 .table-title { display: flex; justify-content: space-between; align-items: center; }
 .table-title span:last-child { color: var(--el-text-color-secondary); font-size: 13px; }
