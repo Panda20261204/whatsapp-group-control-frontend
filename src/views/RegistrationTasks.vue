@@ -238,11 +238,14 @@ const taskCandidateDevices = computed(() =>
   effectiveTaskContainers.value
     .flatMap(({ containerNumber }) => devicesByContainer.value[containerNumber] || [])
     .filter(device => isRegistrationCandidate(device)))
-const taskWsStatusOptions = computed(() => {
-  const statuses = new Set()
-  taskCandidateDevices.value.forEach(device => statuses.add(String(device.wsStatus || '').trim().toLowerCase() || 'unknown'))
-  return [...statuses].sort().map(value => ({ value, label: wsStatusLabel(value) }))
-})
+const taskWsStatusOptions = [
+  { label: '未注册', value: 'unregistered' },
+  { label: '正常', value: 'normal' },
+  { label: '禁言', value: 'muted' },
+  { label: '封禁', value: 'banned' },
+  { label: '申诉中', value: 'appealing' },
+  { label: '登出', value: 'logout' }
+]
 const taskDevices = computed(() => taskCandidateDevices.value.filter(device => {
   if (!taskWsStatuses.value.length) return true
   const status = String(device.wsStatus || '').trim().toLowerCase() || 'unknown'
@@ -484,7 +487,7 @@ const loadTaskDevices = async () => {
   }
 }
 
-const wsStatusLabel = status => ({ unregistered: '未注册', appealing: '申诉中', logout: '登出', logged_out: '登出' }[status] || status || '未知')
+const wsStatusLabel = status => ({ unregistered: '未注册', normal: '正常', registered: '正常', muted: '禁言', banned: '封禁', appealing: '申诉中', logout: '登出', logged_out: '登出' }[status] || status || '未知')
 const handleTaskContainersChange = () => {
   taskWsStatuses.value = []
   const eligibleIDs = new Set(taskDevices.value.map(device => device.id))
