@@ -89,8 +89,6 @@
             <el-table-column v-if="column.key === 'bannedAt'" prop="bannedAt" label="封禁时间" min-width="170"><template #default="{ row }">{{ formatDateTime(row.bannedAt) }}</template></el-table-column>
             <el-table-column v-if="column.key === 'appealAt'" prop="appealAt" label="申诉时间" min-width="170"><template #default="{ row }">{{ formatDateTime(row.appealAt) }}</template></el-table-column>
             <el-table-column v-if="column.key === 'logoutAt'" prop="logoutAt" label="登出时间" min-width="170"><template #default="{ row }">{{ formatDateTime(row.logoutAt) }}</template></el-table-column>
-            <el-table-column v-if="column.key === 'provider'" prop="provider" label="第三方平台" min-width="130"><template #default="{ row }">{{ row.provider || '-' }}</template></el-table-column>
-            <el-table-column v-if="column.key === 'containerNumber'" prop="containerNumber" label="容器编号" min-width="130" />
             <el-table-column v-if="column.key === 'country'" prop="country" label="国家" width="90"><template #default="{ row }">{{ row.country || '-' }}</template></el-table-column>
             <el-table-column v-if="column.key === 'proxyGroup'" label="代理分组" min-width="140"><template #default="{ row }"><span>{{ containerByNumber(row.containerNumber)?.proxyGroups?.[0] || '-' }}</span></template></el-table-column>
             <el-table-column v-if="column.key === 'pairingCode'" prop="pairingCode" label="配对码" width="120"><template #default="{ row }">{{ row.pairingCode || '-' }}</template></el-table-column>
@@ -236,8 +234,6 @@ const deviceColumns = ref([
   { key: 'bannedAt', label: '封禁时间', visible: true },
   { key: 'appealAt', label: '申诉时间', visible: true },
   { key: 'logoutAt', label: '登出时间', visible: true },
-  { key: 'provider', label: '第三方平台', visible: true },
-  { key: 'containerNumber', label: '容器编号', visible: true },
   { key: 'country', label: '国家', visible: true },
   { key: 'proxyGroup', label: '代理分组', visible: true },
   { key: 'pairingCode', label: '配对码', visible: true },
