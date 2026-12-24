@@ -26,11 +26,11 @@
         <el-table-column prop="sourceContainerNumber" label="源容器" width="110" />
         <el-table-column prop="toContainerNumber" label="目标容器" width="110" />
         <el-table-column prop="total" label="总数" width="80" />
-        <el-table-column prop="queued" label="待执行" width="85" />
-        <el-table-column prop="inProgress" label="迁移中" width="85" />
-        <el-table-column prop="completed" label="已完成" width="85" />
-        <el-table-column prop="failed" label="失败" width="75" />
-        <el-table-column prop="stopped" label="已停止" width="80" />
+        <el-table-column label="待执行" width="85"><template #default="{ row }"><span class="status-count count-queued">{{ row.queued || 0 }}</span></template></el-table-column>
+        <el-table-column label="迁移中" width="85"><template #default="{ row }"><span class="status-count count-progress">{{ row.inProgress || 0 }}</span></template></el-table-column>
+        <el-table-column label="已完成" width="85"><template #default="{ row }"><span class="status-count count-completed">{{ row.completed || 0 }}</span></template></el-table-column>
+        <el-table-column label="失败" width="75"><template #default="{ row }"><span class="status-count count-failed">{{ row.failed || 0 }}</span></template></el-table-column>
+        <el-table-column label="已停止" width="80"><template #default="{ row }"><span class="status-count count-stopped">{{ row.stopped || 0 }}</span></template></el-table-column>
         <el-table-column label="进度" width="190">
           <template #default="{ row }">
             <div class="progress-cell">
@@ -428,6 +428,12 @@ onBeforeUnmount(() => {
 .migration-step-summary > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 8px 10px; border: 1px solid #ebeef5; border-radius: 8px; background: #f8f9fb; }
 .migration-step-summary span { color: #909399; font-size: 12px; }
 .migration-step-summary strong { color: #303133; font-size: 13px; overflow-wrap: anywhere; }
+.status-count { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 20px; }
+.count-queued { color: #409eff; background: #ecf5ff; }
+.count-progress { color: #e6a23c; background: #fdf6ec; }
+.count-completed { color: #67c23a; background: #f0f9eb; }
+.count-failed { color: #f56c6c; background: #fef0f0; }
+.count-stopped { color: #909399; background: #f4f4f5; }
 @media (max-width: 700px) {
   .migration-step-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-left: 0; }
 }

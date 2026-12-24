@@ -9,7 +9,10 @@
         <el-table-column prop="platform" label="注册平台" width="110" />
         <el-table-column prop="country" label="国家" width="90"><template #default="{ row }">{{ row.country || '-' }}</template></el-table-column>
         <el-table-column prop="total" label="目标成功数" width="100" />
-        <el-table-column prop="queued" label="队列中" width="90" /><el-table-column prop="inProgress" label="进行中" width="90" /><el-table-column prop="completed" label="已完成" width="90" /><el-table-column prop="failed" label="失败" width="80" />
+        <el-table-column label="队列中" width="90"><template #default="{ row }"><span class="status-count count-queued">{{ row.queued || 0 }}</span></template></el-table-column>
+        <el-table-column label="进行中" width="90"><template #default="{ row }"><span class="status-count count-progress">{{ row.inProgress || 0 }}</span></template></el-table-column>
+        <el-table-column label="已完成" width="90"><template #default="{ row }"><span class="status-count count-completed">{{ row.completed || 0 }}</span></template></el-table-column>
+        <el-table-column label="失败" width="80"><template #default="{ row }"><span class="status-count count-failed">{{ row.failed || 0 }}</span></template></el-table-column>
         <el-table-column label="进度" width="190"><template #default="{ row }"><div class="progress-cell"><el-progress :percentage="taskProgress(row)" :status="taskStatus(row) === 'completed' ? 'success' : undefined" :stroke-width="8" /><span>{{ taskFinished(row) }}/{{ row.total || 0 }}</span></div></template></el-table-column>
         <el-table-column label="创建时间" width="170"><template #default="{ row }">{{ formatTime(row.createdAt) }}</template></el-table-column>
         <el-table-column label="完成时间" width="170"><template #default="{ row }">{{ formatTime(row.completedAt || (taskStatus(row) === 'completed' ? row.updatedAt : '')) }}</template></el-table-column>
@@ -630,6 +633,12 @@ onBeforeUnmount(() => { if (refreshTimer) window.clearInterval(refreshTimer); if
   border-radius: 8px;
   background: var(--el-fill-color-light);
 }
+.status-count { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 20px; }
+.count-queued { color: #409eff; background: #ecf5ff; }
+.count-progress { color: #e6a23c; background: #fdf6ec; }
+.count-completed { color: #67c23a; background: #f0f9eb; }
+.count-failed { color: #f56c6c; background: #fef0f0; }
+.count-stopped { color: #909399; background: #f4f4f5; }
 .container-occupancy-alert { margin-top: 8px; }
 @media (max-width: 520px) {
   .registration-create-form :deep(.el-form-item) { display: block; }
