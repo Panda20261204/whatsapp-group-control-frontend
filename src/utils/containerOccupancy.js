@@ -2,7 +2,8 @@ const occupancyLabels = {
   chat: '互聊任务占用中',
   registration: '注册任务占用中',
   migration: '迁移任务占用中',
-  nurture: '养号任务占用中'
+  nurture: '养号任务占用中',
+  two_factor: '两步认证任务占用中'
 }
 
 export const occupantLabel = occupant => {
