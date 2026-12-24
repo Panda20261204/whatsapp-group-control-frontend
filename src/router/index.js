@@ -121,6 +121,12 @@ const routes = [
         meta: { title: "两步认证-真机", icon: Key, roles: [1], group: "tasks" },
       },
       {
+        path: "two-factor-tasks/:id",
+        name: "TwoFactorTaskDetail",
+        component: () => import("@/views/TwoFactorTaskDetail.vue"),
+        meta: { title: "两步认证任务详情", icon: Key, roles: [1], group: "tasks", hidden: true },
+      },
+      {
         path: "migration-tasks",
         name: "DeviceMigrationTasks",
         component: () => import("@/views/DeviceMigrationTasks.vue"),

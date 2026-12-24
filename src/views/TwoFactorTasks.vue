@@ -36,7 +36,7 @@
         <el-table-column label="状态" width="100"><template #default="{ row }"><el-tag :type="taskStatusType(row.status)">{{ taskStatusLabel(row.status) }}</el-tag></template></el-table-column>
         <el-table-column label="操作" width="220" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" @click="openDetail(row)">查看详情</el-button>
+            <el-button link type="primary" @click="$router.push(`/two-factor-tasks/${row.id}`)">查看详情</el-button>
             <el-button v-if="row.status !== 'running' && row.status !== 'completed'" link type="success" @click="setTaskStatus(row, 'running')">启动</el-button>
             <el-button v-if="row.status === 'running'" link type="warning" @click="setTaskStatus(row, 'stopped')">暂停</el-button>
             <el-button v-if="canDeleteTask(row)" link type="danger" @click="deleteTask(row)">删除</el-button>
@@ -95,60 +95,22 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="detailVisible" title="两步认证任务详情" width="min(1180px, calc(100vw - 24px))" @closed="stopDetailPolling">
-      <div v-if="detailTask" class="detail-summary">
-        <el-tag :type="taskStatusType(detailTask.status)">{{ taskStatusLabel(detailTask.status) }}</el-tag>
-        <span>平台：{{ detailTask.provider || '-' }}</span>
-        <span>容器：{{ (detailTask.containerNumbers || []).join('、') || '-' }}</span>
-        <span>设备：{{ detailTask.total || 0 }} 台</span>
-        <span>等待超时：{{ detailTask.timeoutMinutes || 3 }} 分钟</span>
-      </div>
-      <el-table :data="details" v-loading="detailLoading" empty-text="暂无明细">
-        <el-table-column prop="deviceSerial" label="设备序列号" min-width="155" />
-        <el-table-column prop="containerNumber" label="容器" width="100" />
-        <el-table-column prop="wsNumber" label="WS号码" min-width="150"><template #default="{ row }">{{ row.wsNumber || '-' }}</template></el-table-column>
-        <el-table-column label="设备状态" width="95"><template #default="{ row }">{{ deviceStatusLabel(row.deviceStatus) }}</template></el-table-column>
-        <el-table-column prop="currentStep" label="当前步骤" width="125" />
-        <el-table-column label="状态" width="95"><template #default="{ row }"><el-tag :type="detailStatusType(row.status)">{{ detailStatusLabel(row.status) }}</el-tag></template></el-table-column>
-        <el-table-column prop="password" label="下发密码" width="130"><template #default="{ row }"><span class="password-text">{{ row.password || '-' }}</span></template></el-table-column>
-        <el-table-column label="倒计时" width="95"><template #default="{ row }"><span :class="{ expired: countdownSeconds(row) === 0 && row.status === 'in_progress' }">{{ countdownText(row) }}</span></template></el-table-column>
-        <el-table-column label="错误描述" min-width="220" show-overflow-tooltip><template #default="{ row }"><span v-if="row.errorMessage" class="task-error">{{ row.errorMessage }}</span><span v-else>-</span></template></el-table-column>
-        <el-table-column label="操作" width="100" fixed="right">
-          <template #default="{ row }">
-            <el-button link type="primary" :disabled="!canOpenScreen(row)"
-                       :title="canOpenScreen(row) ? '查看手机画面' : '设备开机后才能查看手机画面'"
-                       @click="openScreen(row)">查看画面</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
-      <div class="pager">
-        <el-pagination v-model:current-page="detailPage" v-model:page-size="detailPageSize" :page-sizes="[20, 50, 100, 200]" :total="detailTotal"
-                       layout="total, sizes, prev, pager, next, jumper" @size-change="fetchDetails()" @current-change="fetchDetails()" />
-      </div>
-    </el-dialog>
   </div>
 </template>
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { useRouter } from 'vue-router'
 import api from '@/api'
 import { containerOccupancyLabel, occupiedContainersText } from '@/utils/containerOccupancy'
 import { getErrorMessage } from '@/utils/errors'
-import { moveScreenWindowToOtherDisplay, requestScreenDetails } from '@/utils/screenWindow'
-
-const router = useRouter()
 
 const tasks = ref([])
 const loading = ref(false)
 const page = ref(1)
 const pageSize = ref(20)
 const total = ref(0)
-const now = ref(Date.now())
 let refreshTimer
-let nowTimer
-let detailTimer
 
 const containers = ref([])
 const providers = computed(() => [...new Set(containers.value.map(item => String(item.provider || '').trim()).filter(Boolean))].sort())
@@ -165,16 +127,7 @@ const eligibleDevices = ref([])
 const devicesLoading = ref(false)
 const targetCount = computed(() => createForm.value.deviceIds.length || eligibleDevices.value.length)
 
-const details = ref([])
-const detailVisible = ref(false)
-const detailLoading = ref(false)
-const detailTask = ref(null)
-const detailPage = ref(1)
-const detailPageSize = ref(100)
-const detailTotal = ref(0)
-
 const normalizeStatus = value => String(value || '').trim().toLowerCase()
-const deviceStatusLabel = status => ({ online: '在线', offline: '离线', starting: '开机中', stopping: '关机中' }[normalizeStatus(status)] || status || '-')
 const isEligibleDevice = device => Boolean(String(device.wsNumber || '').trim()) &&
   ['normal', 'muted'].includes(normalizeStatus(device.wsStatus)) &&
   !String(device.twoFactorPassword || '').trim()
@@ -303,38 +256,6 @@ const deleteTask = async row => {
   }
 }
 
-const fetchDetails = async (showLoading = false) => {
-  if (!detailTask.value?.id) return
-  if (showLoading) detailLoading.value = true
-  try {
-    const res = await api.get(`/two-factor/tasks/${detailTask.value.id}/details`, {
-      params: { page: detailPage.value, page_size: detailPageSize.value }
-    })
-    detailTask.value = res.data?.task || detailTask.value
-    details.value = res.data?.data || []
-    detailTotal.value = res.data?.total || 0
-  } catch (error) {
-    if (showLoading) ElMessage.error(getErrorMessage(error, '获取两步认证明细失败'))
-  } finally {
-    if (showLoading) detailLoading.value = false
-  }
-}
-
-const openDetail = async row => {
-  detailTask.value = row
-  detailPage.value = 1
-  detailVisible.value = true
-  await fetchDetails(true)
-  stopDetailPolling()
-  detailTimer = window.setInterval(() => {
-    if (detailVisible.value) fetchDetails()
-  }, 2000)
-}
-
-const stopDetailPolling = () => {
-  if (detailTimer) { window.clearInterval(detailTimer); detailTimer = null }
-}
-
 const taskFinished = row => Number(row.completed || 0) + Number(row.failed || 0)
 const taskProgress = row => {
   const totalCount = Number(row.total || 0)
@@ -342,59 +263,13 @@ const taskProgress = row => {
 }
 const taskStatusLabel = status => ({ running: '进行中', stopped: '已暂停', completed: '已完成' }[status] || status || '未知')
 const taskStatusType = status => status === 'running' ? 'success' : status === 'completed' ? 'info' : 'warning'
-const detailStatusLabel = status => ({ queued: '排队中', in_progress: '进行中', completed: '成功', failed: '失败' }[status] || status || '未知')
-const detailStatusType = status => status === 'completed' ? 'success' : status === 'failed' ? 'danger' : status === 'in_progress' ? 'warning' : 'info'
-const formatTime = value => value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '-'
-
-const countdownSeconds = row => {
-  if (row.status !== 'in_progress' || !row.deadlineAt) return null
-  return Math.max(0, Math.ceil((new Date(row.deadlineAt).getTime() - now.value) / 1000))
-}
-const countdownText = row => {
-  const seconds = countdownSeconds(row)
-  if (seconds == null) return '-'
-  if (seconds <= 0) return '已超时'
-  const minutes = Math.floor(seconds / 60)
-  return `${minutes}:${String(seconds % 60).padStart(2, '0')}`
-}
-
-const screenWindows = new Map()
-const canOpenScreen = row => {
-  const deviceID = String(row?.deviceId || '')
-  return Boolean(deviceID && deviceID !== '000000000000000000000000' && normalizeStatus(row?.deviceStatus) === 'online')
-}
-const openScreen = row => {
-  if (!canOpenScreen(row)) return
-  const deviceID = String(row.deviceId)
-  const existing = screenWindows.get(deviceID)
-  if (existing && !existing.closed) {
-    existing.focus()
-    return
-  }
-  screenWindows.delete(deviceID)
-  const href = router.resolve({ name: 'DeviceScreen', params: { id: deviceID }, query: { serial: row.deviceSerial || '' } }).href
-  const features = 'popup=yes,width=600,height=900,resizable=yes,scrollbars=yes,location=no,toolbar=no,menubar=no,status=no'
-  const screenDetails = requestScreenDetails()
-  const opened = window.open(href, `geekws-screen-${deviceID}`, features)
-  if (!opened) {
-    ElMessage.warning('浏览器阻止了画面窗口，请允许本站弹出窗口后重试')
-    return
-  }
-  screenWindows.set(deviceID, opened)
-  opened.focus()
-  moveScreenWindowToOtherDisplay(opened, screenDetails)
-}
-
 onMounted(async () => {
   await fetchTasks(true)
   refreshTimer = window.setInterval(() => fetchTasks(), 5000)
-  nowTimer = window.setInterval(() => { now.value = Date.now() }, 1000)
 })
 
 onBeforeUnmount(() => {
   if (refreshTimer) window.clearInterval(refreshTimer)
-  if (nowTimer) window.clearInterval(nowTimer)
-  stopDetailPolling()
 })
 </script>
 
@@ -419,10 +294,6 @@ onBeforeUnmount(() => {
 .count-summary { display: flex; align-items: baseline; gap: 8px; color: var(--el-text-color-secondary); font-size: 13px; }
 .count-summary strong { color: var(--el-text-color-primary); font-size: 20px; }
 .container-occupancy-alert { margin-top: 8px; }
-.detail-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; margin-bottom: 14px; color: var(--el-text-color-secondary); font-size: 13px; }
-.password-text { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .5px; }
-.task-error { color: var(--el-color-danger, #f56c6c); }
-.expired { color: var(--el-color-danger, #f56c6c); font-weight: 600; }
 .status-count { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 20px; }
 .count-queued { color: #409eff; background: #ecf5ff; }
 .count-progress { color: #e6a23c; background: #fdf6ec; }
