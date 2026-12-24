@@ -106,11 +106,19 @@
         <el-table-column prop="deviceSerial" label="设备序列号" min-width="155" />
         <el-table-column prop="containerNumber" label="容器" width="100" />
         <el-table-column prop="wsNumber" label="WS号码" min-width="150"><template #default="{ row }">{{ row.wsNumber || '-' }}</template></el-table-column>
+        <el-table-column label="设备状态" width="95"><template #default="{ row }">{{ deviceStatusLabel(row.deviceStatus) }}</template></el-table-column>
         <el-table-column prop="currentStep" label="当前步骤" width="125" />
         <el-table-column label="状态" width="95"><template #default="{ row }"><el-tag :type="detailStatusType(row.status)">{{ detailStatusLabel(row.status) }}</el-tag></template></el-table-column>
         <el-table-column prop="password" label="下发密码" width="130"><template #default="{ row }"><span class="password-text">{{ row.password || '-' }}</span></template></el-table-column>
         <el-table-column label="倒计时" width="95"><template #default="{ row }"><span :class="{ expired: countdownSeconds(row) === 0 && row.status === 'in_progress' }">{{ countdownText(row) }}</span></template></el-table-column>
         <el-table-column label="错误描述" min-width="220" show-overflow-tooltip><template #default="{ row }"><span v-if="row.errorMessage" class="task-error">{{ row.errorMessage }}</span><span v-else>-</span></template></el-table-column>
+        <el-table-column label="操作" width="100" fixed="right">
+          <template #default="{ row }">
+            <el-button link type="primary" :disabled="!canOpenScreen(row)"
+                       :title="canOpenScreen(row) ? '查看手机画面' : '设备开机后才能查看手机画面'"
+                       @click="openScreen(row)">查看画面</el-button>
+          </template>
+        </el-table-column>
       </el-table>
       <div class="pager">
         <el-pagination v-model:current-page="detailPage" v-model:page-size="detailPageSize" :page-sizes="[20, 50, 100, 200]" :total="detailTotal"
@@ -123,9 +131,13 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { useRouter } from 'vue-router'
 import api from '@/api'
 import { containerOccupancyLabel, occupiedContainersText } from '@/utils/containerOccupancy'
 import { getErrorMessage } from '@/utils/errors'
+import { moveScreenWindowToOtherDisplay, requestScreenDetails } from '@/utils/screenWindow'
+
+const router = useRouter()
 
 const tasks = ref([])
 const loading = ref(false)
@@ -161,6 +173,7 @@ const detailPageSize = ref(100)
 const detailTotal = ref(0)
 
 const normalizeStatus = value => String(value || '').trim().toLowerCase()
+const deviceStatusLabel = status => ({ online: '在线', offline: '离线', starting: '开机中', stopping: '关机中' }[normalizeStatus(status)] || status || '-')
 const isEligibleDevice = device => Boolean(String(device.wsNumber || '').trim()) &&
   ['normal', 'muted'].includes(normalizeStatus(device.wsStatus)) &&
   !String(device.twoFactorPassword || '').trim()
@@ -342,6 +355,33 @@ const countdownText = row => {
   if (seconds <= 0) return '已超时'
   const minutes = Math.floor(seconds / 60)
   return `${minutes}:${String(seconds % 60).padStart(2, '0')}`
+}
+
+const screenWindows = new Map()
+const canOpenScreen = row => {
+  const deviceID = String(row?.deviceId || '')
+  return Boolean(deviceID && deviceID !== '000000000000000000000000' && normalizeStatus(row?.deviceStatus) === 'online')
+}
+const openScreen = row => {
+  if (!canOpenScreen(row)) return
+  const deviceID = String(row.deviceId)
+  const existing = screenWindows.get(deviceID)
+  if (existing && !existing.closed) {
+    existing.focus()
+    return
+  }
+  screenWindows.delete(deviceID)
+  const href = router.resolve({ name: 'DeviceScreen', params: { id: deviceID }, query: { serial: row.deviceSerial || '' } }).href
+  const features = 'popup=yes,width=600,height=900,resizable=yes,scrollbars=yes,location=no,toolbar=no,menubar=no,status=no'
+  const screenDetails = requestScreenDetails()
+  const opened = window.open(href, `geekws-screen-${deviceID}`, features)
+  if (!opened) {
+    ElMessage.warning('浏览器阻止了画面窗口，请允许本站弹出窗口后重试')
+    return
+  }
+  screenWindows.set(deviceID, opened)
+  opened.focus()
+  moveScreenWindowToOtherDisplay(opened, screenDetails)
 }
 
 onMounted(async () => {
