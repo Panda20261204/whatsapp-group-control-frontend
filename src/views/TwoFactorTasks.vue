@@ -4,7 +4,7 @@
       <div class="page-toolbar">
         <div>
           <h3>两步认证-真机</h3>
-          <p>选择第三方平台、容器和满足条件且未设置两步认证密码的云手机，开机并等待适配器在线后下发 8 位两步认证密码。</p>
+          <p>选择第三方平台、容器和 WS 状态为正常或禁言且未设置两步认证密码的云手机，开机并等待适配器在线后下发 8 位两步认证密码。</p>
         </div>
         <div class="toolbar-actions">
           <el-button type="primary" @click="openCreateTask"><el-icon><Plus /></el-icon>新建任务</el-button>
@@ -72,7 +72,7 @@
             <el-option v-for="item in eligibleDevices" :key="item.id" :value="item.id"
                        :label="`${item.containerNumber} / ${item.serialNumber}（${item.wsNumber}）`" />
           </el-select>
-          <div class="form-tip">仅显示已绑定 WS 号码、已开机、适配器在线且未设置两步认证密码的设备；不选默认全部。</div>
+          <div class="form-tip">仅显示已绑定 WS 号码、WS 状态为正常或禁言且未设置两步认证密码的设备；不选默认全部。</div>
         </el-form-item>
         <el-form-item label="处理数量">
           <div class="count-summary">
@@ -162,8 +162,7 @@ const detailTotal = ref(0)
 
 const normalizeStatus = value => String(value || '').trim().toLowerCase()
 const isEligibleDevice = device => Boolean(String(device.wsNumber || '').trim()) &&
-  normalizeStatus(device.deviceStatus) === 'online' &&
-  normalizeStatus(device.agentStatus) === 'online' &&
+  ['normal', 'muted'].includes(normalizeStatus(device.wsStatus)) &&
   !String(device.twoFactorPassword || '').trim()
 
 const containerOptionLabel = item => `${item.containerNumber}（${containerOccupancyLabel(item)}，在线 ${item.onlineCount || 0}/${item.onlineLimit || 0}）`
