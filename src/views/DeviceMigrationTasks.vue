@@ -89,8 +89,7 @@
             <template v-else>
             <div class="source-device-filter">
               <span>WS状态</span>
-              <el-select v-model="sourceWsStatus" placeholder="全部" clearable style="width:140px" @change="onSourceWsStatusChange">
-                <el-option label="全部" value="" />
+              <el-select v-model="sourceWsStatuses" multiple collapse-tags collapse-tags-tooltip clearable placeholder="全部" style="width:240px" @change="onSourceWsStatusChange">
                 <el-option v-for="item in wsStatusFilterOptions" :key="item.value" :label="item.label" :value="item.value" />
               </el-select>
             </div>
@@ -166,7 +165,7 @@ import { getErrorMessage } from '@/utils/errors'
 
 const loading = ref(false); const createLoading = ref(false); const devicesLoading = ref(false); const detailLoading = ref(false)
 const tasks = ref([]); const total = ref(0); const page = ref(1); const pageSize = ref(20); const filterStatus = ref('')
-const containers = ref([]); const sourceDevices = ref([]); const selectedSourceDevices = ref([]); const sourceWsStatus = ref(''); const sourceDeviceTable = ref(null)
+const containers = ref([]); const sourceDevices = ref([]); const selectedSourceDevices = ref([]); const sourceWsStatuses = ref([]); const sourceDeviceTable = ref(null)
 const createVisible = ref(false); const createStep = ref(0); const createForm = reactive({ provider: '', sourceContainerNumber: '', toContainerNumber: '' })
 const detailVisible = ref(false); const detailTask = ref(null); const detailItems = ref([]); const selectedTaskId = ref('')
 let refreshTimer; let detailTimer; let sourceDeviceRequest = 0
@@ -247,7 +246,7 @@ const openCreate = async () => {
   createForm.sourceContainerNumber = ''
   createForm.toContainerNumber = ''
   createStep.value = 0
-  sourceWsStatus.value = ''
+  sourceWsStatuses.value = []
   sourceDeviceRequest += 1
   devicesLoading.value = false
   sourceDevices.value = []
@@ -259,7 +258,7 @@ const openCreate = async () => {
 const onPlatformChange = () => {
   createForm.sourceContainerNumber = ''
   createForm.toContainerNumber = ''
-  sourceWsStatus.value = ''
+  sourceWsStatuses.value = []
   sourceDeviceRequest += 1
   devicesLoading.value = false
   sourceDevices.value = []
@@ -282,7 +281,7 @@ const loadSourceDevices = async () => {
   devicesLoading.value = true
   try {
     const res = await api.get('/devices/list', {
-      params: { containerNumber: createForm.sourceContainerNumber, wsStatus: sourceWsStatus.value, page: 1, page_size: 500 },
+      params: { containerNumber: createForm.sourceContainerNumber, wsStatus: sourceWsStatuses.value.join(','), page: 1, page_size: 500 },
     })
     if (requestID !== sourceDeviceRequest) return
     sourceDevices.value = res.data.data || []
@@ -298,7 +297,7 @@ const loadSourceDevices = async () => {
 
 const onSourceChange = async () => {
   createForm.toContainerNumber = ''
-  sourceWsStatus.value = ''
+  sourceWsStatuses.value = []
   await loadSourceDevices()
 }
 
