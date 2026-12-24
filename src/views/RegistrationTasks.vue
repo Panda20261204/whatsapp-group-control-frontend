@@ -18,6 +18,9 @@
         <el-table-column label="每步超时" width="105">
           <template #default="{ row }">{{ row.stepTimeoutMinutes || 3 }} 分钟</template>
         </el-table-column>
+        <el-table-column label="最大并发" width="100">
+          <template #default="{ row }">{{ row.maxConcurrent || '按容器' }}</template>
+        </el-table-column>
         <el-table-column label="换号重试" width="100">
           <template #default="{ row }">{{ row.taskType === 'account_recovery' ? '—' : row.retryOnFailure === false ? '关闭' : row.numberRetryUnlimited ? '不限' : '开启' }}</template>
         </el-table-column>
@@ -105,6 +108,10 @@
           <span class="field-unit">分钟</span>
           <div class="form-tip">请求注册平台 OTP 固定 3 分钟超时，不受此项影响。</div>
         </el-form-item>
+        <el-form-item label="最大并发">
+          <el-input-number v-model="createMaxConcurrent" :min="0" :precision="0" controls-position="right" />
+          <div class="form-tip">0 表示不额外限制；每个容器的实际并发仍不超过该容器在线上限。</div>
+        </el-form-item>
         <el-form-item label="换号重试">
           <el-switch v-model="createRetryOnFailure" :disabled="isRecoverySelection" />
           <div class="form-tip">适用于 RentWS 新号注册，老号找回使用原 WS 号码。</div>
@@ -142,6 +149,10 @@
           <el-input-number v-model="editStepTimeout" :min="1" :precision="0" controls-position="right" />
           <span class="field-unit">分钟</span>
           <div class="form-tip">新设置从下一次注册尝试起生效；请求注册平台 OTP 固定 3 分钟超时。</div>
+        </el-form-item>
+        <el-form-item label="最大并发">
+          <el-input-number v-model="editMaxConcurrent" :min="0" :precision="0" controls-position="right" />
+          <div class="form-tip">0 表示不额外限制；每个容器的实际并发仍不超过该容器在线上限。</div>
         </el-form-item>
         <el-form-item label="换号重试">
           <el-switch v-model="editRetryOnFailure" :disabled="!editSupportsRetry" />
@@ -181,11 +192,13 @@ const autoCreateCount = ref(1)
 const createRetryOnFailure = ref(true)
 const createShutdownAfterCompletion = ref(true)
 const createTwoFactorAfterSuccess = ref(true)
+const createMaxConcurrent = ref(0)
 const createStepTimeout = ref(3)
 const editRetryVisible = ref(false)
 const editRetryOnFailure = ref(true)
 const editNumberAttemptLimit = ref(defaultNumberAttemptLimit)
 const editStepTimeout = ref(3)
+const editMaxConcurrent = ref(0)
 const editSupportsRetry = ref(true)
 const editingTaskId = ref('')
 const savingRetry = ref(false)
@@ -214,6 +227,7 @@ const openEditRetry = row => {
   editRetryOnFailure.value = row.retryOnFailure !== false
   editNumberAttemptLimit.value = row.numberRetryUnlimited ? 0 : (row.numberRetryLimit || defaultNumberAttemptLimit)
   editStepTimeout.value = row.stepTimeoutMinutes || 3
+  editMaxConcurrent.value = row.maxConcurrent || 0
   editSupportsRetry.value = row.taskType !== 'account_recovery'
   editRetryVisible.value = true
 }
@@ -224,13 +238,17 @@ const saveRetry = async () => {
     ElMessage.warning('每步超时必须为正整数分钟')
     return
   }
+  if (!Number.isInteger(editMaxConcurrent.value) || editMaxConcurrent.value < 0) {
+    ElMessage.warning('最大并发必须为非负整数')
+    return
+  }
   if (editSupportsRetry.value && editRetryOnFailure.value && (!Number.isInteger(editNumberAttemptLimit.value) || editNumberAttemptLimit.value < 0)) {
     ElMessage.warning('每台设备尝试次数必须为非负整数')
     return
   }
   savingRetry.value = true
   try {
-    const options = { stepTimeoutMinutes: editStepTimeout.value }
+    const options = { stepTimeoutMinutes: editStepTimeout.value, maxConcurrent: editMaxConcurrent.value }
     if (editSupportsRetry.value) {
       options.retryOnFailure = editRetryOnFailure.value
       if (editRetryOnFailure.value) options.numberRetryLimit = editNumberAttemptLimit.value
@@ -455,7 +473,7 @@ const handleAutoCreateChange = enabled => {
   if (!autoCreateContainer.value) autoCreateContainer.value = effectiveTaskContainers.value[0]?.containerNumber || ''
   if (!Number.isInteger(autoCreateCount.value) || autoCreateCount.value < 1) autoCreateCount.value = 1
 }
-const openCreateTask = async () => { createStepTimeout.value = 3; createRetryOnFailure.value = true; createShutdownAfterCompletion.value = true; createTwoFactorAfterSuccess.value = true; createNumberAttemptLimit.value = defaultNumberAttemptLimit; autoCreateEnabled.value = false; autoCreateContainer.value = ''; autoCreateCount.value = 1; targetCountEdited.value = false; targetCountInput.value = 0; taskOperator.value = 'any'; createVisible.value = true; createLoading.value = true; platforms.value = []; taskPlatform.value = ''; taskCountry.value = ''; countryOptions.value = []; selectedCountryId.value = null; selectedCountryKey.value = ''; selectedContainerNumbers.value = []; devicesByContainer.value = {}; selectedTaskDeviceIds.value = []; taskWsStatuses.value = []; taskDDD.value = [...dddOptions.value]; dddSupported.value = false; dddPickerOpen.value = false; dddSearch.value = ''; try { const [platformRes, containerRes] = await Promise.all([api.get('/system/registration-platforms'), api.get('/containers/list')]); platforms.value = (platformRes.data || []).filter(item => item.enabled); containers.value = containerRes.data || []; taskPlatform.value = platforms.value[0]?.code || ''; if (taskPlatform.value) await refreshDDD(); await loadTaskDevices() } catch (e) { ElMessage.error(e.message || '获取平台注册配置失败') } finally { createLoading.value = false } }
+const openCreateTask = async () => { createStepTimeout.value = 3; createMaxConcurrent.value = 0; createRetryOnFailure.value = true; createShutdownAfterCompletion.value = true; createTwoFactorAfterSuccess.value = true; createNumberAttemptLimit.value = defaultNumberAttemptLimit; autoCreateEnabled.value = false; autoCreateContainer.value = ''; autoCreateCount.value = 1; targetCountEdited.value = false; targetCountInput.value = 0; taskOperator.value = 'any'; createVisible.value = true; createLoading.value = true; platforms.value = []; taskPlatform.value = ''; taskCountry.value = ''; countryOptions.value = []; selectedCountryId.value = null; selectedCountryKey.value = ''; selectedContainerNumbers.value = []; devicesByContainer.value = {}; selectedTaskDeviceIds.value = []; taskWsStatuses.value = []; taskDDD.value = [...dddOptions.value]; dddSupported.value = false; dddPickerOpen.value = false; dddSearch.value = ''; try { const [platformRes, containerRes] = await Promise.all([api.get('/system/registration-platforms'), api.get('/containers/list')]); platforms.value = (platformRes.data || []).filter(item => item.enabled); containers.value = containerRes.data || []; taskPlatform.value = platforms.value[0]?.code || ''; if (taskPlatform.value) await refreshDDD(); await loadTaskDevices() } catch (e) { ElMessage.error(e.message || '获取平台注册配置失败') } finally { createLoading.value = false } }
 const createTask = async () => {
   if (!isRecoverySelection.value && createRetryOnFailure.value && (!Number.isInteger(createNumberAttemptLimit.value) || createNumberAttemptLimit.value < 0)) {
     ElMessage.warning('每台设备尝试次数必须为非负整数')
@@ -463,6 +481,10 @@ const createTask = async () => {
   }
   if (!Number.isInteger(createStepTimeout.value) || createStepTimeout.value < 1) {
     ElMessage.warning('每步超时必须为正整数分钟')
+    return
+  }
+  if (!Number.isInteger(createMaxConcurrent.value) || createMaxConcurrent.value < 0) {
+    ElMessage.warning('最大并发必须为非负整数')
     return
   }
   if (!isRecoverySelection.value && taskPlatform.value !== 'rentws' && !taskCountry.value) {
@@ -499,6 +521,7 @@ const createTask = async () => {
       count,
       shutdownAfterCompletion: createShutdownAfterCompletion.value,
       twoFactorAfterSuccess: createTwoFactorAfterSuccess.value,
+      maxConcurrent: createMaxConcurrent.value,
       stepTimeoutMinutes: createStepTimeout.value,
       deviceIds: selectedDevices.map(device => device.id),
       containerNumbers: effectiveTaskContainers.value.map(container => container.containerNumber)
