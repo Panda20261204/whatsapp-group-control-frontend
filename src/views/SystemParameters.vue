@@ -1,6 +1,6 @@
 <template>
   <div class="parameter-page">
-    <div class="parameter-intro"><p>第三方服务</p><span>配置云手机投屏和统计推送参数</span></div>
+    <div class="parameter-intro"><p>第三方服务</p><span>配置云手机投屏、真机数据迁移和统计推送参数</span></div>
     <el-card class="parameter-card">
       <template #header><div class="card-title"><div><strong>Telegram Bot</strong><span>真机状态统计推送</span></div><div class="card-actions"><el-tag :type="form.enabled ? 'success' : 'info'">{{ form.enabled ? '已启用' : '已停用' }}</el-tag><el-button size="small" :loading="pushing" @click="pushStats">立即推送</el-button><el-button size="small" type="primary" :loading="saving" @click="save">保存配置</el-button></div></div></template>
       <el-form class="parameter-form" label-width="110px">
@@ -21,6 +21,21 @@
         <el-form-item label="STUN 地址">
           <el-input v-model.trim="screenForm.stunUrl" placeholder="stun:stun.example.com:3478" clearable />
           <div class="tip">可选。跨网络投屏时填写手机和浏览器均可访问的 STUN 地址。</div>
+        </el-form-item>
+      </el-form>
+    </el-card>
+    <el-card class="parameter-card">
+      <template #header>
+        <div class="card-title">
+          <div><strong>真机数据迁移</strong></div>
+          <el-button size="small" type="primary" :loading="migrationSaving" :disabled="migrationLoading || !migrationLoaded" @click="saveMigration">保存配置</el-button>
+        </div>
+      </template>
+      <el-form v-loading="migrationLoading" class="parameter-form" label-width="160px" @submit.prevent="saveMigration">
+        <el-form-item label="迁移超时时间">
+          <el-input-number v-model="migrationForm.timeoutMinutes" :min="1" :precision="0" controls-position="right" />
+          <span class="unit-text">分钟</span>
+          <div class="tip">迁移命令下发后超过该时间未返回结果，将标记为迁移超时失败。默认 5 分钟。</div>
         </el-form-item>
       </el-form>
     </el-card>
@@ -50,6 +65,11 @@ const screenLoading = ref(false)
 const screenLoaded = ref(false)
 const screenSaving = ref(false)
 const screenForm = reactive({ stunUrl: '' })
+const migrationEndpoint = '/system/parameters/device-migration'
+const migrationLoading = ref(false)
+const migrationLoaded = ref(false)
+const migrationSaving = ref(false)
+const migrationForm = reactive({ timeoutMinutes: 5 })
 
 async function loadScreen() {
   screenLoading.value = true
@@ -76,9 +96,39 @@ async function saveScreen() {
   }
 }
 
+async function loadMigration() {
+  migrationLoading.value = true
+  try {
+    Object.assign(migrationForm, (await api.get(migrationEndpoint)).data)
+    migrationLoaded.value = true
+  } catch (error) {
+    ElMessage.error(error.message || '获取真机数据迁移参数失败')
+  } finally {
+    migrationLoading.value = false
+  }
+}
+
+async function saveMigration() {
+  if (!migrationLoaded.value || migrationSaving.value) return
+  if (!Number.isInteger(migrationForm.timeoutMinutes) || migrationForm.timeoutMinutes < 1) {
+    ElMessage.warning('真机数据迁移超时时间必须为大于 0 的整数分钟')
+    return
+  }
+  migrationSaving.value = true
+  try {
+    Object.assign(migrationForm, (await api.put(migrationEndpoint, { timeoutMinutes: migrationForm.timeoutMinutes })).data)
+    ElMessage.success('真机数据迁移参数已保存')
+  } catch (error) {
+    ElMessage.error(error.message || '保存真机数据迁移参数失败')
+  } finally {
+    migrationSaving.value = false
+  }
+}
+
 onMounted(() => {
   void load()
   void loadScreen()
+  void loadMigration()
 })
 </script>
 
