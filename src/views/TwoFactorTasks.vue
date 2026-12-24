@@ -36,10 +36,12 @@
         <el-table-column label="状态" width="100"><template #default="{ row }"><el-tag :type="taskStatusType(row.status)">{{ taskStatusLabel(row.status) }}</el-tag></template></el-table-column>
         <el-table-column label="操作" width="220" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" @click="$router.push(`/two-factor-tasks/${row.id}`)">查看详情</el-button>
-            <el-button v-if="row.status !== 'running' && row.status !== 'completed'" link type="success" @click="setTaskStatus(row, 'running')">启动</el-button>
-            <el-button v-if="row.status === 'running'" link type="warning" @click="setTaskStatus(row, 'stopped')">暂停</el-button>
-            <el-button v-if="canDeleteTask(row)" link type="danger" @click="deleteTask(row)">删除</el-button>
+            <div class="row-actions">
+              <el-button link type="primary" @click="$router.push(`/two-factor-tasks/${row.id}`)">查看详情</el-button>
+              <el-button v-if="row.status !== 'running' && row.status !== 'completed'" link type="success" @click="setTaskStatus(row, 'running')">启动</el-button>
+              <el-button v-if="row.status === 'running'" link type="warning" @click="setTaskStatus(row, 'stopped')">暂停</el-button>
+              <el-button v-if="canDeleteTask(row)" link type="danger" @click="deleteTask(row)">删除</el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -263,6 +265,7 @@ const taskProgress = row => {
 }
 const taskStatusLabel = status => ({ running: '进行中', stopped: '已暂停', completed: '已完成' }[status] || status || '未知')
 const taskStatusType = status => status === 'running' ? 'success' : status === 'completed' ? 'info' : 'warning'
+const formatTime = value => value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '-'
 onMounted(async () => {
   await fetchTasks(true)
   refreshTimer = window.setInterval(() => fetchTasks(), 5000)
@@ -283,6 +286,8 @@ onBeforeUnmount(() => {
 .progress-cell { display: flex; align-items: center; gap: 8px; }
 .progress-cell :deep(.el-progress) { flex: 1; }
 .progress-cell > span { min-width: 38px; color: var(--muted, #8b95a5); font-size: 12px; }
+.row-actions { display: flex; align-items: center; flex-wrap: nowrap; white-space: nowrap; }
+.row-actions :deep(.el-button + .el-button) { margin-left: 8px; }
 .pager { margin-top: 16px; display: flex; justify-content: flex-end; }
 .form-tip { flex-basis: 100%; margin-top: 4px; color: var(--muted, #8b95a5); font-size: 13px; line-height: 1.5; }
 .field-unit { margin-left: 8px; color: var(--el-text-color-secondary); }
