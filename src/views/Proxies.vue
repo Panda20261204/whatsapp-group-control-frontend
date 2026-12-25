@@ -89,31 +89,31 @@
 
       <el-table :data="proxies" border v-loading="loading" @selection-change="handleSelectionChange" @sort-change="handleSortChange">
         <el-table-column type="selection" width="55" />
-        <el-table-column prop="group" label="分组" width="120" sortable="custom">
+        <el-table-column prop="group" label="分组" min-width="120" sortable="custom">
           <template #default="{ row }">
             <el-tag size="small">{{ row.group || '未分组' }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="proxyType" label="类型" width="80" sortable="custom">
+        <el-table-column prop="proxyType" label="类型" min-width="80" sortable="custom">
           <template #default="{ row }">
             <el-tag :type="row.proxyType === 'socks5' ? 'warning' : 'primary'" size="small">
               {{ row.proxyType }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="host" label="IP" width="140" sortable="custom" />
-        <el-table-column prop="port" label="端口" width="80" sortable="custom" />
-        <el-table-column prop="username" label="用户名" width="120" sortable="custom" />
+        <el-table-column prop="host" label="IP" min-width="140" sortable="custom" />
+        <el-table-column prop="port" label="端口" min-width="80" sortable="custom" />
+        <el-table-column prop="username" label="用户名" min-width="120" sortable="custom" />
         <el-table-column prop="proxyUrl" label="代理地址" min-width="250" show-overflow-tooltip sortable="custom" />
-        <el-table-column prop="status" label="状态" width="100" sortable="custom">
+        <el-table-column prop="status" label="状态" min-width="100" sortable="custom">
           <template #default="{ row }">
             <el-tag :type="row.status === 'active' ? 'success' : 'info'">
               {{ row.status === 'active' ? '启用' : '停用' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="usedCount" label="使用次数" width="90" sortable="custom" />
-        <el-table-column prop="createdAt" label="添加时间" width="160" sortable="custom">
+        <el-table-column prop="usedCount" label="使用次数" min-width="90" sortable="custom" />
+        <el-table-column prop="createdAt" label="添加时间" min-width="160" sortable="custom">
           <template #default="{ row }">
             {{ formatTime(row.createdAt) }}
           </template>

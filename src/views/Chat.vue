@@ -74,7 +74,7 @@
 
     <!-- 网页互聊：保持原有任务列表 -->
     <el-table v-else class="chat-task-table" :data="tasks" v-loading="loading" border @sort-change="handleTaskSortChange">
-      <el-table-column prop="name" label="任务名称" width="140" sortable="custom">
+      <el-table-column prop="name" label="任务名称" min-width="140" sortable="custom">
         <template #default="{ row }">
           <span class="chat-task-name">
             <span v-if="chatMode === 'device_task'" class="chat-task-status-dot" :data-status="row.status"
@@ -100,7 +100,7 @@
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column v-if="chatMode !== 'device_task'" prop="language" label="语言" width="70" sortable="custom">
+      <el-table-column v-if="chatMode !== 'device_task'" prop="language" label="语言" min-width="70" sortable="custom">
         <template #default="{ row }">
           {{ getLanguageLabel(row.language) }}
         </template>
@@ -120,23 +120,23 @@
           <el-tag v-else size="small" type="info">不限</el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="activeSessions" label="会话数" width="70" align="center" sortable="custom" />
-      <el-table-column prop="totalMessages" label="消息数" width="70" align="center" sortable="custom" />
+      <el-table-column prop="activeSessions" label="会话数" min-width="70" align="center" sortable="custom" />
+      <el-table-column prop="totalMessages" label="消息数" min-width="70" align="center" sortable="custom" />
       <el-table-column prop="totalPairs" :label="chatMode === 'device_task' ? '互聊搭档' : '配对数'"
         :width="chatMode === 'device_task' ? 90 : 70" align="center" sortable="custom" />
-      <el-table-column v-if="chatMode === 'device_task'" prop="language" label="语言" width="70" sortable="custom">
+      <el-table-column v-if="chatMode === 'device_task'" prop="language" label="语言" min-width="70" sortable="custom">
         <template #default="{ row }">
           {{ getLanguageLabel(row.language) }}
         </template>
       </el-table-column>
-      <el-table-column v-if="chatMode !== 'device_task'" prop="status" label="状态" width="90" sortable="custom">
+      <el-table-column v-if="chatMode !== 'device_task'" prop="status" label="状态" min-width="90" sortable="custom">
         <template #default="{ row }">
           <el-tag :type="getStatusType(row.status)" size="small">
             {{ getStatusLabel(row.status) }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="createdAt" label="创建时间" width="150" sortable="custom">
+      <el-table-column prop="createdAt" label="创建时间" min-width="150" sortable="custom">
         <template #default="{ row }">
           {{ formatTime(row.createdAt) }}
         </template>
@@ -292,7 +292,7 @@
             </el-form-item>
             <div v-if="!editingTaskId" class="form-tip" style="margin-bottom:12px;">按 WS 注册天数配置每日规则，任务运行时自动使用对应天数的参数。</div>
             <el-table v-if="!editingTaskId" :data="createForm.dailyConfigs" border height="390" size="small">
-              <el-table-column prop="day" label="注册第几天" width="92" fixed />
+              <el-table-column prop="day" label="注册第几天" min-width="92" fixed />
               <el-table-column label="状态" width="110">
                 <template #default="scope"><div class="daily-status"><el-switch v-model="scope.row.enabled" /><span>{{ scope.row.enabled ? '启动' : '停止' }}</span></div></template>
               </el-table-column>
@@ -1135,7 +1135,7 @@
     </el-dialog>
     <el-dialog v-model="messagePoolVisible" :title="`${languageLabel(messagePoolLanguage)}日常聊天文案（1000对）`" width="900px">
       <el-table :data="messagePoolRows" v-loading="messagePoolLoading" height="560" border>
-        <el-table-column prop="index" label="#" width="70" align="center" />
+        <el-table-column prop="index" label="#" min-width="70" align="center" />
         <el-table-column prop="send" label="发送文案" min-width="330" show-overflow-tooltip />
         <el-table-column prop="reply" label="回复文案" min-width="330" show-overflow-tooltip />
       </el-table>

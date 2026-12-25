@@ -32,12 +32,12 @@
               <el-table :data="row.attempts" row-key="id" size="small">
                 <el-table-column type="index" label="尝试" width="66" />
                 <el-table-column prop="number" label="注册号码" min-width="145" show-overflow-tooltip sortable />
-                <el-table-column prop="otp" label="验证码" width="100" sortable><template #default="{ row: attempt }">{{ attempt.otp || '-' }}</template></el-table-column>
+                <el-table-column prop="otp" label="验证码" min-width="100" sortable><template #default="{ row: attempt }">{{ attempt.otp || '-' }}</template></el-table-column>
                 <el-table-column prop="currentStep" label="步骤" min-width="135" sortable />
-                <el-table-column prop="status" label="结果" width="92" sortable>
+                <el-table-column prop="status" label="结果" min-width="92" sortable>
                   <template #default="{ row: attempt }"><el-tag :type="detailType(attempt.status)" size="small">{{ detailLabel(attempt.status) }}</el-tag></template>
                 </el-table-column>
-                <el-table-column prop="refundStatus" label="退款状态" width="108" sortable>
+                <el-table-column prop="refundStatus" label="退款状态" min-width="108" sortable>
                   <template #default="{ row: attempt }">{{ refundStatusLabel(attempt.refundStatus) }}</template>
                 </el-table-column>
                 <el-table-column prop="errorMessage" label="错误信息" min-width="220" show-overflow-tooltip sortable />
@@ -56,25 +56,25 @@
           <template #default="{ row }">{{ row.latest.deviceSerial || '待分配' }}</template>
         </el-table-column>
         <el-table-column v-if="task?.containerNumbers?.length > 1" prop="latest.containerNumber" label="容器编号" width="96" sortable="custom" />
-        <el-table-column prop="latest.taskType" label="注册类型" width="105" sortable="custom">
+        <el-table-column prop="latest.taskType" label="注册类型" min-width="105" sortable="custom">
           <template #default="{ row }">{{ taskKindLabel(row.latest.taskType || task?.taskType) }}</template>
         </el-table-column>
-        <el-table-column prop="attemptCount" label="尝试数" width="80" sortable="custom" />
-        <el-table-column prop="failedAttempts" label="失败数" width="80" sortable="custom" />
-        <el-table-column prop="retryCount" label="换号次数" width="88" sortable="custom">
+        <el-table-column prop="attemptCount" label="尝试数" min-width="80" sortable="custom" />
+        <el-table-column prop="failedAttempts" label="失败数" min-width="80" sortable="custom" />
+        <el-table-column prop="retryCount" label="换号次数" min-width="88" sortable="custom">
           <template #default="{ row }">{{ (row.latest.numberRetryCount || 0) + (row.latest.otpRetries || 0) }}</template>
         </el-table-column>
         <el-table-column prop="latest.currentStep" label="当前步骤" min-width="136" sortable="custom" />
-        <el-table-column prop="latest.otp" label="验证码" width="100" sortable="custom">
+        <el-table-column prop="latest.otp" label="验证码" min-width="100" sortable="custom">
           <template #default="{ row }">{{ row.latest.otp || '-' }}</template>
         </el-table-column>
-        <el-table-column prop="latest.deviceStatus" label="设备状态" width="95" sortable="custom">
+        <el-table-column prop="latest.deviceStatus" label="设备状态" min-width="95" sortable="custom">
           <template #default="{ row }">{{ deviceStatusLabel(row.latest.deviceStatus) }}</template>
         </el-table-column>
-        <el-table-column prop="latest.wsStatus" label="号码状态" width="95" sortable="custom">
+        <el-table-column prop="latest.wsStatus" label="号码状态" min-width="95" sortable="custom">
           <template #default="{ row }">{{ wsStatusLabel(row.latest.wsStatus) }}</template>
         </el-table-column>
-        <el-table-column prop="latest.status" label="任务状态" width="98" sortable="custom">
+        <el-table-column prop="latest.status" label="任务状态" min-width="98" sortable="custom">
           <template #default="{ row }"><el-tag :type="detailType(row.latest.status)">{{ detailLabel(row.latest.status) }}</el-tag></template>
         </el-table-column>
         <el-table-column label="操作" width="126" fixed="right">

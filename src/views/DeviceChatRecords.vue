@@ -29,8 +29,8 @@
           <el-table-column prop="accountA" label="账号A" min-width="140" sortable="custom" />
           <el-table-column prop="accountB" label="账号B" min-width="140" sortable="custom" />
           <el-table-column prop="firstSender" label="首次发起聊天的账号" min-width="170" sortable="custom" />
-          <el-table-column prop="aToBMessageCount" label="A→B消息数" width="110" align="center" sortable="custom" />
-          <el-table-column prop="bToAMessageCount" label="B→A消息数" width="110" align="center" sortable="custom" />
+          <el-table-column prop="aToBMessageCount" label="A→B消息数" min-width="110" align="center" sortable="custom" />
+          <el-table-column prop="bToAMessageCount" label="B→A消息数" min-width="110" align="center" sortable="custom" />
           <el-table-column prop="firstChatAt" label="首次聊天时间" min-width="170" sortable="custom"><template #default="{ row }">{{ formatDate(row.firstChatAt) }}</template></el-table-column>
           <el-table-column prop="pairSuccessAt" label="建立搭档时间" min-width="170" sortable="custom"><template #default="{ row }">{{ formatDate(row.pairSuccessAt) }}</template></el-table-column>
           <el-table-column prop="aLastSendAt" label="A最后发送时间" min-width="170" sortable="custom"><template #default="{ row }">{{ formatDate(row.aLastSendAt) }}</template></el-table-column>

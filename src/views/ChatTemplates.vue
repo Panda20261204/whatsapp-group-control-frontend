@@ -19,7 +19,7 @@
         <span class="template-total">共 {{ templates.length }} 对</span>
       </div>
       <el-table :data="templates" v-loading="loading" border height="calc(100vh - 250px)">
-        <el-table-column prop="index" label="序号" width="90" align="center" />
+        <el-table-column prop="index" label="序号" min-width="90" align="center" />
         <el-table-column prop="send" label="发送文案" min-width="420" show-overflow-tooltip />
         <el-table-column prop="reply" label="回复文案" min-width="420" show-overflow-tooltip />
       </el-table>

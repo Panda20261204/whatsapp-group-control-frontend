@@ -6,25 +6,25 @@
       <el-table :data="tasks" v-loading="loading" @selection-change="selectedTasks = $event" @sort-change="handleSortChange">
         <el-table-column type="selection" width="48" />
         <el-table-column prop="id" label="任务ID" min-width="230" show-overflow-tooltip sortable="custom" />
-        <el-table-column prop="platform" label="注册平台" width="110" sortable="custom" />
-        <el-table-column prop="country" label="国家" width="90" sortable="custom"><template #default="{ row }">{{ row.country || '-' }}</template></el-table-column>
-        <el-table-column prop="total" label="目标成功数" width="100" sortable="custom" />
-        <el-table-column prop="queued" label="队列中" width="90" sortable="custom"><template #default="{ row }"><span class="status-count count-queued">{{ row.queued || 0 }}</span></template></el-table-column>
-        <el-table-column prop="inProgress" label="进行中" width="90" sortable="custom"><template #default="{ row }"><span class="status-count count-progress">{{ row.inProgress || 0 }}</span></template></el-table-column>
-        <el-table-column prop="completed" label="已完成" width="90" sortable="custom"><template #default="{ row }"><span class="status-count count-completed">{{ row.completed || 0 }}</span></template></el-table-column>
-        <el-table-column prop="failed" label="失败" width="80" sortable="custom"><template #default="{ row }"><span class="status-count count-failed">{{ row.failed || 0 }}</span></template></el-table-column>
+        <el-table-column prop="platform" label="注册平台" min-width="110" sortable="custom" />
+        <el-table-column prop="country" label="国家" min-width="90" sortable="custom"><template #default="{ row }">{{ row.country || '-' }}</template></el-table-column>
+        <el-table-column prop="total" label="目标成功数" min-width="100" sortable="custom" />
+        <el-table-column prop="queued" label="队列中" min-width="90" sortable="custom"><template #default="{ row }"><span class="status-count count-queued">{{ row.queued || 0 }}</span></template></el-table-column>
+        <el-table-column prop="inProgress" label="进行中" min-width="90" sortable="custom"><template #default="{ row }"><span class="status-count count-progress">{{ row.inProgress || 0 }}</span></template></el-table-column>
+        <el-table-column prop="completed" label="已完成" min-width="90" sortable="custom"><template #default="{ row }"><span class="status-count count-completed">{{ row.completed || 0 }}</span></template></el-table-column>
+        <el-table-column prop="failed" label="失败" min-width="80" sortable="custom"><template #default="{ row }"><span class="status-count count-failed">{{ row.failed || 0 }}</span></template></el-table-column>
         <el-table-column label="进度" width="190"><template #default="{ row }"><div class="progress-cell"><el-progress :percentage="taskProgress(row)" :status="taskStatus(row) === 'completed' ? 'success' : undefined" :stroke-width="8" /><span>{{ taskFinished(row) }}/{{ row.total || 0 }}</span></div></template></el-table-column>
-        <el-table-column prop="createdAt" label="创建时间" width="170" sortable="custom"><template #default="{ row }">{{ formatTime(row.createdAt) }}</template></el-table-column>
-        <el-table-column prop="completedAt" label="完成时间" width="170" sortable="custom"><template #default="{ row }">{{ formatTime(row.completedAt || (taskStatus(row) === 'completed' ? row.updatedAt : '')) }}</template></el-table-column>
-        <el-table-column prop="status" label="状态" width="100" sortable="custom"><template #default="{ row }"><el-tag :type="taskType(taskStatus(row))">{{ taskLabel(taskStatus(row)) }}</el-tag></template></el-table-column>
+        <el-table-column prop="createdAt" label="创建时间" min-width="170" sortable="custom"><template #default="{ row }">{{ formatTime(row.createdAt) }}</template></el-table-column>
+        <el-table-column prop="completedAt" label="完成时间" min-width="170" sortable="custom"><template #default="{ row }">{{ formatTime(row.completedAt || (taskStatus(row) === 'completed' ? row.updatedAt : '')) }}</template></el-table-column>
+        <el-table-column prop="status" label="状态" min-width="100" sortable="custom"><template #default="{ row }"><el-tag :type="taskType(taskStatus(row))">{{ taskLabel(taskStatus(row)) }}</el-tag></template></el-table-column>
         <el-table-column prop="errorMessage" label="错误描述" min-width="240" show-overflow-tooltip sortable="custom"><template #default="{ row }"><span v-if="row.errorMessage" class="task-error">{{ row.errorMessage }}</span><span v-else class="empty-error">-</span></template></el-table-column>
-        <el-table-column prop="stepTimeoutMinutes" label="每步超时" width="105" sortable="custom">
+        <el-table-column prop="stepTimeoutMinutes" label="每步超时" min-width="105" sortable="custom">
           <template #default="{ row }">{{ row.stepTimeoutMinutes || 3 }} 分钟</template>
         </el-table-column>
-        <el-table-column prop="maxConcurrent" label="最大并发" width="100" sortable="custom">
+        <el-table-column prop="maxConcurrent" label="最大并发" min-width="100" sortable="custom">
           <template #default="{ row }">{{ row.maxConcurrent || '按容器' }}</template>
         </el-table-column>
-        <el-table-column prop="retryOnFailure" label="换号重试" width="100" sortable="custom">
+        <el-table-column prop="retryOnFailure" label="换号重试" min-width="100" sortable="custom">
           <template #default="{ row }">{{ row.taskType === 'account_recovery' ? '—' : row.retryOnFailure === false ? '关闭' : row.numberRetryUnlimited ? '不限' : '开启' }}</template>
         </el-table-column>
         <el-table-column label="操作" width="360" fixed="right"><template #default="{ row }"><el-button link type="primary" @click="$router.push(`/registration-tasks/${row.id}`)">查看详情</el-button><el-button v-if="taskStatus(row) !== 'completed'" link type="primary" @click="openEditRetry(row)">修改</el-button><el-button v-if="taskStatus(row) !== 'running' && taskStatus(row) !== 'completed'" link type="success" @click="setTaskStatus(row, 'running')">启动</el-button><el-button v-if="taskStatus(row) === 'running'" link type="warning" @click="setTaskStatus(row, 'stopped')">暂停</el-button><el-button v-if="taskStatus(row) === 'completed' || taskStatus(row) === 'stopped'" link type="danger" @click="deleteTask(row)">删除</el-button></template></el-table-column>

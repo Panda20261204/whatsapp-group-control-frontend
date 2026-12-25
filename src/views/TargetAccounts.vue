@@ -85,29 +85,29 @@
     <!-- 表格 -->
     <el-table :data="accounts" v-loading="loading" border @selection-change="handleSelectionChange" row-key="id" @sort-change="handleSortChange">
       <el-table-column type="selection" width="55" />
-      <el-table-column prop="phone" label="目标号码" width="150" sortable="custom" />
-      <el-table-column prop="nickname" label="昵称" width="120" sortable="custom" />
-      <el-table-column prop="group" label="分组" width="120" sortable="custom">
+      <el-table-column prop="phone" label="目标号码" min-width="150" sortable="custom" />
+      <el-table-column prop="nickname" label="昵称" min-width="120" sortable="custom" />
+      <el-table-column prop="group" label="分组" min-width="120" sortable="custom">
         <template #default="{ row }">
           <el-tag size="small" :type="row.group ? 'primary' : 'info'">
             {{ row.group || '未分组' }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="status" label="状态" width="100" sortable="custom">
+      <el-table-column prop="status" label="状态" min-width="100" sortable="custom">
         <template #default="{ row }">
           <el-tag :type="getTargetStatusType(row.status)" size="small">
             {{ getTargetStatusText(row.status) }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="usedCount" label="使用次数" width="90" sortable="custom" />
-      <el-table-column prop="lastUsedAt" label="最后使用" width="170" sortable="custom">
+      <el-table-column prop="usedCount" label="使用次数" min-width="90" sortable="custom" />
+      <el-table-column prop="lastUsedAt" label="最后使用" min-width="170" sortable="custom">
         <template #default="{ row }">
           {{ formatTime(row.lastUsedAt) }}
         </template>
       </el-table-column>
-      <el-table-column prop="createdAt" label="添加时间" width="170" sortable="custom">
+      <el-table-column prop="createdAt" label="添加时间" min-width="170" sortable="custom">
         <template #default="{ row }">
           {{ formatTime(row.createdAt) }}
         </template>

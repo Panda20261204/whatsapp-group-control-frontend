@@ -103,7 +103,7 @@
         size="default">
         <el-table-column type="selection" width="40" />
         <el-table-column type="index" label="#" width="45" />
-        <el-table-column prop="account" label="账号" width="130" sortable="custom" />
+        <el-table-column prop="account" label="账号" min-width="130" sortable="custom" />
         <el-table-column label="发送方" width="130">
           <template #default="{ row }">
             <span style="font-size:13px;">{{ row.isOutgoing ? row.account : cleanJid(row.from) }}</span>
@@ -119,28 +119,28 @@
             <span style="font-size:13px;">{{ row.content || '-' }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="type" label="类型" width="60" align="center" sortable="custom">
+        <el-table-column prop="type" label="类型" min-width="60" align="center" sortable="custom">
           <template #default="{ row }">
             <el-tag :type="row.type === 'text' ? 'info' : row.type === 'image' ? 'success' : 'warning'" size="small">
               {{ row.type === 'text' ? '文本' : row.type === 'image' ? '图片' : '链接' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="status" label="状态" width="80" align="center" sortable="custom">
+        <el-table-column prop="status" label="状态" min-width="80" align="center" sortable="custom">
           <template #default="{ row }">
             <el-tag :type="getStatusType(row.status)" size="small">
               {{ getStatusLabel(row.status) }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="isOutgoing" label="方向" width="60" align="center" sortable="custom">
+        <el-table-column prop="isOutgoing" label="方向" min-width="60" align="center" sortable="custom">
           <template #default="{ row }">
             <el-tag :type="row.isOutgoing ? 'primary' : 'success'" size="small">
               {{ row.isOutgoing ? '发送' : '接收' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="sentAt" label="时间" width="155" sortable="custom">
+        <el-table-column prop="sentAt" label="时间" min-width="155" sortable="custom">
           <template #default="{ row }">
             <span style="font-size:12px;color:#666;">{{ formatTime(row.sentAt) }}</span>
           </template>

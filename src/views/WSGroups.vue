@@ -182,48 +182,48 @@
                     <span v-else style="color:#999;">-</span>
                 </template>
             </el-table-column>
-            <el-table-column prop="isExists" label="是否存在" width="80" align="center" sortable="custom">
+            <el-table-column prop="isExists" label="是否存在" min-width="80" align="center" sortable="custom">
                 <template #default="{ row }">
                     <el-tag :type="row.isExists ? 'success' : 'danger'" size="small">
                         {{ row.isExists ? '是' : '否' }}
                     </el-tag>
                 </template>
             </el-table-column>
-            <el-table-column prop="memberCount" label="成员数" width="70" align="center" sortable="custom">
+            <el-table-column prop="memberCount" label="成员数" min-width="70" align="center" sortable="custom">
                 <template #default="{ row }">
                     {{ row.memberCount || '-' }}
                 </template>
             </el-table-column>
-            <el-table-column prop="messageCount" label="消息数" width="70" align="center" sortable="custom">
+            <el-table-column prop="messageCount" label="消息数" min-width="70" align="center" sortable="custom">
                 <template #default="{ row }">
                     {{ row.messageCount || 0 }}
                 </template>
             </el-table-column>
-            <el-table-column prop="joinSuccess" label="入群成功" width="80" align="center" sortable="custom">
+            <el-table-column prop="joinSuccess" label="入群成功" min-width="80" align="center" sortable="custom">
                 <template #default="{ row }">
                     <el-tag type="success" size="small">{{ row.joinSuccess || 0 }}</el-tag>
                 </template>
             </el-table-column>
-            <el-table-column prop="joinFailed" label="入群失败" width="80" align="center" sortable="custom">
+            <el-table-column prop="joinFailed" label="入群失败" min-width="80" align="center" sortable="custom">
                 <template #default="{ row }">
                     <el-tag type="danger" size="small">{{ row.joinFailed || 0 }}</el-tag>
                 </template>
             </el-table-column>
-            <el-table-column prop="canSpeak" label="任意发言" width="80" align="center" sortable="custom">
+            <el-table-column prop="canSpeak" label="任意发言" min-width="80" align="center" sortable="custom">
                 <template #default="{ row }">
                     <el-tag :type="row.canSpeak ? 'success' : 'info'" size="small">
                         {{ row.canSpeak ? '是' : '否' }}
                     </el-tag>
                 </template>
             </el-table-column>
-            <el-table-column prop="canJoin" label="任意加入" width="80" align="center" sortable="custom">
+            <el-table-column prop="canJoin" label="任意加入" min-width="80" align="center" sortable="custom">
                 <template #default="{ row }">
                     <el-tag :type="row.canJoin ? 'success' : 'info'" size="small">
                         {{ row.canJoin ? '是' : '否' }}
                     </el-tag>
                 </template>
             </el-table-column>
-            <el-table-column prop="importedAt" label="导入时间" width="150" sortable="custom">
+            <el-table-column prop="importedAt" label="导入时间" min-width="150" sortable="custom">
                 <template #default="{ row }">
                     {{ formatTime(row.importedAt) }}
                 </template>

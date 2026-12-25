@@ -25,7 +25,7 @@
 
         <!-- 任务列表 -->
         <el-table :data="tasks" v-loading="loading" border @sort-change="handleTaskSortChange">
-            <el-table-column prop="name" label="任务名称" width="140" sortable="custom" />
+            <el-table-column prop="name" label="任务名称" min-width="140" sortable="custom" />
             <el-table-column label="群组" min-width="200" show-overflow-tooltip>
                 <template #default="{ row }">
                     <span style="font-size:12px;font-family:monospace;">{{ row.groupLink || row.inviteCode }}</span>
@@ -59,14 +59,14 @@
             <el-table-column label="已发送" width="70" align="center">
                 <template #default="{ row }">{{ row.totalSent || 0 }}</template>
             </el-table-column>
-            <el-table-column prop="status" label="状态" width="90" sortable="custom">
+            <el-table-column prop="status" label="状态" min-width="90" sortable="custom">
                 <template #default="{ row }">
                     <el-tag :type="getStatusType(row.status)" size="small">
                         {{ getStatusLabel(row.status) }}
                     </el-tag>
                 </template>
             </el-table-column>
-            <el-table-column prop="createdAt" label="创建时间" width="150" sortable="custom">
+            <el-table-column prop="createdAt" label="创建时间" min-width="150" sortable="custom">
                 <template #default="{ row }">{{ formatTime(row.createdAt) }}</template>
             </el-table-column>
             <el-table-column label="操作" width="330" fixed="right">
@@ -270,15 +270,15 @@
                         <span style="font-weight:bold;font-size:13px;">消息记录 ({{ messageTotal }})</span>
                     </div>
                     <el-table :data="detailMessages" border size="small" max-height="300" @sort-change="handleMessageSortChange">
-                        <el-table-column prop="account" label="账号" width="150" sortable="custom" />
+                        <el-table-column prop="account" label="账号" min-width="150" sortable="custom" />
                         <el-table-column prop="content" label="内容" min-width="200" show-overflow-tooltip sortable="custom" />
-                        <el-table-column prop="status" label="状态" width="100" sortable="custom">
+                        <el-table-column prop="status" label="状态" min-width="100" sortable="custom">
                             <template #default="{ row }">
                                 <el-tag :type="getMsgStatusType(row.status)" size="small">{{
                                     getMsgStatusLabel(row.status) }}</el-tag>
                             </template>
                         </el-table-column>
-                        <el-table-column prop="sentAt" label="发送时间" width="170" sortable="custom">
+                        <el-table-column prop="sentAt" label="发送时间" min-width="170" sortable="custom">
                             <template #default="{ row }">{{ formatTime(row.sentAt) }}</template>
                         </el-table-column>
                     </el-table>

@@ -53,7 +53,7 @@
             </el-table>
         </el-card>
         <el-table v-else :data="tasks" v-loading="loading" border @sort-change="handleTaskSortChange">
-            <el-table-column prop="name" label="任务名称" width="100" sortable="custom" />
+            <el-table-column prop="name" label="任务名称" min-width="100" sortable="custom" />
             <el-table-column :label="executionMode === 'device' ? '容器' : '分组'" width="160">
                 <template #default="{ row }">
                     <template v-if="executionMode === 'device'">
@@ -82,7 +82,7 @@
                     <span style="font-size:13px;">{{ row.minRounds || 2 }}-{{ row.maxRounds || 6 }}</span>
                 </template>
             </el-table-column>
-            <el-table-column prop="replyRate" label="回复率" width="70" align="center" sortable="custom">
+            <el-table-column prop="replyRate" label="回复率" min-width="70" align="center" sortable="custom">
                 <template #default="{ row }">{{ row.replyRate || 80 }}%</template>
             </el-table-column>
             <el-table-column label="进度" width="120">
@@ -103,12 +103,12 @@
                     <span v-else style="color:#999;">-</span>
                 </template>
             </el-table-column>
-            <el-table-column prop="status" label="状态" width="80" sortable="custom">
+            <el-table-column prop="status" label="状态" min-width="80" sortable="custom">
                 <template #default="{ row }">
                     <el-tag :type="getStatusType(row.status)" size="small">{{ getStatusLabel(row.status) }}</el-tag>
                 </template>
             </el-table-column>
-            <el-table-column prop="createdAt" label="创建时间" width="140" sortable="custom">
+            <el-table-column prop="createdAt" label="创建时间" min-width="140" sortable="custom">
                 <template #default="{ row }">{{ formatTime(row.createdAt) }}</template>
             </el-table-column>
             <el-table-column label="操作" width="260" fixed="right">
@@ -494,9 +494,9 @@
                     </div>
 
                     <el-table :data="sessions" border size="small" max-height="300" @sort-change="handleSessionSortChange">
-                        <el-table-column prop="nurtureAcc" label="养号" width="140" sortable="custom" />
-                        <el-table-column prop="newAcc" label="新号" width="140" sortable="custom" />
-                        <el-table-column prop="status" label="状态" width="100" sortable="custom">
+                        <el-table-column prop="nurtureAcc" label="养号" min-width="140" sortable="custom" />
+                        <el-table-column prop="newAcc" label="新号" min-width="140" sortable="custom" />
+                        <el-table-column prop="status" label="状态" min-width="100" sortable="custom">
                             <template #default="{ row }">
                                 <el-tag
                                     :type="row.status === 'completed' ? 'success' : row.status === 'failed' ? 'danger' : 'warning'"
@@ -506,14 +506,14 @@
                                 </el-tag>
                             </template>
                         </el-table-column>
-                        <el-table-column prop="rounds" label="轮数" width="80" align="center" sortable="custom">
+                        <el-table-column prop="rounds" label="轮数" min-width="80" align="center" sortable="custom">
                             <template #default="{ row }">{{ row.rounds }}/{{ row.maxRounds }}</template>
                         </el-table-column>
-                        <el-table-column prop="chatCount" label="消息数" width="80" align="center" sortable="custom" />
-                        <el-table-column prop="lastTime" label="最后活跃" width="160" sortable="custom">
+                        <el-table-column prop="chatCount" label="消息数" min-width="80" align="center" sortable="custom" />
+                        <el-table-column prop="lastTime" label="最后活跃" min-width="160" sortable="custom">
                             <template #default="{ row }">{{ formatTime(row.lastTime) }}</template>
                         </el-table-column>
-                        <el-table-column prop="startedAt" label="开始时间" width="160" sortable="custom">
+                        <el-table-column prop="startedAt" label="开始时间" min-width="160" sortable="custom">
                             <template #default="{ row }">{{ formatTime(row.startedAt) }}</template>
                         </el-table-column>
                         <el-table-column prop="endReason" label="结束原因" min-width="120" show-overflow-tooltip sortable="custom">
@@ -769,13 +769,13 @@
 
                 <div style="margin-top:18px; font-weight:bold;">步骤消息记录</div>
                 <el-table :data="sessionStepMessages" border size="small" max-height="300" style="margin-top:8px;">
-                    <el-table-column prop="fromAccount" label="发送方" width="150" sortable />
-                    <el-table-column prop="toAccount" label="接收方" width="150" sortable />
+                    <el-table-column prop="fromAccount" label="发送方" min-width="150" sortable />
+                    <el-table-column prop="toAccount" label="接收方" min-width="150" sortable />
                     <el-table-column prop="content" label="消息内容" min-width="220" show-overflow-tooltip sortable />
-                    <el-table-column prop="status" label="状态" width="100" sortable>
+                    <el-table-column prop="status" label="状态" min-width="100" sortable>
                         <template #default="{ row }">{{ getMessageStatusLabel(row.status) }}</template>
                     </el-table-column>
-                    <el-table-column prop="sentAt" label="发送时间" width="165" sortable>
+                    <el-table-column prop="sentAt" label="发送时间" min-width="165" sortable>
                         <template #default="{ row }">{{ formatTime(row.sentAt) }}</template>
                     </el-table-column>
                 </el-table>
@@ -819,7 +819,7 @@
         </el-dialog>
         <el-dialog v-model="messagePoolVisible" :title="`${languageLabel(messagePoolLanguage)}日常聊天文案（1000对）`" width="900px">
             <el-table :data="messagePoolRows" v-loading="messagePoolLoading" height="560" border>
-                <el-table-column prop="index" label="#" width="70" align="center" />
+                <el-table-column prop="index" label="#" min-width="70" align="center" />
                 <el-table-column prop="send" label="发送文案" min-width="330" show-overflow-tooltip />
                 <el-table-column prop="reply" label="回复文案" min-width="330" show-overflow-tooltip />
             </el-table>

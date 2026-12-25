@@ -28,15 +28,15 @@
       </div>
     </el-card>
 
-    <el-card shadow="never" class="section-card"><template #header><div class="section-title">进程占用排行</div></template><el-table :data="hardware.processes || []" stripe empty-text="暂无进程数据"><el-table-column prop="pid" label="PID" width="100" /><el-table-column prop="name" label="进程" min-width="220" show-overflow-tooltip /><el-table-column label="CPU" width="160"><template #default="{row}">{{ formatPercent(row.cpuPercent) }}</template></el-table-column><el-table-column label="内存" width="160"><template #default="{row}">{{ formatBytes(row.memoryBytes) }}</template></el-table-column></el-table></el-card>
+    <el-card shadow="never" class="section-card"><template #header><div class="section-title">进程占用排行</div></template><el-table :data="hardware.processes || []" stripe empty-text="暂无进程数据"><el-table-column prop="pid" label="PID" min-width="100" /><el-table-column prop="name" label="进程" min-width="220" show-overflow-tooltip /><el-table-column label="CPU" width="160"><template #default="{row}">{{ formatPercent(row.cpuPercent) }}</template></el-table-column><el-table-column label="内存" width="160"><template #default="{row}">{{ formatBytes(row.memoryBytes) }}</template></el-table-column></el-table></el-card>
 
     <el-card shadow="never" class="section-card errors-card">
       <template #header><div class="section-title">最近执行错误 <el-tag size="small" type="danger">{{ errors.length }}</el-tag><el-button class="test-button" size="small" type="warning" plain :loading="testing" @click="testMongoError">测试 Mongo 错误监控</el-button></div></template>
       <el-table :data="errors" stripe empty-text="暂无错误记录">
-        <el-table-column prop="time" label="时间" width="180"><template #default="{row}">{{ formatTime(row.time) }}</template></el-table-column>
-        <el-table-column prop="level" label="类型" width="110"><template #default="{row}"><el-tag size="small" :type="row.level === 'db_error' ? 'danger' : 'warning'">{{ row.level === 'db_error' ? 'MongoDB' : '应用错误' }}</el-tag></template></el-table-column>
+        <el-table-column prop="time" label="时间" min-width="180"><template #default="{row}">{{ formatTime(row.time) }}</template></el-table-column>
+        <el-table-column prop="level" label="类型" min-width="110"><template #default="{row}"><el-tag size="small" :type="row.level === 'db_error' ? 'danger' : 'warning'">{{ row.level === 'db_error' ? 'MongoDB' : '应用错误' }}</el-tag></template></el-table-column>
         <el-table-column prop="operation" label="执行语句/操作" min-width="260" show-overflow-tooltip />
-        <el-table-column prop="message" label="错误位置" width="260" show-overflow-tooltip />
+        <el-table-column prop="message" label="错误位置" min-width="260" show-overflow-tooltip />
         <el-table-column prop="error" label="错误信息" min-width="320" show-overflow-tooltip />
       </el-table>
     </el-card>

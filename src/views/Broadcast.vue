@@ -23,8 +23,8 @@
     </div>
 
     <el-table :data="tasks" v-loading="loading" border @sort-change="handleTaskSortChange">
-      <el-table-column prop="name" label="任务名称" width="140" sortable="custom" />
-      <el-table-column prop="accountGroup" label="账号分组" width="150" sortable="custom">
+      <el-table-column prop="name" label="任务名称" min-width="140" sortable="custom" />
+      <el-table-column prop="accountGroup" label="账号分组" min-width="150" sortable="custom">
         <template #default="{ row }">
           <el-tag v-for="g in (row.accountGroup || '').split(',')" :key="g" size="small" type="primary"
             style="margin: 2px;">
@@ -32,15 +32,15 @@
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="targetGroup" label="目标分组" width="110" sortable="custom" />
-      <el-table-column prop="messageType" label="类型" width="70" sortable="custom">
+      <el-table-column prop="targetGroup" label="目标分组" min-width="110" sortable="custom" />
+      <el-table-column prop="messageType" label="类型" min-width="70" sortable="custom">
         <template #default="{ row }">
           <el-tag :type="row.messageType === 'text' ? 'info' : 'warning'" size="small">
             {{ row.messageType === 'text' ? '文本' : '链接' }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="totalTargets" label="总数" width="60" sortable="custom" />
+      <el-table-column prop="totalTargets" label="总数" min-width="60" sortable="custom" />
       <!-- ✅ 新增：发送进度（已发送 / 总数） -->
       <el-table-column label="发送进度" width="150">
         <template #default="{ row }">
@@ -77,14 +77,14 @@
         </template>
       </el-table-column>
 
-      <el-table-column prop="status" label="状态" width="80" sortable="custom">
+      <el-table-column prop="status" label="状态" min-width="80" sortable="custom">
         <template #default="{ row }">
           <el-tag :type="getStatusType(row.status)" size="small">
             {{ getStatusLabel(row.status) }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="createdAt" label="创建时间" width="150" sortable="custom">
+      <el-table-column prop="createdAt" label="创建时间" min-width="150" sortable="custom">
         <template #default="{ row }">
           {{ formatTime(row.createdAt) }}
         </template>
@@ -233,10 +233,10 @@
             </div>
           </div>
           <el-table :data="subTasks" v-loading="subLoading" border size="small" @sort-change="handleSubTaskSortChange">
-            <el-table-column prop="account" label="账号" width="130" sortable="custom" />
-            <el-table-column prop="targetPhone" label="目标号码" width="130" sortable="custom" />
-            <el-table-column prop="targetName" label="目标名称" width="100" sortable="custom" />
-            <el-table-column prop="status" label="状态" width="90" sortable="custom">
+            <el-table-column prop="account" label="账号" min-width="130" sortable="custom" />
+            <el-table-column prop="targetPhone" label="目标号码" min-width="130" sortable="custom" />
+            <el-table-column prop="targetName" label="目标名称" min-width="100" sortable="custom" />
+            <el-table-column prop="status" label="状态" min-width="90" sortable="custom">
               <template #default="{ row }">
                 <el-tag :type="getSubStatusType(row.status)" size="small">
                   {{ getSubStatusLabel(row.status) }}
@@ -244,7 +244,7 @@
               </template>
             </el-table-column>
             <el-table-column prop="errorMsg" label="错误信息" min-width="150" show-overflow-tooltip sortable="custom" />
-            <el-table-column prop="sentAt" label="发送时间" width="150" sortable="custom">
+            <el-table-column prop="sentAt" label="发送时间" min-width="150" sortable="custom">
               <template #default="{ row }">
                 {{ formatTime(row.sentAt) }}
               </template>

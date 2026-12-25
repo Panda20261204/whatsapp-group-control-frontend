@@ -5,11 +5,11 @@
     </div>
 
     <el-table :data="list" v-loading="loading" border>
-      <el-table-column prop="name" label="模板名称" width="150" />
-      <el-table-column prop="title" label="链接标题" width="200" show-overflow-tooltip />
+      <el-table-column prop="name" label="模板名称" min-width="150" />
+      <el-table-column prop="title" label="链接标题" min-width="200" show-overflow-tooltip />
       <el-table-column prop="body" label="链接正文" min-width="200" show-overflow-tooltip />
       <el-table-column prop="url" label="链接地址" min-width="200" show-overflow-tooltip />
-      <el-table-column prop="button" label="按钮文字" width="100" />
+      <el-table-column prop="button" label="按钮文字" min-width="100" />
       <el-table-column label="操作" width="150" fixed="right">
         <template #default="{ row }">
           <el-button size="small" type="primary" link @click="openDialog(row)">编辑</el-button>

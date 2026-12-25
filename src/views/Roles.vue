@@ -7,7 +7,7 @@
     <el-card class="table-card">
       <el-table v-loading="loading" :data="roles" stripe>
         <el-table-column prop="name" label="角色名称" min-width="150" />
-        <el-table-column prop="code" label="角色标识" width="160"><template #default="{ row }"><el-tag effect="plain">{{ row.code }}</el-tag></template></el-table-column>
+        <el-table-column prop="code" label="角色标识" min-width="160"><template #default="{ row }"><el-tag effect="plain">{{ row.code }}</el-tag></template></el-table-column>
         <el-table-column prop="description" label="说明" min-width="240" />
         <el-table-column label="菜单数量" width="110"><template #default="{ row }">{{ row.menuIds?.includes('*') ? '全部' : row.menuIds?.length || 0 }}</template></el-table-column>
         <el-table-column label="权限数量" width="110"><template #default="{ row }">{{ row.permissions?.includes('*') ? '全部' : row.permissions?.length || 0 }}</template></el-table-column>

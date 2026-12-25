@@ -33,15 +33,15 @@
     <el-table :data="filteredAccounts" border v-loading="loading" @selection-change="handleSelectionChange"
       max-height="300">
       <el-table-column type="selection" width="40" />
-      <el-table-column prop="account" label="账号" width="150" />
-      <el-table-column prop="group" label="分组" width="100">
+      <el-table-column prop="account" label="账号" min-width="150" />
+      <el-table-column prop="group" label="分组" min-width="100">
         <template #default="{ row }">
           <el-tag size="small" :type="row.group ? 'primary' : 'info'">
             {{ row.group || '未分组' }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="status" label="状态" width="80">
+      <el-table-column prop="status" label="状态" min-width="80">
         <template #default="{ row }">
           <el-tag :type="getStatusType(row.status)" size="small">
             {{ getStatusText(row.status) }}
@@ -79,7 +79,7 @@
 
     <!-- 联系人列表 -->
     <el-table :data="contacts" border v-loading="contactsLoading" max-height="400">
-      <el-table-column prop="phone" label="手机号" width="150">
+      <el-table-column prop="phone" label="手机号" min-width="150">
         <template #default="{ row }">
           {{ getDisplayPhone(row) }}
         </template>
@@ -94,7 +94,7 @@
           {{ row.peerId || '-' }}
         </template>
       </el-table-column>
-      <el-table-column prop="createdAt" label="创建时间" width="170">
+      <el-table-column prop="createdAt" label="创建时间" min-width="170">
         <template #default="{ row }">
           {{ formatTime(row.createdAt) }}
         </template>

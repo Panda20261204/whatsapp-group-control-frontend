@@ -30,15 +30,15 @@
     <el-table :data="accounts" v-loading="loading" border stripe @selection-change="handleSelectionChange" @sort-change="handleSortChange"
       row-key="account">
       <el-table-column type="selection" width="40" />
-      <el-table-column prop="account" label="账号" width="150" sortable="custom" />
-      <el-table-column prop="group" label="分组" width="120" sortable="custom">
+      <el-table-column prop="account" label="账号" min-width="150" sortable="custom" />
+      <el-table-column prop="group" label="分组" min-width="120" sortable="custom">
         <template #default="{ row }">
           <el-tag size="small" :type="row.group ? 'primary' : 'info'">
             {{ row.group || '未分组' }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="status" label="状态" width="100" sortable="custom">
+      <el-table-column prop="status" label="状态" min-width="100" sortable="custom">
         <template #default="{ row }">
           <el-tag :type="getStatusType(row.status)" size="small">
             {{ getStatusText(row.status) }}
@@ -126,21 +126,21 @@
             <span v-else style="color:#999;">未命名</span>
           </template>
         </el-table-column>
-        <el-table-column prop="participants" label="成员数" width="80" align="center" />
-        <el-table-column prop="status" label="状态" width="100">
+        <el-table-column prop="participants" label="成员数" min-width="80" align="center" />
+        <el-table-column prop="status" label="状态" min-width="100">
           <template #default="{ row }">
             <el-tag :type="row.status === 'active' ? 'success' : 'info'" size="small">
               {{ row.status === 'active' ? '🟢 活跃' : '⚪ 已退出' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="owner" label="群主" width="140" show-overflow-tooltip>
+        <el-table-column prop="owner" label="群主" min-width="140" show-overflow-tooltip>
           <template #default="{ row }">
             <span v-if="row.owner">{{ row.owner }}</span>
             <span v-else style="color:#999;">-</span>
           </template>
         </el-table-column>
-        <el-table-column prop="createdAt" label="添加时间" width="170">
+        <el-table-column prop="createdAt" label="添加时间" min-width="170">
           <template #default="{ row }">
             {{ formatTime(row.createdAt) }}
           </template>

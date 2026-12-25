@@ -196,7 +196,7 @@
             </template>
           </el-table-column>
 
-          <el-table-column prop="status" label="状态" width="100" align="center" sortable>
+          <el-table-column prop="status" label="状态" min-width="100" align="center" sortable>
             <template #default="{ row }">
               <el-tag :type="row.status === 'online' || row.status === 'normal' ? 'success' : 'danger'" size="small" effect="plain">
                 {{ row.status === 'online' || row.status === 'normal' ? '在线' : '离线' }}
@@ -204,7 +204,7 @@
             </template>
           </el-table-column>
 
-          <el-table-column prop="phoneTag" label="对方标记" width="120" align="center" sortable>
+          <el-table-column prop="phoneTag" label="对方标记" min-width="120" align="center" sortable>
             <template #default="{ row }">
               <el-tag v-if="row.phoneTag || row.positionTag" type="warning" size="small">
                 {{ row.phoneTag || '-' }} - {{ row.positionTag || '-' }}
@@ -392,7 +392,7 @@
         </div>
         <el-table :data="privateMessages" border v-loading="privateLoading" max-height="450" stripe @sort-change="handlePrivateSortChange">
           <el-table-column type="index" label="#" width="50" />
-          <el-table-column prop="isOutgoing" label="方向" width="70" align="center" sortable="custom">
+          <el-table-column prop="isOutgoing" label="方向" min-width="70" align="center" sortable="custom">
             <template #default="{ row }">
               <el-tag :type="row.isOutgoing ? 'primary' : 'success'" size="small">
                 {{ row.isOutgoing ? '发送' : '接收' }}
@@ -405,7 +405,7 @@
               <span v-else>{{ row.senderLid }}</span>
             </template>
           </el-table-column>
-          <el-table-column prop="senderPhone" label="发送者手机号" width="140" sortable="custom">
+          <el-table-column prop="senderPhone" label="发送者手机号" min-width="140" sortable="custom">
             <template #default="{ row }">
               <span v-if="row.isOutgoing" style="color:#409eff;">{{ row.account }}</span>
               <span v-else-if="row.senderPhone">{{ row.senderPhone }}</span>
@@ -419,14 +419,14 @@
               <span v-else style="color:#999;">[非文本消息]</span>
             </template>
           </el-table-column>
-          <el-table-column prop="messageType" label="类型" width="100" sortable="custom">
+          <el-table-column prop="messageType" label="类型" min-width="100" sortable="custom">
             <template #default="{ row }">
               <el-tag size="small" :type="row.messageType === 'conversation' ? 'primary' : 'warning'">
                 {{ row.messageType || 'text' }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="receivedAt" label="时间" width="170" sortable="custom">
+          <el-table-column prop="receivedAt" label="时间" min-width="170" sortable="custom">
             <template #default="{ row }">{{ formatTime(row.receivedAt) }}</template>
           </el-table-column>
           <el-table-column label="操作" width="80" align="center">
@@ -792,23 +792,23 @@ const tableCacheKey = computed(() => `accounts-table-state:${route.name || route
 
 const defaultAccountColumns = [
   { key: 'selection', label: '选择', width: 55, visible: true },
-  { key: 'account', label: '账号', prop: 'account', width: 140, visible: true },
-  { key: 'group', label: '账号分组', prop: 'group', width: 130, visible: true },
-  { key: 'containerNumber', label: '容器编号', prop: 'containerNumber', width: 120, visible: true },
-  { key: 'remark', label: '备注', prop: 'remark', width: 200, visible: true },
-  { key: 'tag', label: '标记', prop: 'phoneTag', width: 120, sortable: true, visible: true },
-  { key: 'banCount', label: '封禁次数', prop: 'banCount', width: 130, align: 'center', sortable: true, visible: true },
-  { key: 'type', label: '类型', prop: 'isBusiness', width: 80, align: 'center', sortable: true, visible: true },
-  { key: 'contactCount', label: '联系人', prop: 'contactCount', width: 90, align: 'center', sortable: true, visible: true },
-  { key: 'status', label: '状态', prop: 'status', width: 130, visible: true },
-  { key: 'pairs', label: '配对', prop: 'chatPairs', width: 140, align: 'center', sortable: true, visible: true },
-  { key: 'proxyGroup', label: '代理分组', prop: 'proxyGroup', width: 100, visible: true },
+  { key: 'account', label: '账号', prop: 'account', minWidth: 140, visible: true },
+  { key: 'group', label: '账号分组', prop: 'group', minWidth: 130, visible: true },
+  { key: 'containerNumber', label: '容器编号', prop: 'containerNumber', minWidth: 120, visible: true },
+  { key: 'remark', label: '备注', prop: 'remark', minWidth: 200, visible: true },
+  { key: 'tag', label: '标记', prop: 'phoneTag', minWidth: 120, sortable: true, visible: true },
+  { key: 'banCount', label: '封禁次数', prop: 'banCount', minWidth: 130, align: 'center', sortable: true, visible: true },
+  { key: 'type', label: '类型', prop: 'isBusiness', minWidth: 80, align: 'center', sortable: true, visible: true },
+  { key: 'contactCount', label: '联系人', prop: 'contactCount', minWidth: 90, align: 'center', sortable: true, visible: true },
+  { key: 'status', label: '状态', prop: 'status', minWidth: 130, visible: true },
+  { key: 'pairs', label: '配对', prop: 'chatPairs', minWidth: 140, align: 'center', sortable: true, visible: true },
+  { key: 'proxyGroup', label: '代理分组', prop: 'proxyGroup', minWidth: 100, visible: true },
   { key: 'proxy', label: '代理IP', prop: 'proxy', minWidth: 180, overflow: true, visible: true },
-  { key: 'groupMsgSent', label: '群发消息', prop: 'groupMsgSent', width: 100, align: 'center', visible: true },
-  { key: 'groupMsgReceived', label: '群收消息', prop: 'groupMsgReceived', width: 100, align: 'center', visible: true },
-  { key: 'privateMsgReceived', label: '收私聊', prop: 'privateMsgReceived', width: 100, align: 'center', visible: true },
-  { key: 'createdAt', label: '创建时间', prop: 'createdAt', width: 160, sortable: true, visible: true },
-  { key: 'statusAt', label: '状态更新时间', prop: 'statusAt', width: 160, sortable: true, visible: true },
+  { key: 'groupMsgSent', label: '群发消息', prop: 'groupMsgSent', minWidth: 100, align: 'center', visible: true },
+  { key: 'groupMsgReceived', label: '群收消息', prop: 'groupMsgReceived', minWidth: 100, align: 'center', visible: true },
+  { key: 'privateMsgReceived', label: '收私聊', prop: 'privateMsgReceived', minWidth: 100, align: 'center', visible: true },
+  { key: 'createdAt', label: '创建时间', prop: 'createdAt', minWidth: 160, sortable: true, visible: true },
+  { key: 'statusAt', label: '状态更新时间', prop: 'statusAt', minWidth: 160, sortable: true, visible: true },
   { key: 'actions', label: '操作', width: 280, fixed: 'right', visible: true },
 ]
 const accountColumns = ref(defaultAccountColumns.map(column => ({ ...column })))

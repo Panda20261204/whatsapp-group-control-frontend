@@ -32,20 +32,20 @@
       </el-form>
       <el-table :data="records" v-loading="loading" stripe @sort-change="handleSortChange">
         <el-table-column prop="taskId" label="任务ID" min-width="220" show-overflow-tooltip sortable="custom" />
-        <el-table-column prop="taskType" label="注册类型" width="110"><template #default="{ row }">{{ taskTypeLabel(row.taskType) }}</template></el-table-column>
-        <el-table-column prop="platform" label="注册平台" width="110" />
-        <el-table-column prop="containerNumber" label="容器" width="105" show-overflow-tooltip>
+        <el-table-column prop="taskType" label="注册类型" min-width="110"><template #default="{ row }">{{ taskTypeLabel(row.taskType) }}</template></el-table-column>
+        <el-table-column prop="platform" label="注册平台" min-width="110" />
+        <el-table-column prop="containerNumber" label="容器" min-width="105" show-overflow-tooltip>
           <template #default="{ row }">{{ row.containerNumber || "-" }}</template>
         </el-table-column>
         <el-table-column prop="deviceSerial" label="设备序列号" min-width="180" sortable="custom" />
         <el-table-column prop="number" label="注册号码" min-width="145" sortable="custom" />
         <el-table-column prop="currentStep" label="当前步骤" min-width="150" sortable="custom" />
-        <el-table-column prop="status" label="状态" width="100" sortable="custom"><template #default="{ row }"><el-tag :type="statusType(row.status)">{{ statusLabel(row.status) }}</el-tag></template></el-table-column>
+        <el-table-column prop="status" label="状态" min-width="100" sortable="custom"><template #default="{ row }"><el-tag :type="statusType(row.status)">{{ statusLabel(row.status) }}</el-tag></template></el-table-column>
         <el-table-column prop="errorMessage" label="错误描述" min-width="220" show-overflow-tooltip sortable="custom" />
-        <el-table-column prop="refundStatus" label="退款状态" width="110" sortable="custom"><template #default="{ row }"><el-tag v-if="row.refundStatus" :type="refundStatusType(row.refundStatus)">{{ refundStatusLabel(row.refundStatus) }}</el-tag><span v-else>-</span></template></el-table-column>
-        <el-table-column prop="country" label="国家" width="90"><template #default="{ row }">{{ row.country || '-' }}</template></el-table-column>
-        <el-table-column prop="ddd" label="区号" width="80"><template #default="{ row }">{{ row.ddd || '-' }}</template></el-table-column>
-        <el-table-column prop="otp" label="验证码" width="100" sortable="custom" />
+        <el-table-column prop="refundStatus" label="退款状态" min-width="110" sortable="custom"><template #default="{ row }"><el-tag v-if="row.refundStatus" :type="refundStatusType(row.refundStatus)">{{ refundStatusLabel(row.refundStatus) }}</el-tag><span v-else>-</span></template></el-table-column>
+        <el-table-column prop="country" label="国家" min-width="90"><template #default="{ row }">{{ row.country || '-' }}</template></el-table-column>
+        <el-table-column prop="ddd" label="区号" min-width="80"><template #default="{ row }">{{ row.ddd || '-' }}</template></el-table-column>
+        <el-table-column prop="otp" label="验证码" min-width="100" sortable="custom" />
         <el-table-column label="创建时间" min-width="170"><template #default="{ row }">{{ formatTime(row.createdAt) }}</template></el-table-column>
         <el-table-column label="更新时间" min-width="170"><template #default="{ row }">{{ formatTime(row.updatedAt) }}</template></el-table-column>
       </el-table>

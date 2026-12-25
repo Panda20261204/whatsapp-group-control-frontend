@@ -10,29 +10,29 @@
     </div>
 
     <el-table :data="users" v-loading="loading" border @sort-change="handleSortChange">
-      <el-table-column prop="username" label="用户名" width="150" sortable="custom" />
-      <el-table-column prop="email" label="邮箱" width="200" sortable="custom" />
-      <el-table-column prop="phone" label="手机号" width="150" sortable="custom" />
-      <el-table-column prop="role" label="角色" width="100" sortable="custom">
+      <el-table-column prop="username" label="用户名" min-width="150" sortable="custom" />
+      <el-table-column prop="email" label="邮箱" min-width="200" sortable="custom" />
+      <el-table-column prop="phone" label="手机号" min-width="150" sortable="custom" />
+      <el-table-column prop="role" label="角色" min-width="100" sortable="custom">
         <template #default="{ row }">
           <el-tag :type="row.role === 1 ? 'danger' : row.role === 2 ? 'warning' : 'info'" size="small">
             {{ getRoleLabel(row.role) }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="status" label="状态" width="100" sortable="custom">
+      <el-table-column prop="status" label="状态" min-width="100" sortable="custom">
         <template #default="{ row }">
           <el-tag :type="row.status === 1 ? 'success' : 'danger'" size="small">
             {{ row.status === 1 ? '启用' : '禁用' }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="lastLoginAt" label="最后登录" width="170" sortable="custom">
+      <el-table-column prop="lastLoginAt" label="最后登录" min-width="170" sortable="custom">
         <template #default="{ row }">
           {{ formatTime(row.lastLoginAt) }}
         </template>
       </el-table-column>
-      <el-table-column prop="createdAt" label="创建时间" width="170" sortable="custom">
+      <el-table-column prop="createdAt" label="创建时间" min-width="170" sortable="custom">
         <template #default="{ row }">
           {{ formatTime(row.createdAt) }}
         </template>

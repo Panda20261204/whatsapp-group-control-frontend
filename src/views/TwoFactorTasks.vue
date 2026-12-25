@@ -16,13 +16,13 @@
     <el-card>
       <el-table :data="tasks" v-loading="loading" @sort-change="handleSortChange">
         <el-table-column prop="id" label="任务ID" min-width="225" show-overflow-tooltip sortable="custom" />
-        <el-table-column prop="provider" label="第三方平台" width="120" sortable="custom"><template #default="{ row }">{{ row.provider || '-' }}</template></el-table-column>
+        <el-table-column prop="provider" label="第三方平台" min-width="120" sortable="custom"><template #default="{ row }">{{ row.provider || '-' }}</template></el-table-column>
         <el-table-column label="容器" min-width="150" show-overflow-tooltip><template #default="{ row }">{{ (row.containerNumbers || []).join('、') || '-' }}</template></el-table-column>
-        <el-table-column prop="total" label="设备数" width="85" sortable="custom" />
-        <el-table-column prop="queued" label="排队中" width="85" sortable="custom"><template #default="{ row }"><span class="status-count count-queued">{{ row.queued || 0 }}</span></template></el-table-column>
-        <el-table-column prop="inProgress" label="进行中" width="85" sortable="custom"><template #default="{ row }"><span class="status-count count-progress">{{ row.inProgress || 0 }}</span></template></el-table-column>
-        <el-table-column prop="completed" label="已完成" width="85" sortable="custom"><template #default="{ row }"><span class="status-count count-completed">{{ row.completed || 0 }}</span></template></el-table-column>
-        <el-table-column prop="failed" label="失败" width="75" sortable="custom"><template #default="{ row }"><span class="status-count count-failed">{{ row.failed || 0 }}</span></template></el-table-column>
+        <el-table-column prop="total" label="设备数" min-width="85" sortable="custom" />
+        <el-table-column prop="queued" label="排队中" min-width="85" sortable="custom"><template #default="{ row }"><span class="status-count count-queued">{{ row.queued || 0 }}</span></template></el-table-column>
+        <el-table-column prop="inProgress" label="进行中" min-width="85" sortable="custom"><template #default="{ row }"><span class="status-count count-progress">{{ row.inProgress || 0 }}</span></template></el-table-column>
+        <el-table-column prop="completed" label="已完成" min-width="85" sortable="custom"><template #default="{ row }"><span class="status-count count-completed">{{ row.completed || 0 }}</span></template></el-table-column>
+        <el-table-column prop="failed" label="失败" min-width="75" sortable="custom"><template #default="{ row }"><span class="status-count count-failed">{{ row.failed || 0 }}</span></template></el-table-column>
         <el-table-column label="进度" width="190">
           <template #default="{ row }">
             <div class="progress-cell">
@@ -31,9 +31,9 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column prop="timeoutMinutes" label="等待超时" width="100" sortable="custom"><template #default="{ row }">{{ row.timeoutMinutes || 3 }} 分钟</template></el-table-column>
-        <el-table-column prop="createdAt" label="创建时间" width="170" sortable="custom"><template #default="{ row }">{{ formatTime(row.createdAt) }}</template></el-table-column>
-        <el-table-column prop="status" label="状态" width="100" sortable="custom"><template #default="{ row }"><el-tag :type="taskStatusType(row.status)">{{ taskStatusLabel(row.status) }}</el-tag></template></el-table-column>
+        <el-table-column prop="timeoutMinutes" label="等待超时" min-width="100" sortable="custom"><template #default="{ row }">{{ row.timeoutMinutes || 3 }} 分钟</template></el-table-column>
+        <el-table-column prop="createdAt" label="创建时间" min-width="170" sortable="custom"><template #default="{ row }">{{ formatTime(row.createdAt) }}</template></el-table-column>
+        <el-table-column prop="status" label="状态" min-width="100" sortable="custom"><template #default="{ row }"><el-tag :type="taskStatusType(row.status)">{{ taskStatusLabel(row.status) }}</el-tag></template></el-table-column>
         <el-table-column label="操作" width="220" fixed="right">
           <template #default="{ row }">
             <div class="row-actions">

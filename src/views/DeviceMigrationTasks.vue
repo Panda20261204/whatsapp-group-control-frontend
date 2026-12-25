@@ -22,15 +22,15 @@
     <el-card>
       <el-table :data="tasks" v-loading="loading" @sort-change="handleSortChange">
         <el-table-column prop="id" label="任务ID" min-width="220" show-overflow-tooltip sortable="custom" />
-        <el-table-column prop="provider" label="平台" width="100" sortable="custom" />
-        <el-table-column prop="sourceContainerNumber" label="源容器" width="110" sortable="custom" />
-        <el-table-column prop="toContainerNumber" label="目标容器" width="110" sortable="custom" />
-        <el-table-column prop="total" label="总数" width="80" sortable="custom" />
-        <el-table-column prop="queued" label="待执行" width="85" sortable="custom"><template #default="{ row }"><span class="status-count count-queued">{{ row.queued || 0 }}</span></template></el-table-column>
-        <el-table-column prop="inProgress" label="迁移中" width="85" sortable="custom"><template #default="{ row }"><span class="status-count count-progress">{{ row.inProgress || 0 }}</span></template></el-table-column>
-        <el-table-column prop="completed" label="已完成" width="85" sortable="custom"><template #default="{ row }"><span class="status-count count-completed">{{ row.completed || 0 }}</span></template></el-table-column>
-        <el-table-column prop="failed" label="失败" width="75" sortable="custom"><template #default="{ row }"><span class="status-count count-failed">{{ row.failed || 0 }}</span></template></el-table-column>
-        <el-table-column prop="stopped" label="已停止" width="80" sortable="custom"><template #default="{ row }"><span class="status-count count-stopped">{{ row.stopped || 0 }}</span></template></el-table-column>
+        <el-table-column prop="provider" label="平台" min-width="100" sortable="custom" />
+        <el-table-column prop="sourceContainerNumber" label="源容器" min-width="110" sortable="custom" />
+        <el-table-column prop="toContainerNumber" label="目标容器" min-width="110" sortable="custom" />
+        <el-table-column prop="total" label="总数" min-width="80" sortable="custom" />
+        <el-table-column prop="queued" label="待执行" min-width="85" sortable="custom"><template #default="{ row }"><span class="status-count count-queued">{{ row.queued || 0 }}</span></template></el-table-column>
+        <el-table-column prop="inProgress" label="迁移中" min-width="85" sortable="custom"><template #default="{ row }"><span class="status-count count-progress">{{ row.inProgress || 0 }}</span></template></el-table-column>
+        <el-table-column prop="completed" label="已完成" min-width="85" sortable="custom"><template #default="{ row }"><span class="status-count count-completed">{{ row.completed || 0 }}</span></template></el-table-column>
+        <el-table-column prop="failed" label="失败" min-width="75" sortable="custom"><template #default="{ row }"><span class="status-count count-failed">{{ row.failed || 0 }}</span></template></el-table-column>
+        <el-table-column prop="stopped" label="已停止" min-width="80" sortable="custom"><template #default="{ row }"><span class="status-count count-stopped">{{ row.stopped || 0 }}</span></template></el-table-column>
         <el-table-column label="进度" width="190">
           <template #default="{ row }">
             <div class="progress-cell">
@@ -39,11 +39,11 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column prop="status" label="状态" width="95" sortable="custom">
+        <el-table-column prop="status" label="状态" min-width="95" sortable="custom">
           <template #default="{ row }"><el-tag :type="taskStatusType(row.status)">{{ taskStatusLabel(row.status) }}</el-tag></template>
         </el-table-column>
-        <el-table-column prop="createdAt" label="创建时间" width="170" sortable="custom"><template #default="{ row }">{{ formatTime(row.createdAt) }}</template></el-table-column>
-        <el-table-column prop="completedAt" label="完成时间" width="170" sortable="custom"><template #default="{ row }">{{ formatTime(row.completedAt) }}</template></el-table-column>
+        <el-table-column prop="createdAt" label="创建时间" min-width="170" sortable="custom"><template #default="{ row }">{{ formatTime(row.createdAt) }}</template></el-table-column>
+        <el-table-column prop="completedAt" label="完成时间" min-width="170" sortable="custom"><template #default="{ row }">{{ formatTime(row.completedAt) }}</template></el-table-column>
         <el-table-column label="操作" width="250" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="openDetail(row)">详情</el-button>
@@ -141,14 +141,14 @@
       </div>
       <el-table :data="detailItems" v-loading="detailLoading" max-height="460" empty-text="暂无迁移明细">
         <el-table-column prop="deviceSerial" label="序列号" min-width="170" sortable />
-        <el-table-column prop="currentContainerNumber" label="当前容器" width="110" sortable><template #default="{ row }">{{ row.currentContainerNumber || '-' }}</template></el-table-column>
-        <el-table-column prop="deviceStatus" label="设备状态" width="90" sortable><template #default="{ row }">{{ row.deviceStatus === 'online' ? '已开机' : row.deviceStatus === 'offline' ? '已关机' : '-' }}</template></el-table-column>
-        <el-table-column prop="agentStatus" label="适配器" width="80" sortable><template #default="{ row }">{{ row.agentStatus === 'online' ? '在线' : row.agentStatus === 'offline' ? '离线' : '-' }}</template></el-table-column>
-        <el-table-column prop="status" label="迁移状态" width="100" sortable><template #default="{ row }"><el-tag :type="detailStatusType(row.status)">{{ detailStatusLabel(row.status) }}</el-tag></template></el-table-column>
+        <el-table-column prop="currentContainerNumber" label="当前容器" min-width="110" sortable><template #default="{ row }">{{ row.currentContainerNumber || '-' }}</template></el-table-column>
+        <el-table-column prop="deviceStatus" label="设备状态" min-width="90" sortable><template #default="{ row }">{{ row.deviceStatus === 'online' ? '已开机' : row.deviceStatus === 'offline' ? '已关机' : '-' }}</template></el-table-column>
+        <el-table-column prop="agentStatus" label="适配器" min-width="80" sortable><template #default="{ row }">{{ row.agentStatus === 'online' ? '在线' : row.agentStatus === 'offline' ? '离线' : '-' }}</template></el-table-column>
+        <el-table-column prop="status" label="迁移状态" min-width="100" sortable><template #default="{ row }"><el-tag :type="detailStatusType(row.status)">{{ detailStatusLabel(row.status) }}</el-tag></template></el-table-column>
         <el-table-column prop="messageId" label="命令ID" min-width="190" show-overflow-tooltip sortable />
-        <el-table-column prop="sentAt" label="下发时间" width="170" sortable><template #default="{ row }">{{ formatTime(row.sentAt) }}</template></el-table-column>
-        <el-table-column prop="completedAt" label="完成时间" width="170" sortable><template #default="{ row }">{{ formatTime(row.completedAt) }}</template></el-table-column>
-        <el-table-column prop="errorCode" label="错误码" width="160" show-overflow-tooltip sortable><template #default="{ row }">{{ row.errorCode || '-' }}</template></el-table-column>
+        <el-table-column prop="sentAt" label="下发时间" min-width="170" sortable><template #default="{ row }">{{ formatTime(row.sentAt) }}</template></el-table-column>
+        <el-table-column prop="completedAt" label="完成时间" min-width="170" sortable><template #default="{ row }">{{ formatTime(row.completedAt) }}</template></el-table-column>
+        <el-table-column prop="errorCode" label="错误码" min-width="160" show-overflow-tooltip sortable><template #default="{ row }">{{ row.errorCode || '-' }}</template></el-table-column>
         <el-table-column prop="errorMessage" label="错误描述" min-width="200" show-overflow-tooltip sortable />
       </el-table>
       <template #footer><el-button @click="detailVisible = false">关闭</el-button></template>

@@ -107,6 +107,9 @@ html.gray-mode.color-weak-mode { filter: grayscale(1) saturate(.78); }
 .el-card__body { padding:22px !important; }
 .el-table { --el-table-header-bg-color:#f7f9fc; --el-table-row-hover-bg-color:#f5f8ff; --el-table-border-color:var(--line); color:var(--ink); }
 .el-table th.el-table__cell { color:#6d7d98; font-weight:600; font-size:12px; }
+.el-table th.el-table__cell.is-sortable > .cell { padding-left:8px; padding-right:8px; white-space:nowrap; }
+.el-table th.el-table__cell.is-sortable .caret-wrapper { width:16px; }
+.el-table th.el-table__cell.is-sortable .sort-caret { left:3px; }
 .el-table td.el-table__cell { font-size:13px; }
 .el-table--border .el-table__inner-wrapper::after, .el-table--border::after { background-color:var(--line); }
 .el-dialog { border-radius:16px !important; overflow:hidden; }
