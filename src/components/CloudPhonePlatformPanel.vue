@@ -76,7 +76,7 @@ const deviceOptions = ref([])
 const deviceLoading = ref(false)
 let subscriptionTimer
 
-const selectOptions = { status: [{ label: '在线', value: 'online' }, { label: '离线', value: 'offline' }], wsStatus: [{ label: '未注册', value: 'unregistered' }, { label: '正常', value: 'normal' }, { label: '登出', value: 'logout' }, { label: '封禁', value: 'banned' }, { label: '申诉中', value: 'appealing' }, { label: '禁言', value: 'muted' }], environmentStatus: [{ label: '未开始', value: 'not_started' }, { label: '检测中', value: 'checking' }, { label: '有效', value: 'valid' }, { label: '无效', value: 'invalid' }], messageType: [{ label: '文本', value: 'text' }] }
+const selectOptions = { status: [{ label: '在线', value: 'online' }, { label: '离线', value: 'offline' }], wsStatus: [{ label: '未注册', value: 'unregistered' }, { label: '注册中', value: 'registering' }, { label: '正常', value: 'normal' }, { label: '登出', value: 'logout' }, { label: '封禁', value: 'banned' }, { label: '禁言', value: 'muted' }, { label: '申诉中', value: 'appealing' }], environmentStatus: [{ label: '未开始', value: 'not_started' }, { label: '检测中', value: 'checking' }, { label: '有效', value: 'valid' }, { label: '无效', value: 'invalid' }], messageType: [{ label: '文本', value: 'text' }] }
 const commandForm = reactive({ serialNumber: '', serialNumbers: '', numbers: '', status: 'online', count: 1, taskId: '', detailId: '', phoneNumber: '', whatsappNumber: '', country: 'BR', iso: '', app: 'whatsapp', otp: '123456', verificationCode: 'ABCD-EFGH', expiresAt: '', senderNumber: '', receiverNumber: '', content: '', messageType: 'text', port: '10001' })
 const commandFieldMap = {
   'device.power.set': [{ key: 'serialNumber', label: '设备序列号', placeholder: '可为空' }, { key: 'status', label: '目标状态', type: 'select', options: selectOptions.status }],

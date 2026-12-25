@@ -73,7 +73,7 @@
                      :loading="devicesLoading" :disabled="createLoading || !createForm.containerNumbers.length || !eligibleDevices.length"
                      placeholder="不选默认全部可用设备">
             <el-option v-for="item in eligibleDevices" :key="item.id" :value="item.id"
-                       :label="`${item.containerNumber} / ${item.serialNumber}（${item.wsNumber}）`" />
+                       :label="`${item.containerNumber} / ${item.serialNumber}（${item.wsNumber}，${wsStatusLabel(item.wsStatus)}）`" />
           </el-select>
           <div class="form-tip">仅显示已绑定 WS 号码、WS 状态为正常或禁言且未设置两步认证密码的设备；不选默认全部。</div>
         </el-form-item>
@@ -130,6 +130,7 @@ const devicesLoading = ref(false)
 const targetCount = computed(() => createForm.value.deviceIds.length || eligibleDevices.value.length)
 
 const normalizeStatus = value => String(value || '').trim().toLowerCase()
+const wsStatusLabel = status => ({ unregistered: '未注册', registering: '注册中', normal: '正常', registered: '正常', logout: '登出', logged_out: '登出', banned: '封禁', muted: '禁言', appealing: '申诉中' }[status] || status || '-')
 const isEligibleDevice = device => Boolean(String(device.wsNumber || '').trim()) &&
   ['normal', 'muted'].includes(normalizeStatus(device.wsStatus)) &&
   !String(device.twoFactorPassword || '').trim()

@@ -132,7 +132,7 @@ const actionLabel = computed(() => {
 const selectedContainer = computed(() => containers.value.find(item => item.containerNumber === form.containerNumber) || null)
 const selectedDevice = computed(() => unregisteredDevices.value.find(item => item.serialNumber === form.serialNumber) || null)
 const deviceStatusLabel = status => ({ online: '已开机', offline: '已关机', starting: '开机中', stopping: '关机中' }[status] || status || '未知')
-const wsStatusLabel = status => ({ unregistered: '未注册', normal: '正常', registered: '正常', banned: '封禁', appealing: '申诉中', muted: '禁言', logout: '登出', logged_out: '登出' }[status] || status || '未同步')
+const wsStatusLabel = status => ({ unregistered: '未注册', registering: '注册中', normal: '正常', registered: '正常', logout: '登出', logged_out: '登出', banned: '封禁', muted: '禁言', appealing: '申诉中' }[status] || status || '未同步')
 const cloudphoneProviders = computed(() => [...new Set(containers.value.map(item => String(item.provider || '').trim()).filter(Boolean))])
 const filteredContainers = computed(() => containers.value.filter(item => item.provider === form.provider))
 const currentSubject = computed(() => currentStep.value.subject

@@ -572,11 +572,12 @@
           <span style="font-weight:bold; color:#606266;">{{ chatMode !== 'web' ? 'WS 状态' : '账号统计:' }}</span>
           <span style="color:#606266;">总数: <strong>{{ detailStatusAccounts.length }}</strong></span>
           <template v-if="chatMode !== 'web'">
+            <span style="color:#909399;">⚪ 未注册: <strong>{{ unregisteredCount }}</strong></span>
+            <span style="color:#409eff;">🔵 注册中: <strong>{{ registeringCount }}</strong></span>
             <span style="color:#67c23a;">🟢 正常: <strong>{{ normalCount }}</strong></span>
+            <span style="color:#909399;">⚪ 登出: <strong>{{ logoutCount }}</strong></span>
             <span style="color:#f56c6c;">🚫 封禁: <strong>{{ bannedCount }}</strong></span>
             <span style="color:#e6a23c;">🔇 禁言: <strong>{{ mutedCount }}</strong></span>
-            <span style="color:#909399;">⚪ 登出: <strong>{{ logoutCount }}</strong></span>
-            <span style="color:#909399;">⚪ 未注册: <strong>{{ unregisteredCount }}</strong></span>
             <span v-if="appealingCount">申诉中 <strong>{{ appealingCount }}</strong></span>
             <span v-if="unknownCount">未知 <strong>{{ unknownCount }}</strong></span>
           </template>
@@ -1490,7 +1491,7 @@ const detailParticipantAccounts = computed(() => [...new Set(sessions.value.flat
 const detailStatusAccounts = computed(() => chatMode.value === 'device'
   ? (detailTask.value?.accounts || [])
   : (detailTask.value?.accounts || []))
-const deviceTaskWSStatusOrder = { normal: 1, muted: 2, banned: 3, appealing: 4, logout: 5, unregistered: 6, unknown: 7 }
+const deviceTaskWSStatusOrder = { unregistered: 1, registering: 2, normal: 3, logout: 4, banned: 5, muted: 6, appealing: 7, unknown: 8 }
 const sortDeviceTaskAccountsByWSStatus = (accounts) => [...accounts].sort((a, b) => {
   const orderA = deviceTaskWSStatusOrder[getAccountStatus(a).status] ?? 99
   const orderB = deviceTaskWSStatusOrder[getAccountStatus(b).status] ?? 99
@@ -1705,6 +1706,7 @@ const bannedCount = computed(() =>
 const mutedCount = computed(() => detailStatusAccounts.value.filter(a => getAccountStatus(a).status === 'muted').length)
 const logoutCount = computed(() => detailStatusAccounts.value.filter(a => getAccountStatus(a).status === 'logout').length)
 const unregisteredCount = computed(() => detailStatusAccounts.value.filter(a => getAccountStatus(a).status === 'unregistered').length)
+const registeringCount = computed(() => detailStatusAccounts.value.filter(a => getAccountStatus(a).status === 'registering').length)
 const appealingCount = computed(() => detailStatusAccounts.value.filter(a => getAccountStatus(a).status === 'appealing').length)
 const cooldownCount = computed(() =>
   detailStatusAccounts.value.filter(a => getAccountStatusShort(a) === '⏳').length
@@ -1775,6 +1777,7 @@ const getAccountStatus = (account) => {
       registered: { status: 'normal', label: '正常', type: 'success' },
       正常: { status: 'normal', label: '正常', type: 'success' },
       unregistered: { status: 'unregistered', label: '未注册', type: 'info' },
+      registering: { status: 'registering', label: '注册中', type: 'primary' },
       banned: { status: 'banned', label: '封禁', type: 'danger' },
       muted: { status: 'muted', label: '禁言', type: 'warning' },
       logout: { status: 'logout', label: '登出', type: 'info' },
@@ -1845,6 +1848,7 @@ const getAccountStatusShort = (account) => {
   if (status.status === 'banned') return '🚫'
   if (isAccountCooling(account)) return '⏳'
   if (status.status === 'online' || status.status === 'normal') return '🟢'
+  if (status.status === 'registering') return '🔵'
   if (status.status === 'muted') return '🔇'
   if (status.status === 'logout' || status.status === 'unregistered') return '⚪'
   if (status.status === 'logging') return '🟡'

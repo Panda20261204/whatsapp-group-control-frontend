@@ -43,6 +43,7 @@
         <el-table-column prop="deviceSerial" label="设备序列号" min-width="155" />
         <el-table-column prop="containerNumber" label="容器" width="100" />
         <el-table-column prop="wsNumber" label="WS号码" min-width="150"><template #default="{ row }">{{ row.wsNumber || '-' }}</template></el-table-column>
+        <el-table-column label="WS状态" width="95"><template #default="{ row }">{{ wsStatusLabel(row.wsStatus) }}</template></el-table-column>
         <el-table-column label="设备状态" width="95"><template #default="{ row }">{{ deviceStatusLabel(row.deviceStatus) }}</template></el-table-column>
         <el-table-column prop="currentStep" label="当前步骤" width="125" />
         <el-table-column label="状态" width="95"><template #default="{ row }"><el-tag :type="detailStatusType(row.status)">{{ detailStatusLabel(row.status) }}</el-tag></template></el-table-column>
@@ -89,6 +90,7 @@ let refreshTimer
 let nowTimer
 
 const normalizeStatus = value => String(value || '').trim().toLowerCase()
+const wsStatusLabel = status => ({ unregistered: '未注册', registering: '注册中', normal: '正常', registered: '正常', logout: '登出', logged_out: '登出', banned: '封禁', muted: '禁言', appealing: '申诉中' }[status] || status || '-')
 const deviceStatusLabel = status => ({ online: '在线', offline: '离线', starting: '开机中', stopping: '关机中' }[normalizeStatus(status)] || status || '-')
 const taskStatusLabel = status => ({ running: '进行中', stopped: '已暂停', completed: '已完成' }[status] || status || '未知')
 const taskStatusType = status => status === 'running' ? 'success' : status === 'completed' ? 'info' : 'warning'

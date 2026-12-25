@@ -105,7 +105,7 @@ const fetchProtocolStatus = async () => {
 const registrationStats = ref([])
 const registrationSuccessTotal = ref(0)
 const selectedRegistrationCountry = ref('')
-const cloudPhoneStats = ref({ containers: 0, devices: 0, poweredOn: 0, poweredOff: 0, agentOnline: 0, agentOffline: 0, numbers: 0, validNumbers: 0, unregistered: 0, banned: 0, muted: 0, loggedOut: 0, onlineCapacity: 0, capacityLimit: 0, availableSlots: 0 })
+const cloudPhoneStats = ref({ containers: 0, devices: 0, poweredOn: 0, poweredOff: 0, agentOnline: 0, agentOffline: 0, numbers: 0, validNumbers: 0, unregistered: 0, registering: 0, banned: 0, muted: 0, loggedOut: 0, onlineCapacity: 0, capacityLimit: 0, availableSlots: 0 })
 const deviceChatStats = ref({ tasks: 0, participants: 0, pairs: 0, messages: 0, activeSessions: 0, status: '未创建' })
 const dashboardLoading = ref(false)
 const cloudSummaryCards = computed(() => [
@@ -114,11 +114,12 @@ const cloudSummaryCards = computed(() => [
   { title: '已开机', value: cloudPhoneStats.value.poweredOn, icon: SwitchButton, color: 'linear-gradient(135deg,#67c23a,#3da35d)' },
   { title: '适配器在线', value: cloudPhoneStats.value.agentOnline, icon: DataLine, color: 'linear-gradient(135deg,#8b7cf6,#6956d8)' },
   { title: 'WS号码', value: cloudPhoneStats.value.numbers, icon: DataLine, color: 'linear-gradient(135deg,#f6bd16,#e69b00)' },
+  { title: '未注册号码', value: cloudPhoneStats.value.unregistered, icon: SwitchButton, color: 'linear-gradient(135deg,#909399,#626a73)' },
+  { title: '注册中号码', value: cloudPhoneStats.value.registering, icon: SwitchButton, color: 'linear-gradient(135deg,#409eff,#2b7cd3)' },
   { title: '有效号码', value: cloudPhoneStats.value.validNumbers, icon: DataLine, color: 'linear-gradient(135deg,#20c997,#0ca678)' },
-  { title: '封禁号码', value: cloudPhoneStats.value.banned, icon: Warning, color: 'linear-gradient(135deg,#f56c6c,#d9363e)' },
-  { title: '禁言号码', value: cloudPhoneStats.value.muted, icon: Warning, color: 'linear-gradient(135deg,#f59e0b,#d97706)' },
   { title: '登出号码', value: cloudPhoneStats.value.loggedOut, icon: SwitchButton, color: 'linear-gradient(135deg,#94a3b8,#64748b)' },
-  { title: '未注册号码', value: cloudPhoneStats.value.unregistered, icon: SwitchButton, color: 'linear-gradient(135deg,#909399,#626a73)' }
+  { title: '封禁号码', value: cloudPhoneStats.value.banned, icon: Warning, color: 'linear-gradient(135deg,#f56c6c,#d9363e)' },
+  { title: '禁言号码', value: cloudPhoneStats.value.muted, icon: Warning, color: 'linear-gradient(135deg,#f59e0b,#d97706)' }
 ])
 const registrationCountries = computed(() => [...new Set(registrationStats.value.map(item => item.country).filter(Boolean))])
 const filteredRegistrationStats = computed(() => selectedRegistrationCountry.value ? registrationStats.value.filter(item => item.country === selectedRegistrationCountry.value) : registrationStats.value)
