@@ -605,10 +605,25 @@
                             <!-- 右侧：聊天内容 -->
                             <div style="flex:1; display:flex; flex-direction:column;">
                                 <div
-                                    style="padding:10px; border-bottom:1px solid #ebeef5; background:#fff; font-weight:bold;">
-                                    {{ currentSessionInfo ? `${currentSessionInfo.nurtureAcc} ↔
+                                    style="padding:10px; border-bottom:1px solid #ebeef5; background:#fff; font-weight:bold; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                                    <span>{{ currentSessionInfo ? `${currentSessionInfo.nurtureAcc} ↔
                                     ${currentSessionInfo.newAcc}` :
-                                        '请选择左侧会话' }}
+                                        '请选择左侧会话' }}</span>
+                                    <div style="display:flex; gap:6px; align-items:center;">
+                                        <el-select v-model="messageSortField" placeholder="排序字段" clearable size="small"
+                                            style="width:112px" @change="applyMessageSort">
+                                            <el-option label="发送时间" value="sentAt" />
+                                            <el-option label="创建时间" value="createdAt" />
+                                            <el-option label="状态" value="status" />
+                                            <el-option label="发送方" value="fromAccount" />
+                                            <el-option label="接收方" value="toAccount" />
+                                        </el-select>
+                                        <el-select v-model="messageSortOrder" :disabled="!messageSortField"
+                                            size="small" style="width:76px" @change="applyMessageSort">
+                                            <el-option label="降序" value="desc" />
+                                            <el-option label="升序" value="asc" />
+                                        </el-select>
+                                    </div>
                                 </div>
                                 <div style="flex:1; overflow-y: auto; padding:15px; background:#f5f7fa;">
                                     <div v-if="!currentSessionId"
@@ -754,13 +769,13 @@
 
                 <div style="margin-top:18px; font-weight:bold;">步骤消息记录</div>
                 <el-table :data="sessionStepMessages" border size="small" max-height="300" style="margin-top:8px;">
-                    <el-table-column prop="fromAccount" label="发送方" width="150" />
-                    <el-table-column prop="toAccount" label="接收方" width="150" />
-                    <el-table-column prop="content" label="消息内容" min-width="220" show-overflow-tooltip />
-                    <el-table-column prop="status" label="状态" width="100">
+                    <el-table-column prop="fromAccount" label="发送方" width="150" sortable />
+                    <el-table-column prop="toAccount" label="接收方" width="150" sortable />
+                    <el-table-column prop="content" label="消息内容" min-width="220" show-overflow-tooltip sortable />
+                    <el-table-column prop="status" label="状态" width="100" sortable>
                         <template #default="{ row }">{{ getMessageStatusLabel(row.status) }}</template>
                     </el-table-column>
-                    <el-table-column prop="sentAt" label="发送时间" width="165">
+                    <el-table-column prop="sentAt" label="发送时间" width="165" sortable>
                         <template #default="{ row }">{{ formatTime(row.sentAt) }}</template>
                     </el-table-column>
                 </el-table>
@@ -1413,7 +1428,7 @@ const fetchTaskDetail = async () => {
             repeat_page: repeatPage.value,
             repeat_page_size: repeatPageSize.value,
             ...sessionSort.sortParams(),
-            ...messageSort.sortParams(),
+            ...messageSortParams(),
             ...detailRepeatSort.sortParams(),
         }
 
@@ -1446,7 +1461,12 @@ const fetchTaskDetail = async () => {
 }
 
 const sessionSort = useListSort(fetchTaskDetail, { fieldKey: 'session_sort_field', orderKey: 'session_sort_order' })
-const messageSort = useListSort(fetchTaskDetail, { fieldKey: 'message_sort_field', orderKey: 'message_sort_order' })
+const { sortField: messageSortField, sortOrder: messageSortOrder, sortParams: messageSortParams } = useListSort(fetchTaskDetail, { fieldKey: 'message_sort_field', orderKey: 'message_sort_order' })
+const applyMessageSort = () => {
+    if (messageSortField.value && !messageSortOrder.value) messageSortOrder.value = 'desc'
+    messagePage.value = 1
+    fetchTaskDetail()
+}
 const detailRepeatSort = useListSort(fetchTaskDetail, { fieldKey: 'repeat_sort_field', orderKey: 'repeat_sort_order' })
 const handleSessionSortChange = sessionSort.handleSortChange
 

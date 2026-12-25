@@ -43,12 +43,12 @@
         <el-table-column prop="deviceSerial" label="设备序列号" min-width="155" sortable="custom" />
         <el-table-column prop="containerNumber" label="容器" width="100" sortable="custom" />
         <el-table-column prop="wsNumber" label="WS号码" min-width="150" sortable="custom"><template #default="{ row }">{{ row.wsNumber || '-' }}</template></el-table-column>
-        <el-table-column label="WS状态" width="95"><template #default="{ row }">{{ wsStatusLabel(row.wsStatus) }}</template></el-table-column>
-        <el-table-column label="设备状态" width="95"><template #default="{ row }">{{ deviceStatusLabel(row.deviceStatus) }}</template></el-table-column>
+        <el-table-column prop="wsStatus" label="WS状态" width="95" sortable="custom"><template #default="{ row }">{{ wsStatusLabel(row.wsStatus) }}</template></el-table-column>
+        <el-table-column prop="deviceStatus" label="设备状态" width="95" sortable="custom"><template #default="{ row }">{{ deviceStatusLabel(row.deviceStatus) }}</template></el-table-column>
         <el-table-column prop="currentStep" label="当前步骤" width="125" sortable="custom" />
         <el-table-column prop="status" label="状态" width="95" sortable="custom"><template #default="{ row }"><el-tag :type="detailStatusType(row.status)">{{ detailStatusLabel(row.status) }}</el-tag></template></el-table-column>
         <el-table-column prop="password" label="下发密码" width="130" sortable="custom"><template #default="{ row }"><span class="password-text">{{ row.password || '-' }}</span></template></el-table-column>
-        <el-table-column label="倒计时" width="95"><template #default="{ row }"><span :class="{ expired: countdownSeconds(row) === 0 && row.status === 'in_progress' }">{{ countdownText(row) }}</span></template></el-table-column>
+        <el-table-column prop="deadlineAt" label="倒计时" width="95" sortable="custom"><template #default="{ row }"><span :class="{ expired: countdownSeconds(row) === 0 && row.status === 'in_progress' }">{{ countdownText(row) }}</span></template></el-table-column>
         <el-table-column prop="errorMessage" label="错误描述" min-width="220" show-overflow-tooltip sortable="custom"><template #default="{ row }"><span v-if="row.errorMessage" class="task-error">{{ row.errorMessage }}</span><span v-else>-</span></template></el-table-column>
         <el-table-column label="操作" width="170" fixed="right">
           <template #default="{ row }">

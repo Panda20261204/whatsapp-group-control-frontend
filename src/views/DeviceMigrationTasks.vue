@@ -140,16 +140,16 @@
         <span>进度：{{ taskFinished(detailTask) }}/{{ detailTask.total }}</span>
       </div>
       <el-table :data="detailItems" v-loading="detailLoading" max-height="460" empty-text="暂无迁移明细">
-        <el-table-column prop="deviceSerial" label="序列号" min-width="170" />
-        <el-table-column label="当前容器" width="110"><template #default="{ row }">{{ row.currentContainerNumber || '-' }}</template></el-table-column>
-        <el-table-column label="设备状态" width="90"><template #default="{ row }">{{ row.deviceStatus === 'online' ? '已开机' : row.deviceStatus === 'offline' ? '已关机' : '-' }}</template></el-table-column>
-        <el-table-column label="适配器" width="80"><template #default="{ row }">{{ row.agentStatus === 'online' ? '在线' : row.agentStatus === 'offline' ? '离线' : '-' }}</template></el-table-column>
-        <el-table-column label="迁移状态" width="100"><template #default="{ row }"><el-tag :type="detailStatusType(row.status)">{{ detailStatusLabel(row.status) }}</el-tag></template></el-table-column>
-        <el-table-column prop="messageId" label="命令ID" min-width="190" show-overflow-tooltip />
-        <el-table-column label="下发时间" width="170"><template #default="{ row }">{{ formatTime(row.sentAt) }}</template></el-table-column>
-        <el-table-column label="完成时间" width="170"><template #default="{ row }">{{ formatTime(row.completedAt) }}</template></el-table-column>
-        <el-table-column label="错误码" width="160" show-overflow-tooltip><template #default="{ row }">{{ row.errorCode || '-' }}</template></el-table-column>
-        <el-table-column prop="errorMessage" label="错误描述" min-width="200" show-overflow-tooltip />
+        <el-table-column prop="deviceSerial" label="序列号" min-width="170" sortable />
+        <el-table-column prop="currentContainerNumber" label="当前容器" width="110" sortable><template #default="{ row }">{{ row.currentContainerNumber || '-' }}</template></el-table-column>
+        <el-table-column prop="deviceStatus" label="设备状态" width="90" sortable><template #default="{ row }">{{ row.deviceStatus === 'online' ? '已开机' : row.deviceStatus === 'offline' ? '已关机' : '-' }}</template></el-table-column>
+        <el-table-column prop="agentStatus" label="适配器" width="80" sortable><template #default="{ row }">{{ row.agentStatus === 'online' ? '在线' : row.agentStatus === 'offline' ? '离线' : '-' }}</template></el-table-column>
+        <el-table-column prop="status" label="迁移状态" width="100" sortable><template #default="{ row }"><el-tag :type="detailStatusType(row.status)">{{ detailStatusLabel(row.status) }}</el-tag></template></el-table-column>
+        <el-table-column prop="messageId" label="命令ID" min-width="190" show-overflow-tooltip sortable />
+        <el-table-column prop="sentAt" label="下发时间" width="170" sortable><template #default="{ row }">{{ formatTime(row.sentAt) }}</template></el-table-column>
+        <el-table-column prop="completedAt" label="完成时间" width="170" sortable><template #default="{ row }">{{ formatTime(row.completedAt) }}</template></el-table-column>
+        <el-table-column prop="errorCode" label="错误码" width="160" show-overflow-tooltip sortable><template #default="{ row }">{{ row.errorCode || '-' }}</template></el-table-column>
+        <el-table-column prop="errorMessage" label="错误描述" min-width="200" show-overflow-tooltip sortable />
       </el-table>
       <template #footer><el-button @click="detailVisible = false">关闭</el-button></template>
     </el-dialog>

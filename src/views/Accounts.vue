@@ -190,13 +190,13 @@
         <!-- 列表 -->
         <el-table :data="filteredPairs" border max-height="500" size="small" stripe>
           <el-table-column type="index" label="#" width="50" align="center" />
-          <el-table-column prop="account" label="配对账号" min-width="140">
+          <el-table-column prop="account" label="配对账号" min-width="140" sortable>
             <template #default="{ row }">
               <span style="font-family: monospace; font-weight: 500;">{{ row.account }}</span>
             </template>
           </el-table-column>
 
-          <el-table-column label="状态" width="100" align="center">
+          <el-table-column prop="status" label="状态" width="100" align="center" sortable>
             <template #default="{ row }">
               <el-tag :type="row.status === 'online' || row.status === 'normal' ? 'success' : 'danger'" size="small" effect="plain">
                 {{ row.status === 'online' || row.status === 'normal' ? '在线' : '离线' }}
@@ -204,7 +204,7 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="对方标记" width="120" align="center">
+          <el-table-column prop="phoneTag" label="对方标记" width="120" align="center" sortable>
             <template #default="{ row }">
               <el-tag v-if="row.phoneTag || row.positionTag" type="warning" size="small">
                 {{ row.phoneTag || '-' }} - {{ row.positionTag || '-' }}
@@ -212,7 +212,7 @@
               <span v-else style="color: #999;">-</span>
             </template>
           </el-table-column>
-          <el-table-column prop="remark" label="对方备注" min-width="150" show-overflow-tooltip>
+          <el-table-column prop="remark" label="对方备注" min-width="150" show-overflow-tooltip sortable>
             <template #default="{ row }">
               {{ row.remark || '-' }}
             </template>
@@ -354,12 +354,12 @@
 
         <el-table :data="filteredContacts" border v-loading="contactsLoading" max-height="450" stripe>
           <el-table-column type="index" label="#" width="50" />
-          <el-table-column prop="phone" label="手机号" min-width="150">
+          <el-table-column prop="phone" label="手机号" min-width="150" sortable>
             <template #default="{ row }">
               <span style="font-family:monospace;">{{ row.phone }}</span>
             </template>
           </el-table-column>
-          <el-table-column prop="name" label="名称" min-width="150">
+          <el-table-column prop="name" label="名称" min-width="150" sortable>
             <template #default="{ row }">
               <span v-if="row.name">{{ row.name }}</span>
               <span v-else style="color:#999;">-</span>

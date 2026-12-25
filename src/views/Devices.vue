@@ -153,15 +153,15 @@
       <template #footer><el-button @click="contactsVisible = false">取消</el-button><el-button type="primary" :loading="contactsLoading" @click="syncContacts">同步</el-button></template>
     </el-dialog>
 
-    <el-dialog v-model="detailVisible" title="注册详情" width="1100px"><el-table :data="details" v-loading="detailLoading"><el-table-column prop="id" label="ID" width="220" show-overflow-tooltip /><el-table-column prop="deviceSerial" label="设备序列号" width="180" /><el-table-column prop="number" label="号码" width="150" /><el-table-column prop="otp" label="OTP" width="100" /><el-table-column prop="otpTime" label="OTP时间" width="170" /><el-table-column prop="currentStep" label="当前步骤" width="110" /><el-table-column prop="errorMessage" label="错误描述" min-width="180" /><el-table-column prop="status" label="状态" width="100"><template #default="{ row }"><el-tag>{{ detailLabel(row.status) }}</el-tag></template></el-table-column></el-table></el-dialog>
+    <el-dialog v-model="detailVisible" title="注册详情" width="1100px"><el-table :data="details" v-loading="detailLoading"><el-table-column prop="id" label="ID" width="220" show-overflow-tooltip sortable /><el-table-column prop="deviceSerial" label="设备序列号" width="180" sortable /><el-table-column prop="number" label="号码" width="150" sortable /><el-table-column prop="otp" label="OTP" width="100" sortable /><el-table-column prop="otpTime" label="OTP时间" width="170" sortable /><el-table-column prop="currentStep" label="当前步骤" width="110" sortable /><el-table-column prop="errorMessage" label="错误描述" min-width="180" sortable /><el-table-column prop="status" label="状态" width="100" sortable><template #default="{ row }"><el-tag>{{ detailLabel(row.status) }}</el-tag></template></el-table-column></el-table></el-dialog>
     <el-dialog v-model="wsExceptionsVisible" title="WS 异常记录" width="540px">
       <p>{{ wsExceptionDevice?.wsNumber || wsExceptionDevice?.serialNumber }}</p>
       <el-alert v-if="wsExceptionsError" :title="wsExceptionsError" type="error" :closable="false" />
       <el-table v-else :data="wsExceptionRecords" v-loading="wsExceptionsLoading" max-height="400" empty-text="暂无已保存的异常记录">
-        <el-table-column label="异常名称" width="145">
+        <el-table-column prop="status" label="异常名称" width="145" sortable>
           <template #default="{ row }">{{ wsStatusLabel(row.status) }}</template>
         </el-table-column>
-        <el-table-column label="时间">
+        <el-table-column prop="at" label="时间" sortable>
           <template #default="{ row }">{{ formatDateTime(row.at) }}</template>
         </el-table-column>
       </el-table>
