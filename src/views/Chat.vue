@@ -394,7 +394,7 @@
           <div class="section-title"><span class="section-line"></span>30 天配对额度</div>
           <el-form-item label="单配对每日重复上限">
             <el-input-number v-model="dailyPairRepeatLimit" :min="0" :max="9999" :precision="0" :value-on-clear="3" />
-            <div class="form-tip">同一对账号共用此上限，从首次配对起每满 24 小时重新计数。0 表示不限。</div>
+            <div class="form-tip">同一对账号共用此上限，从首次配对起每满 24 小时重新计数；仅统计进入第二轮及以后的会话（无论成功或失败），第一轮即失败的会话计入失败次数。0 表示不限。</div>
           </el-form-item>
           <DeviceChatQuotaTable v-model="deviceQuotaSchedule" />
         </div>
@@ -705,6 +705,9 @@
         <div style="margin-top:12px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
             <span style="font-weight:bold;font-size:13px;">配对记录查询</span>
+            <span v-if="chatMode === 'device_task'" style="font-size:12px;color:#909399;">
+              当日配对失败 <strong style="color:#f56c6c;">{{ totalPairFailures }}</strong> 次
+            </span>
           </div>
           <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap;">
             <el-input v-model="pairSearchAccount" placeholder="输入号码，如 8615316816550" clearable size="small"
@@ -734,7 +737,11 @@
                   ({{ (detailTask.accounts || []).includes(item.account) ? '已封禁' : '已移出' }})
                 </span>
 
-                <span style="margin-left:4px;font-weight:bold;">×{{ item.count }}</span>
+                <span v-if="item.count > 0" style="margin-left:4px;font-weight:bold;">×{{ item.count }}</span>
+                <span v-if="item.dailySessions || item.dailyFailures" style="margin-left:6px;font-size:10px;font-weight:normal;color:#909399;">
+                  <template v-if="item.dailySessions">今日{{ item.dailySessions }}次</template>
+                  <span v-if="item.dailyFailures" style="margin-left:4px;color:#f56c6c;">失败{{ item.dailyFailures }}</span>
+                </span>
               </el-tag>
             </div>
           </div>
@@ -1041,6 +1048,7 @@
       <el-form label-width="145px">
         <el-form-item label="单配对每日重复上限">
           <el-input-number v-model="editedDailyPairRepeatLimit" :min="0" :max="9999" :precision="0" :value-on-clear="3" />
+          <div class="form-tip">仅统计进入第二轮及以后的会话（无论成功或失败），第一轮即失败的会话计入失败次数。0 表示不限。</div>
         </el-form-item>
       </el-form>
       <DeviceChatQuotaTable v-model="editedDeviceQuotaSchedule" />
@@ -1206,6 +1214,7 @@ const saveDeviceQuotaSchedule = async () => {
   }
 }
 const accountTaskTotalPairs = ref({})
+const pairDailyStats = ref({})
 const searchChatAccount = ref('')
 const sessionStatusFilter = ref('')
 const refreshAccountTimer = ref(null)
@@ -1245,6 +1254,7 @@ const manualRefreshList = async () => {
       accountPairs.value = res.data.account_pairs || {}
       accountUniquePairs.value = res.data.account_unique_pairs || {}
       accountTaskTotalPairs.value = res.data.account_task_total_pairs || {}
+      pairDailyStats.value = res.data.pair_daily_stats || {}
       groupedAccounts.value = res.data.grouped_accounts || []
       deviceAccountStatuses.value = res.data.device_account_statuses || {}
       deviceAccountStates.value = res.data.device_account_states || {}
@@ -1303,6 +1313,9 @@ const removeFilterGroups = ref([])
 const accountUniquePairs = ref({})
 const devicePartnerPairCount = computed(() =>
   Object.values(accountUniquePairs.value).reduce((total, count) => total + Number(count), 0) / 2
+)
+const totalPairFailures = computed(() =>
+  Object.values(pairDailyStats.value).reduce((total, stat) => total + Number(stat?.failures || 0), 0)
 )
 
 // ============ 状态 ============
@@ -1877,6 +1890,7 @@ const searchPairRecord = () => {
 
   const pairs = detailTask.value.accountPairs || {}
   const pairCount = detailTask.value.pairCount || {}
+  const dailyStats = pairDailyStats.value || {}
   const partnerSet = new Set()
   for (const [account, peers] of Object.entries(pairs)) {
     const normalizedAccount = normalizeAccount(account)
@@ -1898,17 +1912,25 @@ const searchPairRecord = () => {
     if (accountA === acc && accountB) partnerSet.add(accountB)
     if (accountB === acc && accountA) partnerSet.add(accountA)
   }
+  for (const key of Object.keys(dailyStats)) {
+    const [accountA, accountB] = String(key).split('|').map(normalizeAccount)
+    if (accountA === acc && accountB) partnerSet.add(accountB)
+    if (accountB === acc && accountA) partnerSet.add(accountA)
+  }
   partnerSet.delete(acc)
 
   if (partnerSet.size > 0) {
     const list = [...partnerSet].map(other => {
       const key = acc < other ? `${acc}|${other}` : `${other}|${acc}`
+      const daily = dailyStats[key] || {}
       return {
         account: other,
-        count: pairCount[key] || 0
+        count: pairCount[key] || 0,
+        dailySessions: Number(daily.sessions || 0),
+        dailyFailures: Number(daily.failures || 0)
       }
     })
-    list.sort((a, b) => b.count - a.count)
+    list.sort((a, b) => b.count - a.count || b.dailyFailures - a.dailyFailures)
 
     pairSearchResult.value = {
       account: acc,
@@ -2462,6 +2484,7 @@ const showTaskDetail = async (row) => {
   sessions.value = []
   deviceAccountStatuses.value = {}
   deviceAccountStates.value = {}
+  pairDailyStats.value = {}
   detailMessages.value = []
   messageLoading.value = false
   messageLoadSeq += 1
@@ -2498,6 +2521,7 @@ const showTaskDetail = async (row) => {
       deviceAccountStates.value = res.data.device_account_states || {}
       accountUniquePairs.value = res.data.account_unique_pairs || {}
       accountTaskTotalPairs.value = res.data.account_task_total_pairs || {} 
+      pairDailyStats.value = res.data.pair_daily_stats || {}
       
       // ✅ 接收后端返回的默认消息列表
       detailMessages.value = res.data.messages || []
@@ -2544,6 +2568,7 @@ const showTaskDetail = async (row) => {
         accountUniquePairs.value = res.data.account_unique_pairs || {}
         // ✅ 修改 2：定时刷新时也要更新 taskTotalPairs
         accountTaskTotalPairs.value = res.data.account_task_total_pairs || {}
+        pairDailyStats.value = res.data.pair_daily_stats || {}
 
         if (currentChatSessionId.value) {
           const latestSession = sessions.value.find(s => s.id === currentChatSessionId.value)
