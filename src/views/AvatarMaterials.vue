@@ -20,6 +20,16 @@
                         <Refresh />
                     </el-icon> 刷新
                 </el-button>
+                <el-select v-model="sortField" placeholder="排序字段" clearable style="width:130px" @change="handleAvatarSortChange">
+                    <el-option label="上传时间" value="createdAt" />
+                    <el-option label="名称" value="name" />
+                    <el-option label="使用次数" value="usedCount" />
+                    <el-option label="分组" value="group" />
+                </el-select>
+                <el-select v-model="sortOrder" placeholder="顺序" :disabled="!sortField" style="width:100px" @change="fetchList">
+                    <el-option label="降序" value="desc" />
+                    <el-option label="升序" value="asc" />
+                </el-select>
                 <span style="color:#999;font-size:13px;margin-left:auto;">共 {{ total }} 个头像</span>
             </div>
         </div>
@@ -119,6 +129,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Upload, Refresh, FolderOpened, Close } from '@element-plus/icons-vue'
 import api from '@/api'
+import { useListSort } from '@/composables/useListSort'
 import { copyToClipboard } from '@/utils/clipboard'
 // ============ 状态 ============
 const list = ref([])
@@ -140,7 +151,7 @@ const uploadForm = reactive({ group: '' })
 const fetchList = async () => {
     loading.value = true
     try {
-        const params = { page: page.value, page_size: pageSize.value }
+        const params = { page: page.value, page_size: pageSize.value, ...sortParams() }
         if (filterGroup.value) params.group = filterGroup.value
         const res = await api.get('/avatar-materials/list', { params })
         if (res.code === 0) {
@@ -152,6 +163,12 @@ const fetchList = async () => {
     } finally {
         loading.value = false
     }
+}
+
+const { sortField, sortOrder, sortParams } = useListSort()
+const handleAvatarSortChange = () => {
+    if (sortField.value && !sortOrder.value) sortOrder.value = 'desc'
+    fetchList()
 }
 
 const fetchGroups = async () => {

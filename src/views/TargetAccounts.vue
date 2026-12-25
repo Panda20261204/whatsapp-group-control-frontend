@@ -83,31 +83,31 @@
     </el-card>
 
     <!-- 表格 -->
-    <el-table :data="accounts" v-loading="loading" border @selection-change="handleSelectionChange" row-key="id">
+    <el-table :data="accounts" v-loading="loading" border @selection-change="handleSelectionChange" row-key="id" @sort-change="handleSortChange">
       <el-table-column type="selection" width="55" />
-      <el-table-column prop="phone" label="目标号码" width="150" />
-      <el-table-column prop="nickname" label="昵称" width="120" />
-      <el-table-column prop="group" label="分组" width="120">
+      <el-table-column prop="phone" label="目标号码" width="150" sortable="custom" />
+      <el-table-column prop="nickname" label="昵称" width="120" sortable="custom" />
+      <el-table-column prop="group" label="分组" width="120" sortable="custom">
         <template #default="{ row }">
           <el-tag size="small" :type="row.group ? 'primary' : 'info'">
             {{ row.group || '未分组' }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="status" label="状态" width="100">
+      <el-table-column prop="status" label="状态" width="100" sortable="custom">
         <template #default="{ row }">
           <el-tag :type="getTargetStatusType(row.status)" size="small">
             {{ getTargetStatusText(row.status) }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="usedCount" label="使用次数" width="90" />
-      <el-table-column prop="lastUsedAt" label="最后使用" width="170">
+      <el-table-column prop="usedCount" label="使用次数" width="90" sortable="custom" />
+      <el-table-column prop="lastUsedAt" label="最后使用" width="170" sortable="custom">
         <template #default="{ row }">
           {{ formatTime(row.lastUsedAt) }}
         </template>
       </el-table-column>
-      <el-table-column prop="createdAt" label="添加时间" width="170">
+      <el-table-column prop="createdAt" label="添加时间" width="170" sortable="custom">
         <template #default="{ row }">
           {{ formatTime(row.createdAt) }}
         </template>
@@ -299,6 +299,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, DocumentAdd, Folder, Delete, Refresh, Download } from '@element-plus/icons-vue'
 import api from '@/api'
+import { useListSort } from '@/composables/useListSort'
 import dayjs from 'dayjs'
 import { Switch } from '@element-plus/icons-vue'
 // ============ 按条件修改状态 ============
@@ -477,7 +478,7 @@ const fetchStatusStats = async () => {
 const fetchAccounts = async () => {
   loading.value = true
   try {
-    const params = { page: page.value, page_size: pageSize.value }
+    const params = { page: page.value, page_size: pageSize.value, ...sortParams() }
     if (filterGroup.value) params.group = filterGroup.value
     if (filterStatus.value) params.status = filterStatus.value
     const res = await api.get('/target/accounts/list', { params })
@@ -491,6 +492,8 @@ const fetchAccounts = async () => {
     loading.value = false
   }
 }
+
+const { handleSortChange, sortParams } = useListSort(fetchAccounts)
 
 // ============ 导出 ============
 const handleExport = async () => {

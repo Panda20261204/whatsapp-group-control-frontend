@@ -52,8 +52,8 @@
                 <el-table-column label="执行提示" min-width="260"><template #default="{ row }"><span :class="dailyExecutionHint(row).type">{{ dailyExecutionHint(row).text }}</span></template></el-table-column>
             </el-table>
         </el-card>
-        <el-table v-else :data="tasks" v-loading="loading" border>
-            <el-table-column prop="name" label="任务名称" width="100" />
+        <el-table v-else :data="tasks" v-loading="loading" border @sort-change="handleTaskSortChange">
+            <el-table-column prop="name" label="任务名称" width="100" sortable="custom" />
             <el-table-column :label="executionMode === 'device' ? '容器' : '分组'" width="160">
                 <template #default="{ row }">
                     <template v-if="executionMode === 'device'">
@@ -82,7 +82,7 @@
                     <span style="font-size:13px;">{{ row.minRounds || 2 }}-{{ row.maxRounds || 6 }}</span>
                 </template>
             </el-table-column>
-            <el-table-column prop="replyRate" label="回复率" width="70" align="center">
+            <el-table-column prop="replyRate" label="回复率" width="70" align="center" sortable="custom">
                 <template #default="{ row }">{{ row.replyRate || 80 }}%</template>
             </el-table-column>
             <el-table-column label="进度" width="120">
@@ -103,12 +103,12 @@
                     <span v-else style="color:#999;">-</span>
                 </template>
             </el-table-column>
-            <el-table-column prop="status" label="状态" width="80">
+            <el-table-column prop="status" label="状态" width="80" sortable="custom">
                 <template #default="{ row }">
                     <el-tag :type="getStatusType(row.status)" size="small">{{ getStatusLabel(row.status) }}</el-tag>
                 </template>
             </el-table-column>
-            <el-table-column prop="createdAt" label="创建时间" width="140">
+            <el-table-column prop="createdAt" label="创建时间" width="140" sortable="custom">
                 <template #default="{ row }">{{ formatTime(row.createdAt) }}</template>
             </el-table-column>
             <el-table-column label="操作" width="260" fixed="right">
@@ -493,10 +493,10 @@
                             @click="sessionFilterStatus = 'failed'; onSessionFilterChange()">失败</el-button>
                     </div>
 
-                    <el-table :data="sessions" border size="small" max-height="300">
-                        <el-table-column prop="nurtureAcc" label="养号" width="140" />
-                        <el-table-column prop="newAcc" label="新号" width="140" />
-                        <el-table-column prop="status" label="状态" width="100">
+                    <el-table :data="sessions" border size="small" max-height="300" @sort-change="handleSessionSortChange">
+                        <el-table-column prop="nurtureAcc" label="养号" width="140" sortable="custom" />
+                        <el-table-column prop="newAcc" label="新号" width="140" sortable="custom" />
+                        <el-table-column prop="status" label="状态" width="100" sortable="custom">
                             <template #default="{ row }">
                                 <el-tag
                                     :type="row.status === 'completed' ? 'success' : row.status === 'failed' ? 'danger' : 'warning'"
@@ -506,17 +506,17 @@
                                 </el-tag>
                             </template>
                         </el-table-column>
-                        <el-table-column prop="rounds" label="轮数" width="80" align="center">
+                        <el-table-column prop="rounds" label="轮数" width="80" align="center" sortable="custom">
                             <template #default="{ row }">{{ row.rounds }}/{{ row.maxRounds }}</template>
                         </el-table-column>
-                        <el-table-column prop="chatCount" label="消息数" width="80" align="center" />
-                        <el-table-column prop="lastTime" label="最后活跃" width="160">
+                        <el-table-column prop="chatCount" label="消息数" width="80" align="center" sortable="custom" />
+                        <el-table-column prop="lastTime" label="最后活跃" width="160" sortable="custom">
                             <template #default="{ row }">{{ formatTime(row.lastTime) }}</template>
                         </el-table-column>
-                        <el-table-column prop="startedAt" label="开始时间" width="160">
+                        <el-table-column prop="startedAt" label="开始时间" width="160" sortable="custom">
                             <template #default="{ row }">{{ formatTime(row.startedAt) }}</template>
                         </el-table-column>
-                        <el-table-column prop="endReason" label="结束原因" min-width="120" show-overflow-tooltip>
+                        <el-table-column prop="endReason" label="结束原因" min-width="120" show-overflow-tooltip sortable="custom">
                             <template #default="{ row }">
                                 <span v-if="row.endReason"
                                     :style="{ color: row.status === 'completed' ? '#67c23a' : '#f56c6c', fontSize: '12px' }">{{
@@ -548,6 +548,22 @@
                             <!-- 左侧：会话列表 -->
                             <div
                                 style="width: 350px; border-right: 1px solid #ebeef5; background: #fff; display: flex; flex-direction: column;">
+                                <div style="padding: 8px 10px; border-bottom: 1px solid #ebeef5; display: flex; gap: 6px;">
+                                    <el-select v-model="sessionListSortField" placeholder="排序字段" clearable size="small"
+                                        style="flex: 1" @change="applySessionListSort">
+                                        <el-option label="养号账号" value="nurtureAcc" />
+                                        <el-option label="新号" value="newAcc" />
+                                        <el-option label="状态" value="status" />
+                                        <el-option label="消息数" value="chatCount" />
+                                        <el-option label="最后活跃" value="lastTime" />
+                                        <el-option label="开始时间" value="startedAt" />
+                                    </el-select>
+                                    <el-select v-model="sessionListSortOrder" :disabled="!sessionListSortField"
+                                        size="small" style="width: 76px" @change="applySessionListSort">
+                                        <el-option label="降序" value="desc" />
+                                        <el-option label="升序" value="asc" />
+                                    </el-select>
+                                </div>
                                 <div style="flex: 1; overflow-y: auto; background: #fafafa;">
                                     <div v-for="item in sessionList" :key="item.session.id"
                                         @click="selectSession(item.session)"
@@ -647,6 +663,19 @@
                                     <el-option label="已送达" value="delivered" />
                                     <el-option label="已读" value="read" />
                                     <el-option label="失败" value="failed" />
+                                </el-select>
+                                <el-select v-model="repeatListSortField" placeholder="排序字段" clearable size="small"
+                                    style="width:112px" @change="applyRepeatListSort">
+                                    <el-option label="发送时间" value="sentAt" />
+                                    <el-option label="创建时间" value="createdAt" />
+                                    <el-option label="状态" value="status" />
+                                    <el-option label="发送方" value="fromAccount" />
+                                    <el-option label="接收方" value="toAccount" />
+                                </el-select>
+                                <el-select v-model="repeatListSortOrder" :disabled="!repeatListSortField"
+                                    size="small" style="width:76px" @change="applyRepeatListSort">
+                                    <el-option label="降序" value="desc" />
+                                    <el-option label="升序" value="asc" />
                                 </el-select>
                             </div>
                         </div>
@@ -790,6 +819,7 @@ import { Plus, Refresh } from '@element-plus/icons-vue'
 import { useRoute } from 'vue-router'
 import nurtureApi from '@/api/nurture'
 import api from '@/api'
+import { useListSort } from '@/composables/useListSort'
 import { getErrorMessage } from '@/utils/errors'
 import dayjs from 'dayjs'
 
@@ -1109,7 +1139,7 @@ const handleUpdateMaxConcurrent = async () => {
 const fetchRepeatMessages = async () => {
     if (!detailTask.value) return
     try {
-        const params = { page: repeatPage.value, page_size: repeatPageSize.value }
+        const params = { page: repeatPage.value, page_size: repeatPageSize.value, ...repeatListSortParams() }
         if (repeatFilterStatus.value) params.status = repeatFilterStatus.value
         const res = await api.get(`/nurture/tasks/repeat/${detailTask.value.id}`, { params })
         if (res.code === 0) {
@@ -1119,6 +1149,13 @@ const fetchRepeatMessages = async () => {
     } catch (error) {
         console.error('获取复活消息失败:', error)
     }
+}
+
+const { sortField: repeatListSortField, sortOrder: repeatListSortOrder, sortParams: repeatListSortParams } = useListSort(fetchRepeatMessages)
+const applyRepeatListSort = () => {
+    if (repeatListSortField.value && !repeatListSortOrder.value) repeatListSortOrder.value = 'desc'
+    repeatPage.value = 1
+    fetchRepeatMessages()
 }
 
 const messagePage = ref(1)
@@ -1237,7 +1274,7 @@ const containerLabel = (item) => {
 const fetchTasks = async () => {
     loading.value = true
     try {
-        const params = { page: page.value, page_size: pageSize.value }
+        const params = { page: page.value, page_size: pageSize.value, ...taskSortParams() }
         if (filterStatus.value && executionMode.value !== 'device') params.status = filterStatus.value
         params.mode = executionMode.value
         const res = await nurtureApi.getTasks(params)
@@ -1251,6 +1288,8 @@ const fetchTasks = async () => {
         loading.value = false
     }
 }
+
+const { handleSortChange: handleTaskSortChange, sortParams: taskSortParams } = useListSort(fetchTasks)
 
 const handleSessionPageChange = () => {
     currentSessionId.value = ''
@@ -1373,6 +1412,9 @@ const fetchTaskDetail = async () => {
             session_page_size: sessionPageSize.value,
             repeat_page: repeatPage.value,
             repeat_page_size: repeatPageSize.value,
+            ...sessionSort.sortParams(),
+            ...messageSort.sortParams(),
+            ...detailRepeatSort.sortParams(),
         }
 
         if (currentSessionId.value) params.session_id = currentSessionId.value
@@ -1402,6 +1444,11 @@ const fetchTaskDetail = async () => {
         console.error('获取详情失败:', error)
     }
 }
+
+const sessionSort = useListSort(fetchTaskDetail, { fieldKey: 'session_sort_field', orderKey: 'session_sort_order' })
+const messageSort = useListSort(fetchTaskDetail, { fieldKey: 'message_sort_field', orderKey: 'message_sort_order' })
+const detailRepeatSort = useListSort(fetchTaskDetail, { fieldKey: 'repeat_sort_field', orderKey: 'repeat_sort_order' })
+const handleSessionSortChange = sessionSort.handleSortChange
 
 const onSessionPageChange = () => fetchTaskDetail()
 const onSessionFilterChange = () => { sessionPage.value = 1; fetchTaskDetail() }
@@ -1465,7 +1512,7 @@ const showTaskDetail = async (row) => {
 const fetchSessionList = async (taskId) => {
     try {
         const res = await api.get(`/nurture/tasks/sessions/${taskId}`, {
-            params: { page: sessionListPage.value, page_size: sessionListPageSize.value }
+            params: { page: sessionListPage.value, page_size: sessionListPageSize.value, ...sessionListSortParams() }
         })
         if (res.code === 0) {
             sessionList.value = res.data.data || []
@@ -1474,6 +1521,13 @@ const fetchSessionList = async (taskId) => {
     } catch (e) {
         console.error('获取会话列表失败', e)
     }
+}
+
+const { sortField: sessionListSortField, sortOrder: sessionListSortOrder, sortParams: sessionListSortParams } = useListSort(() => fetchSessionList(detailTask.value?.id))
+const applySessionListSort = () => {
+    if (sessionListSortField.value && !sessionListSortOrder.value) sessionListSortOrder.value = 'desc'
+    sessionListPage.value = 1
+    if (detailTask.value) fetchSessionList(detailTask.value.id)
 }
 
 const selectSession = (session) => {

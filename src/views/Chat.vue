@@ -73,8 +73,8 @@
     </el-card>
 
     <!-- 网页互聊：保持原有任务列表 -->
-    <el-table v-else class="chat-task-table" :data="tasks" v-loading="loading" border>
-      <el-table-column prop="name" label="任务名称" width="140">
+    <el-table v-else class="chat-task-table" :data="tasks" v-loading="loading" border @sort-change="handleTaskSortChange">
+      <el-table-column prop="name" label="任务名称" width="140" sortable="custom">
         <template #default="{ row }">
           <span class="chat-task-name">
             <span v-if="chatMode === 'device_task'" class="chat-task-status-dot" :data-status="row.status"
@@ -100,7 +100,7 @@
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column v-if="chatMode !== 'device_task'" prop="language" label="语言" width="70">
+      <el-table-column v-if="chatMode !== 'device_task'" prop="language" label="语言" width="70" sortable="custom">
         <template #default="{ row }">
           {{ getLanguageLabel(row.language) }}
         </template>
@@ -120,23 +120,23 @@
           <el-tag v-else size="small" type="info">不限</el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="activeSessions" label="会话数" width="70" align="center" />
-      <el-table-column prop="totalMessages" label="消息数" width="70" align="center" />
+      <el-table-column prop="activeSessions" label="会话数" width="70" align="center" sortable="custom" />
+      <el-table-column prop="totalMessages" label="消息数" width="70" align="center" sortable="custom" />
       <el-table-column prop="totalPairs" :label="chatMode === 'device_task' ? '互聊搭档' : '配对数'"
-        :width="chatMode === 'device_task' ? 90 : 70" align="center" />
-      <el-table-column v-if="chatMode === 'device_task'" prop="language" label="语言" width="70">
+        :width="chatMode === 'device_task' ? 90 : 70" align="center" sortable="custom" />
+      <el-table-column v-if="chatMode === 'device_task'" prop="language" label="语言" width="70" sortable="custom">
         <template #default="{ row }">
           {{ getLanguageLabel(row.language) }}
         </template>
       </el-table-column>
-      <el-table-column v-if="chatMode !== 'device_task'" prop="status" label="状态" width="90">
+      <el-table-column v-if="chatMode !== 'device_task'" prop="status" label="状态" width="90" sortable="custom">
         <template #default="{ row }">
           <el-tag :type="getStatusType(row.status)" size="small">
             {{ getStatusLabel(row.status) }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="createdAt" label="创建时间" width="150">
+      <el-table-column prop="createdAt" label="创建时间" width="150" sortable="custom">
         <template #default="{ row }">
           {{ formatTime(row.createdAt) }}
         </template>
@@ -817,6 +817,21 @@
                 </template>
               </el-input>
             </div>
+            <div style="padding: 0 10px 10px; display: flex; gap: 6px; background: #fff;">
+              <el-select v-model="sessionSortField" placeholder="排序字段" clearable size="small" style="flex: 1" @change="applySessionSort">
+                <el-option label="创建时间" value="createdAt" />
+                <el-option label="最后活跃" value="lastTime" />
+                <el-option label="消息数" value="chatCount" />
+                <el-option label="轮数" value="rounds" />
+                <el-option label="状态" value="status" />
+                <el-option label="账号A" value="accountA" />
+                <el-option label="账号B" value="accountB" />
+              </el-select>
+              <el-select v-model="sessionSortOrder" :disabled="!sessionSortField" size="small" style="width: 76px" @change="applySessionSort">
+                <el-option label="降序" value="desc" />
+                <el-option label="升序" value="asc" />
+              </el-select>
+            </div>
 
             <!-- 列表区（占满剩余空间并滚动） -->
             <div style="flex: 1; overflow-y: auto; background: #fafafa;">
@@ -921,6 +936,17 @@
                   <el-option label="已送达" value="delivered" />
                   <el-option label="已读" value="read" />
                   <el-option label="失败" value="failed" />
+                </el-select>
+                <el-select v-model="messageSortField" placeholder="排序字段" clearable size="small" style="width:104px" @change="applyMessageSort">
+                  <el-option label="发送时间" value="sentAt" />
+                  <el-option label="创建时间" value="createdAt" />
+                  <el-option label="状态" value="status" />
+                  <el-option label="发送方" value="fromAccount" />
+                  <el-option label="接收方" value="toAccount" />
+                </el-select>
+                <el-select v-model="messageSortOrder" :disabled="!messageSortField" size="small" style="width:76px" @change="applyMessageSort">
+                  <el-option label="降序" value="desc" />
+                  <el-option label="升序" value="asc" />
                 </el-select>
                 <span style="color:#999;font-size:12px;">共 {{ messageTotal }} 条</span>
               </div>
@@ -1122,6 +1148,7 @@ import { watch, ref, reactive, onMounted, onBeforeUnmount, computed, nextTick } 
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Refresh, Search, Timer } from '@element-plus/icons-vue'
 import api from '@/api'
+import { useListSort } from '@/composables/useListSort'
 import DeviceChatQuotaTable from '@/components/DeviceChatQuotaTable.vue'
 import { containerOccupancyLabel, occupiedContainersText } from '@/utils/containerOccupancy'
 import { getErrorMessage } from '@/utils/errors'
@@ -1277,7 +1304,8 @@ const fetchChatSessions = async (taskId, throwOnFailure = false) => {
     const params = {
       page: sessionListPage.value,
       page_size: sessionListPageSize.value,
-      account: searchChatAccount.value
+      account: searchChatAccount.value,
+      ...sessionSortParams()
     }
     if (chatMode.value === 'device' && detailRegistrationDay.value) {
       params.registration_day = detailRegistrationDay.value
@@ -1297,6 +1325,13 @@ const fetchChatSessions = async (taskId, throwOnFailure = false) => {
     if (throwOnFailure) throw e
     console.error('获取会话列表失败', e)
   }
+}
+
+const { sortField: sessionSortField, sortOrder: sessionSortOrder, handleSortChange: handleSessionSortChange, sortParams: sessionSortParams } = useListSort(() => fetchChatSessions(detailTask.value?.id))
+const applySessionSort = () => {
+  if (sessionSortField.value && !sessionSortOrder.value) sessionSortOrder.value = 'desc'
+  sessionListPage.value = 1
+  if (detailTask.value) fetchChatSessions(detailTask.value.id)
 }
 
 // 点击左侧会话
@@ -2197,7 +2232,7 @@ const fetchAccounts = async () => {
 const fetchTasks = async () => {
   loading.value = true
   try {
-    const params = { page: page.value, page_size: pageSize.value, execution_mode: chatMode.value }
+    const params = { page: page.value, page_size: pageSize.value, execution_mode: chatMode.value, ...taskSortParams() }
     if (chatMode.value !== 'device' && filterStatus.value) params.status = filterStatus.value
     const res = await api.get('/chat/tasks', { params })
     if (res.code === 0) {
@@ -2210,6 +2245,8 @@ const fetchTasks = async () => {
     loading.value = false
   }
 }
+
+const { handleSortChange: handleTaskSortChange, sortParams: taskSortParams } = useListSort(fetchTasks)
 
 watch(chatMode, () => {
   filterStatus.value = ''
@@ -2608,7 +2645,8 @@ const fetchChatMessagesOnly = async (throwOnFailure = false) => {
     const params = {
       session_id: currentChatSessionId.value,
       page: messagePage.value,
-      page_size: messagePageSize.value
+      page_size: messagePageSize.value,
+      ...messageSortParams()
     }
     if (messageFilterStatus.value) params.status = messageFilterStatus.value
     const relatedIds = currentRelatedSessionIds()
@@ -2627,6 +2665,13 @@ const fetchChatMessagesOnly = async (throwOnFailure = false) => {
   } finally {
     if (seq === messageLoadSeq) messageLoading.value = false
   }
+}
+
+const { sortField: messageSortField, sortOrder: messageSortOrder, handleSortChange: handleMessageSortChange, sortParams: messageSortParams } = useListSort(() => fetchChatMessagesOnly())
+const applyMessageSort = () => {
+  if (messageSortField.value && !messageSortOrder.value) messageSortOrder.value = 'desc'
+  messagePage.value = 1
+  fetchChatMessagesOnly()
 }
 
 const closeDetail = () => {

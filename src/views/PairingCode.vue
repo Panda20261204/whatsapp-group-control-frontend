@@ -70,24 +70,24 @@
                 <span>📋 生成历史</span>
             </template>
 
-            <el-table :data="history" v-loading="historyLoading" border>
-                <el-table-column prop="account" label="手机号" width="150" />
-                <el-table-column prop="proxy" label="代理IP" min-width="200" show-overflow-tooltip />
-                <el-table-column label="配对码" min-width="200">
+            <el-table :data="history" v-loading="historyLoading" border @sort-change="handleHistorySortChange">
+                <el-table-column prop="account" label="手机号" width="150" sortable="custom" />
+                <el-table-column prop="proxy" label="代理IP" min-width="200" show-overflow-tooltip sortable="custom" />
+                <el-table-column prop="pairingCode" label="配对码" min-width="200" sortable="custom">
                     <template #default="{ row }">
                         <span style="font-family:monospace;font-size:13px;word-break:break-all;">
                             {{ row.pairingCode || row.pairCode || '-' }}
                         </span>
                     </template>
                 </el-table-column>
-                <el-table-column prop="status" label="状态" width="100">
+                <el-table-column prop="status" label="状态" width="100" sortable="custom">
                     <template #default="{ row }">
                         <el-tag :type="row.success ? 'success' : 'danger'" size="small">
                             {{ row.success ? '成功' : '失败' }}
                         </el-tag>
                     </template>
                 </el-table-column>
-                <el-table-column prop="createdAt" label="生成时间" width="170">
+                <el-table-column prop="createdAt" label="生成时间" width="170" sortable="custom">
                     <template #default="{ row }">
                         {{ formatTime(row.createdAt) }}
                     </template>
@@ -108,6 +108,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Key, Refresh, CopyDocument } from '@element-plus/icons-vue'
 import api from '@/api'
+import { useListSort } from '@/composables/useListSort'
 import dayjs from 'dayjs'
 import { copyToClipboard } from '@/utils/clipboard'
 
@@ -205,7 +206,8 @@ const fetchHistory = async () => {
         const res = await api.get('/pairing-code/history', {
             params: {
                 page: historyPage.value,
-                page_size: historyPageSize.value
+                page_size: historyPageSize.value,
+                ...historySortParams()
             }
         })
         if (res.code === 0) {
@@ -219,6 +221,8 @@ const fetchHistory = async () => {
         historyLoading.value = false
     }
 }
+
+const { handleSortChange: handleHistorySortChange, sortParams: historySortParams } = useListSort(fetchHistory)
 
 onMounted(() => {
     fetchHistory()

@@ -24,12 +24,12 @@
     </el-card>
   </div>
   <el-dialog v-model="rentalsVisible" :title="`${rentalsPlatform?.name || '平台'}历史租赁`" width="900px">
-    <el-table :data="rentals" v-loading="rentalsLoading" border>
-      <el-table-column prop="rentalId" label="租赁 ID" min-width="220" show-overflow-tooltip />
-      <el-table-column prop="number" label="号码" min-width="160" />
-      <el-table-column prop="expiresAt" label="到期时间" min-width="180"><template #default="{ row }">{{ formatDateTime(row.expiresAt) }}</template></el-table-column>
-      <el-table-column prop="price" label="租赁价格" min-width="120"><template #default="{ row }">{{ row.price ?? '-' }}</template></el-table-column>
-      <el-table-column prop="autoRenew" label="自动续租" width="110"><template #default="{ row }">{{ row.autoRenew ? '已开启' : '未开启' }}</template></el-table-column>
+    <el-table :data="rentals" v-loading="rentalsLoading" border @sort-change="handleRentalSortChange">
+      <el-table-column prop="rentalId" label="租赁 ID" min-width="220" show-overflow-tooltip sortable="custom" />
+      <el-table-column prop="number" label="号码" min-width="160" sortable="custom" />
+      <el-table-column prop="expiresAt" label="到期时间" min-width="180" sortable="custom"><template #default="{ row }">{{ formatDateTime(row.expiresAt) }}</template></el-table-column>
+      <el-table-column prop="price" label="租赁价格" min-width="120" sortable="custom"><template #default="{ row }">{{ row.price ?? '-' }}</template></el-table-column>
+      <el-table-column prop="autoRenew" label="自动续租" width="110" sortable="custom"><template #default="{ row }">{{ row.autoRenew ? '已开启' : '未开启' }}</template></el-table-column>
       <template #empty><el-empty description="暂无历史租赁" /></template>
     </el-table>
     <div class="rentals-pager"><el-pagination v-model:current-page="rentalsPage" v-model:page-size="rentalsLimit" :total="rentalsTotal" :page-sizes="[10, 20, 50, 100]" layout="total, sizes, prev, pager, next, jumper" @size-change="loadRentals" @current-change="loadRentals" /></div>
@@ -38,6 +38,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { useListSort } from '@/composables/useListSort'
 import { ElMessage } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
 import api from '@/api'
@@ -50,7 +51,8 @@ const load = async () => { loading.value = true; try { const res = await api.get
 const save = async item => { saving.value = true; try { const res = await api.put(`/system/registration-platforms/${item.code}`, { name: item.name, enabled: item.enabled, baseUrl: item.baseUrl, apiKey: item.apiKey, countryId: item.countryId, applicationId: item.applicationId }); const updated = (res.data || []).find(entry => entry.code === item.code); if (updated) Object.assign(item, updated); ElMessage.success('平台配置已保存') } catch (e) { ElMessage.error(e.message || '保存平台配置失败') } finally { saving.value = false } }
 const formatDateTime = value => value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '-'
 const openRentals = item => { rentalsPlatform.value = item; rentalsPage.value = 1; rentalsVisible.value = true; loadRentals() }
-const loadRentals = async () => { if (!rentalsPlatform.value) return; rentalsLoading.value = true; try { const res = await api.get(`/system/registration-platforms/${rentalsPlatform.value.code}/rentals`, { params: { page: rentalsPage.value, limit: rentalsLimit.value } }); const data = res.data || {}; rentals.value = data.data || []; rentalsTotal.value = Number(data.total || rentals.value.length) } catch (e) { ElMessage.error(e.message || '获取历史租赁失败') } finally { rentalsLoading.value = false } }
+const loadRentals = async () => { if (!rentalsPlatform.value) return; rentalsLoading.value = true; try { const res = await api.get(`/system/registration-platforms/${rentalsPlatform.value.code}/rentals`, { params: { page: rentalsPage.value, limit: rentalsLimit.value, ...rentalSortParams() } }); const data = res.data || {}; rentals.value = data.data || []; rentalsTotal.value = Number(data.total || rentals.value.length) } catch (e) { ElMessage.error(e.message || '获取历史租赁失败') } finally { rentalsLoading.value = false } }
+const { handleSortChange: handleRentalSortChange, sortParams: rentalSortParams } = useListSort(loadRentals)
 onMounted(load)
 </script>
 

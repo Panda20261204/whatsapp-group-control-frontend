@@ -24,25 +24,25 @@
       <template #header>
         <div class="table-title"><span>{{ isPairs ? '真机搭档记录' : '真机聊天记录' }}</span><span>共 {{ total }} 条</span></div>
       </template>
-      <el-table :data="rows" border stripe v-loading="loading" empty-text="暂无记录">
+      <el-table :data="rows" border stripe v-loading="loading" empty-text="暂无记录" @sort-change="handleSortChange">
         <template v-if="isPairs">
-          <el-table-column prop="accountA" label="账号A" min-width="140" />
-          <el-table-column prop="accountB" label="账号B" min-width="140" />
-          <el-table-column prop="firstSender" label="首次发起聊天的账号" min-width="170" />
-          <el-table-column prop="aToBMessageCount" label="A→B消息数" width="110" align="center" />
-          <el-table-column prop="bToAMessageCount" label="B→A消息数" width="110" align="center" />
-          <el-table-column label="首次聊天时间" min-width="170"><template #default="{ row }">{{ formatDate(row.firstChatAt) }}</template></el-table-column>
-          <el-table-column label="建立搭档时间" min-width="170"><template #default="{ row }">{{ formatDate(row.pairSuccessAt) }}</template></el-table-column>
-          <el-table-column label="A最后发送时间" min-width="170"><template #default="{ row }">{{ formatDate(row.aLastSendAt) }}</template></el-table-column>
-          <el-table-column label="B最后发送时间" min-width="170"><template #default="{ row }">{{ formatDate(row.bLastSendAt) }}</template></el-table-column>
-          <el-table-column label="最后聊天时间" min-width="170"><template #default="{ row }">{{ formatDate(row.lastChatAt) }}</template></el-table-column>
-          <el-table-column label="创建时间" min-width="170"><template #default="{ row }">{{ formatDate(row.createdAt) }}</template></el-table-column>
+          <el-table-column prop="accountA" label="账号A" min-width="140" sortable="custom" />
+          <el-table-column prop="accountB" label="账号B" min-width="140" sortable="custom" />
+          <el-table-column prop="firstSender" label="首次发起聊天的账号" min-width="170" sortable="custom" />
+          <el-table-column prop="aToBMessageCount" label="A→B消息数" width="110" align="center" sortable="custom" />
+          <el-table-column prop="bToAMessageCount" label="B→A消息数" width="110" align="center" sortable="custom" />
+          <el-table-column prop="firstChatAt" label="首次聊天时间" min-width="170" sortable="custom"><template #default="{ row }">{{ formatDate(row.firstChatAt) }}</template></el-table-column>
+          <el-table-column prop="pairSuccessAt" label="建立搭档时间" min-width="170" sortable="custom"><template #default="{ row }">{{ formatDate(row.pairSuccessAt) }}</template></el-table-column>
+          <el-table-column prop="aLastSendAt" label="A最后发送时间" min-width="170" sortable="custom"><template #default="{ row }">{{ formatDate(row.aLastSendAt) }}</template></el-table-column>
+          <el-table-column prop="bLastSendAt" label="B最后发送时间" min-width="170" sortable="custom"><template #default="{ row }">{{ formatDate(row.bLastSendAt) }}</template></el-table-column>
+          <el-table-column prop="lastChatAt" label="最后聊天时间" min-width="170" sortable="custom"><template #default="{ row }">{{ formatDate(row.lastChatAt) }}</template></el-table-column>
+          <el-table-column prop="createdAt" label="创建时间" min-width="170" sortable="custom"><template #default="{ row }">{{ formatDate(row.createdAt) }}</template></el-table-column>
         </template>
         <template v-else>
-          <el-table-column prop="senderAccount" label="发送方账号" min-width="170" />
-          <el-table-column prop="receiverAccount" label="接收方账号" min-width="170" />
-          <el-table-column prop="content" label="消息内容" min-width="280" show-overflow-tooltip />
-          <el-table-column label="发送成功时间" min-width="180"><template #default="{ row }">{{ formatDate(row.sentSuccessAt) }}</template></el-table-column>
+          <el-table-column prop="senderAccount" label="发送方账号" min-width="170" sortable="custom" />
+          <el-table-column prop="receiverAccount" label="接收方账号" min-width="170" sortable="custom" />
+          <el-table-column prop="content" label="消息内容" min-width="280" show-overflow-tooltip sortable="custom" />
+          <el-table-column prop="sentSuccessAt" label="发送成功时间" min-width="180" sortable="custom"><template #default="{ row }">{{ formatDate(row.sentSuccessAt) }}</template></el-table-column>
         </template>
       </el-table>
       <div class="pager">
@@ -58,6 +58,7 @@ import { useRoute } from 'vue-router'
 import dayjs from 'dayjs'
 import { RefreshRight, Search } from '@element-plus/icons-vue'
 import api from '@/api'
+import { useListSort } from '@/composables/useListSort'
 
 const route = useRoute()
 const isPairs = computed(() => route.meta.recordType === 'pairs')
@@ -77,13 +78,14 @@ const fetchRecords = async () => {
   loading.value = true
   try {
     const path = isPairs.value ? '/device-chat/pairs' : '/device-chat/messages'
-    const res = await api.get(path, { params: { account: account.value, page: page.value, page_size: pageSize.value } })
+    const res = await api.get(path, { params: { account: account.value, page: page.value, page_size: pageSize.value, ...sortParams() } })
     rows.value = res.data?.data || []
     total.value = Number(res.data?.total || 0)
   } finally {
     loading.value = false
   }
 }
+const { handleSortChange, sortParams } = useListSort(fetchRecords)
 const search = () => { page.value = 1; fetchRecords() }
 const reset = () => { account.value = ''; search() }
 watch(isPairs, () => { page.value = 1; rows.value = []; fetchRecords() }, { immediate: true })

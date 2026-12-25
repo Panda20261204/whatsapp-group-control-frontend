@@ -3,28 +3,28 @@
     <el-card class="page-card"><div class="page-toolbar"><div><h3>真机注册任务</h3><p>从已选择的容器中分配环境有效的云手机。未注册设备可注册新号；仅 RentWS 支持登出或申诉满 24 小时的设备复用原 WS 号码</p></div><div class="toolbar-actions"><el-button @click="$router.push('/registration-tasks/test')">流程测试</el-button><el-button type="primary" @click="openCreateTask"><el-icon><Plus /></el-icon>新建任务</el-button><el-button @click="fetchTasks"><el-icon><Refresh /></el-icon>刷新</el-button></div></div></el-card>
     <el-card>
       <div class="batch-toolbar"><el-button type="danger" plain :disabled="!selectedTasks.length" @click="deleteSelectedTasks">批量删除</el-button><span v-if="selectedTasks.length" class="batch-hint">已选择 {{ selectedTasks.length }} 个任务</span></div>
-      <el-table :data="tasks" v-loading="loading" @selection-change="selectedTasks = $event">
+      <el-table :data="tasks" v-loading="loading" @selection-change="selectedTasks = $event" @sort-change="handleSortChange">
         <el-table-column type="selection" width="48" />
-        <el-table-column prop="id" label="任务ID" min-width="230" show-overflow-tooltip />
-        <el-table-column prop="platform" label="注册平台" width="110" />
-        <el-table-column prop="country" label="国家" width="90"><template #default="{ row }">{{ row.country || '-' }}</template></el-table-column>
-        <el-table-column prop="total" label="目标成功数" width="100" />
-        <el-table-column label="队列中" width="90"><template #default="{ row }"><span class="status-count count-queued">{{ row.queued || 0 }}</span></template></el-table-column>
-        <el-table-column label="进行中" width="90"><template #default="{ row }"><span class="status-count count-progress">{{ row.inProgress || 0 }}</span></template></el-table-column>
-        <el-table-column label="已完成" width="90"><template #default="{ row }"><span class="status-count count-completed">{{ row.completed || 0 }}</span></template></el-table-column>
-        <el-table-column label="失败" width="80"><template #default="{ row }"><span class="status-count count-failed">{{ row.failed || 0 }}</span></template></el-table-column>
+        <el-table-column prop="id" label="任务ID" min-width="230" show-overflow-tooltip sortable="custom" />
+        <el-table-column prop="platform" label="注册平台" width="110" sortable="custom" />
+        <el-table-column prop="country" label="国家" width="90" sortable="custom"><template #default="{ row }">{{ row.country || '-' }}</template></el-table-column>
+        <el-table-column prop="total" label="目标成功数" width="100" sortable="custom" />
+        <el-table-column prop="queued" label="队列中" width="90" sortable="custom"><template #default="{ row }"><span class="status-count count-queued">{{ row.queued || 0 }}</span></template></el-table-column>
+        <el-table-column prop="inProgress" label="进行中" width="90" sortable="custom"><template #default="{ row }"><span class="status-count count-progress">{{ row.inProgress || 0 }}</span></template></el-table-column>
+        <el-table-column prop="completed" label="已完成" width="90" sortable="custom"><template #default="{ row }"><span class="status-count count-completed">{{ row.completed || 0 }}</span></template></el-table-column>
+        <el-table-column prop="failed" label="失败" width="80" sortable="custom"><template #default="{ row }"><span class="status-count count-failed">{{ row.failed || 0 }}</span></template></el-table-column>
         <el-table-column label="进度" width="190"><template #default="{ row }"><div class="progress-cell"><el-progress :percentage="taskProgress(row)" :status="taskStatus(row) === 'completed' ? 'success' : undefined" :stroke-width="8" /><span>{{ taskFinished(row) }}/{{ row.total || 0 }}</span></div></template></el-table-column>
-        <el-table-column label="创建时间" width="170"><template #default="{ row }">{{ formatTime(row.createdAt) }}</template></el-table-column>
-        <el-table-column label="完成时间" width="170"><template #default="{ row }">{{ formatTime(row.completedAt || (taskStatus(row) === 'completed' ? row.updatedAt : '')) }}</template></el-table-column>
-        <el-table-column label="状态" width="100"><template #default="{ row }"><el-tag :type="taskType(taskStatus(row))">{{ taskLabel(taskStatus(row)) }}</el-tag></template></el-table-column>
-        <el-table-column label="错误描述" min-width="240" show-overflow-tooltip><template #default="{ row }"><span v-if="row.errorMessage" class="task-error">{{ row.errorMessage }}</span><span v-else class="empty-error">-</span></template></el-table-column>
-        <el-table-column label="每步超时" width="105">
+        <el-table-column prop="createdAt" label="创建时间" width="170" sortable="custom"><template #default="{ row }">{{ formatTime(row.createdAt) }}</template></el-table-column>
+        <el-table-column prop="completedAt" label="完成时间" width="170" sortable="custom"><template #default="{ row }">{{ formatTime(row.completedAt || (taskStatus(row) === 'completed' ? row.updatedAt : '')) }}</template></el-table-column>
+        <el-table-column prop="status" label="状态" width="100" sortable="custom"><template #default="{ row }"><el-tag :type="taskType(taskStatus(row))">{{ taskLabel(taskStatus(row)) }}</el-tag></template></el-table-column>
+        <el-table-column prop="errorMessage" label="错误描述" min-width="240" show-overflow-tooltip sortable="custom"><template #default="{ row }"><span v-if="row.errorMessage" class="task-error">{{ row.errorMessage }}</span><span v-else class="empty-error">-</span></template></el-table-column>
+        <el-table-column prop="stepTimeoutMinutes" label="每步超时" width="105" sortable="custom">
           <template #default="{ row }">{{ row.stepTimeoutMinutes || 3 }} 分钟</template>
         </el-table-column>
-        <el-table-column label="最大并发" width="100">
+        <el-table-column prop="maxConcurrent" label="最大并发" width="100" sortable="custom">
           <template #default="{ row }">{{ row.maxConcurrent || '按容器' }}</template>
         </el-table-column>
-        <el-table-column label="换号重试" width="100">
+        <el-table-column prop="retryOnFailure" label="换号重试" width="100" sortable="custom">
           <template #default="{ row }">{{ row.taskType === 'account_recovery' ? '—' : row.retryOnFailure === false ? '关闭' : row.numberRetryUnlimited ? '不限' : '开启' }}</template>
         </el-table-column>
         <el-table-column label="操作" width="360" fixed="right"><template #default="{ row }"><el-button link type="primary" @click="$router.push(`/registration-tasks/${row.id}`)">查看详情</el-button><el-button v-if="taskStatus(row) !== 'completed'" link type="primary" @click="openEditRetry(row)">修改</el-button><el-button v-if="taskStatus(row) !== 'running' && taskStatus(row) !== 'completed'" link type="success" @click="setTaskStatus(row, 'running')">启动</el-button><el-button v-if="taskStatus(row) === 'running'" link type="warning" @click="setTaskStatus(row, 'stopped')">暂停</el-button><el-button v-if="taskStatus(row) === 'completed' || taskStatus(row) === 'stopped'" link type="danger" @click="deleteTask(row)">删除</el-button></template></el-table-column>
@@ -204,6 +204,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Refresh } from '@element-plus/icons-vue'
 import api from '@/api'
+import { useListSort } from '@/composables/useListSort'
 import { containerOccupancyLabel, occupiedContainersText } from '@/utils/containerOccupancy'
 import { getErrorMessage } from '@/utils/errors'
 import { canReuseRegistrationNumber } from '@/utils/registrationDevices'
@@ -365,7 +366,8 @@ const targetCountHint = computed(() => {
 })
 const filteredDDDOptions = computed(() => dddOptions.value.filter(item => String(item).includes(dddSearch.value.trim())))
 let refreshTimer
-const fetchTasks = async (showLoading = false) => { if (showLoading) loading.value = true; try { const res = await api.get('/registration/tasks', { params: { page: page.value, page_size: pageSize.value } }); tasks.value = res.data.data || []; total.value = res.data.total || 0 } catch (e) { if (showLoading) ElMessage.error(e.message || '获取任务失败') } finally { if (showLoading) loading.value = false } }
+const fetchTasks = async (showLoading = false) => { if (showLoading) loading.value = true; try { const res = await api.get('/registration/tasks', { params: { page: page.value, page_size: pageSize.value, ...sortParams() } }); tasks.value = res.data.data || []; total.value = res.data.total || 0 } catch (e) { if (showLoading) ElMessage.error(e.message || '获取任务失败') } finally { if (showLoading) loading.value = false } }
+const { handleSortChange, sortParams } = useListSort(fetchTasks)
 const setTaskStatus = async (row, status) => { if (status === 'running' && taskStatus(row) === 'completed') { ElMessage.warning('已完成的任务不能重新启动'); return }; try { await api.put(`/registration/tasks/${row.id}/status`, null, { params: { status } }); ElMessage.success(status === 'running' ? '任务已启动' : '任务已暂停'); fetchTasks() } catch (e) { ElMessage.error(getErrorMessage(e, '更新任务状态失败')) } }
 const deleteTask = async row => { try { await ElMessageBox.confirm('删除后任务及其注册明细不可恢复，是否继续？', '确认删除注册任务', { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }); await api.delete(`/registration/tasks/${row.id}`); ElMessage.success('注册任务已删除'); await fetchTasks() } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '删除注册任务失败') } }
 const deleteSelectedTasks = async () => {

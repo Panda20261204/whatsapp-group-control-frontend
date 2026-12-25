@@ -39,17 +39,17 @@
       <template #header>
         <div class="table-title"><span>设备明细</span><span>共 {{ total }} 条</span></div>
       </template>
-      <el-table :data="details" v-loading="loading" empty-text="暂无明细">
-        <el-table-column prop="deviceSerial" label="设备序列号" min-width="155" />
-        <el-table-column prop="containerNumber" label="容器" width="100" />
-        <el-table-column prop="wsNumber" label="WS号码" min-width="150"><template #default="{ row }">{{ row.wsNumber || '-' }}</template></el-table-column>
+      <el-table :data="details" v-loading="loading" empty-text="暂无明细" @sort-change="handleSortChange">
+        <el-table-column prop="deviceSerial" label="设备序列号" min-width="155" sortable="custom" />
+        <el-table-column prop="containerNumber" label="容器" width="100" sortable="custom" />
+        <el-table-column prop="wsNumber" label="WS号码" min-width="150" sortable="custom"><template #default="{ row }">{{ row.wsNumber || '-' }}</template></el-table-column>
         <el-table-column label="WS状态" width="95"><template #default="{ row }">{{ wsStatusLabel(row.wsStatus) }}</template></el-table-column>
         <el-table-column label="设备状态" width="95"><template #default="{ row }">{{ deviceStatusLabel(row.deviceStatus) }}</template></el-table-column>
-        <el-table-column prop="currentStep" label="当前步骤" width="125" />
-        <el-table-column label="状态" width="95"><template #default="{ row }"><el-tag :type="detailStatusType(row.status)">{{ detailStatusLabel(row.status) }}</el-tag></template></el-table-column>
-        <el-table-column prop="password" label="下发密码" width="130"><template #default="{ row }"><span class="password-text">{{ row.password || '-' }}</span></template></el-table-column>
+        <el-table-column prop="currentStep" label="当前步骤" width="125" sortable="custom" />
+        <el-table-column prop="status" label="状态" width="95" sortable="custom"><template #default="{ row }"><el-tag :type="detailStatusType(row.status)">{{ detailStatusLabel(row.status) }}</el-tag></template></el-table-column>
+        <el-table-column prop="password" label="下发密码" width="130" sortable="custom"><template #default="{ row }"><span class="password-text">{{ row.password || '-' }}</span></template></el-table-column>
         <el-table-column label="倒计时" width="95"><template #default="{ row }"><span :class="{ expired: countdownSeconds(row) === 0 && row.status === 'in_progress' }">{{ countdownText(row) }}</span></template></el-table-column>
-        <el-table-column label="错误描述" min-width="220" show-overflow-tooltip><template #default="{ row }"><span v-if="row.errorMessage" class="task-error">{{ row.errorMessage }}</span><span v-else>-</span></template></el-table-column>
+        <el-table-column prop="errorMessage" label="错误描述" min-width="220" show-overflow-tooltip sortable="custom"><template #default="{ row }"><span v-if="row.errorMessage" class="task-error">{{ row.errorMessage }}</span><span v-else>-</span></template></el-table-column>
         <el-table-column label="操作" width="170" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" :disabled="!canOpenScreen(row)"
@@ -72,6 +72,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import api from '@/api'
+import { useListSort } from '@/composables/useListSort'
 import { getErrorMessage } from '@/utils/errors'
 import { moveScreenWindowToOtherDisplay, requestScreenDetails } from '@/utils/screenWindow'
 
@@ -108,7 +109,7 @@ const fetchData = async (showLoading = false) => {
   if (showLoading) loading.value = true
   try {
     const res = await api.get(`/two-factor/tasks/${taskId.value}/details`, {
-      params: { page: page.value, page_size: pageSize.value }
+      params: { page: page.value, page_size: pageSize.value, ...sortParams() }
     })
     task.value = res.data?.task || task.value
     details.value = res.data?.data || []
@@ -119,6 +120,8 @@ const fetchData = async (showLoading = false) => {
     if (showLoading) loading.value = false
   }
 }
+
+const { handleSortChange, sortParams } = useListSort(fetchData)
 
 const retryDetail = async row => {
   if (retryingId.value) return

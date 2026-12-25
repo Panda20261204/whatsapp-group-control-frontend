@@ -20,17 +20,17 @@
     </el-card>
 
     <el-card>
-      <el-table :data="tasks" v-loading="loading">
-        <el-table-column prop="id" label="任务ID" min-width="220" show-overflow-tooltip />
-        <el-table-column prop="provider" label="平台" width="100" />
-        <el-table-column prop="sourceContainerNumber" label="源容器" width="110" />
-        <el-table-column prop="toContainerNumber" label="目标容器" width="110" />
-        <el-table-column prop="total" label="总数" width="80" />
-        <el-table-column label="待执行" width="85"><template #default="{ row }"><span class="status-count count-queued">{{ row.queued || 0 }}</span></template></el-table-column>
-        <el-table-column label="迁移中" width="85"><template #default="{ row }"><span class="status-count count-progress">{{ row.inProgress || 0 }}</span></template></el-table-column>
-        <el-table-column label="已完成" width="85"><template #default="{ row }"><span class="status-count count-completed">{{ row.completed || 0 }}</span></template></el-table-column>
-        <el-table-column label="失败" width="75"><template #default="{ row }"><span class="status-count count-failed">{{ row.failed || 0 }}</span></template></el-table-column>
-        <el-table-column label="已停止" width="80"><template #default="{ row }"><span class="status-count count-stopped">{{ row.stopped || 0 }}</span></template></el-table-column>
+      <el-table :data="tasks" v-loading="loading" @sort-change="handleSortChange">
+        <el-table-column prop="id" label="任务ID" min-width="220" show-overflow-tooltip sortable="custom" />
+        <el-table-column prop="provider" label="平台" width="100" sortable="custom" />
+        <el-table-column prop="sourceContainerNumber" label="源容器" width="110" sortable="custom" />
+        <el-table-column prop="toContainerNumber" label="目标容器" width="110" sortable="custom" />
+        <el-table-column prop="total" label="总数" width="80" sortable="custom" />
+        <el-table-column prop="queued" label="待执行" width="85" sortable="custom"><template #default="{ row }"><span class="status-count count-queued">{{ row.queued || 0 }}</span></template></el-table-column>
+        <el-table-column prop="inProgress" label="迁移中" width="85" sortable="custom"><template #default="{ row }"><span class="status-count count-progress">{{ row.inProgress || 0 }}</span></template></el-table-column>
+        <el-table-column prop="completed" label="已完成" width="85" sortable="custom"><template #default="{ row }"><span class="status-count count-completed">{{ row.completed || 0 }}</span></template></el-table-column>
+        <el-table-column prop="failed" label="失败" width="75" sortable="custom"><template #default="{ row }"><span class="status-count count-failed">{{ row.failed || 0 }}</span></template></el-table-column>
+        <el-table-column prop="stopped" label="已停止" width="80" sortable="custom"><template #default="{ row }"><span class="status-count count-stopped">{{ row.stopped || 0 }}</span></template></el-table-column>
         <el-table-column label="进度" width="190">
           <template #default="{ row }">
             <div class="progress-cell">
@@ -39,11 +39,11 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="状态" width="95">
+        <el-table-column prop="status" label="状态" width="95" sortable="custom">
           <template #default="{ row }"><el-tag :type="taskStatusType(row.status)">{{ taskStatusLabel(row.status) }}</el-tag></template>
         </el-table-column>
-        <el-table-column label="创建时间" width="170"><template #default="{ row }">{{ formatTime(row.createdAt) }}</template></el-table-column>
-        <el-table-column label="完成时间" width="170"><template #default="{ row }">{{ formatTime(row.completedAt) }}</template></el-table-column>
+        <el-table-column prop="createdAt" label="创建时间" width="170" sortable="custom"><template #default="{ row }">{{ formatTime(row.createdAt) }}</template></el-table-column>
+        <el-table-column prop="completedAt" label="完成时间" width="170" sortable="custom"><template #default="{ row }">{{ formatTime(row.completedAt) }}</template></el-table-column>
         <el-table-column label="操作" width="250" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="openDetail(row)">详情</el-button>
@@ -161,6 +161,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'v
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Refresh } from '@element-plus/icons-vue'
 import api from '@/api'
+import { useListSort } from '@/composables/useListSort'
 import { getErrorMessage } from '@/utils/errors'
 
 const loading = ref(false); const createLoading = ref(false); const devicesLoading = ref(false); const detailLoading = ref(false)
@@ -173,7 +174,7 @@ let refreshTimer; let detailTimer; let sourceDeviceRequest = 0
 const fetchTasks = async (showLoading = false) => {
   if (showLoading) loading.value = true
   try {
-    const res = await api.get('/migration/tasks', { params: { page: page.value, page_size: pageSize.value, status: filterStatus.value } })
+    const res = await api.get('/migration/tasks', { params: { page: page.value, page_size: pageSize.value, status: filterStatus.value, ...sortParams() } })
     tasks.value = res.data.data || []
     total.value = res.data.total || 0
   } catch (e) {
@@ -182,6 +183,8 @@ const fetchTasks = async (showLoading = false) => {
     if (showLoading) loading.value = false
   }
 }
+
+const { handleSortChange, sortParams } = useListSort(fetchTasks)
 
 const fetchContainers = async () => {
   try {

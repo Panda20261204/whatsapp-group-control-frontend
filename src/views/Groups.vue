@@ -27,18 +27,18 @@
     </div>
 
     <!-- 账号列表 -->
-    <el-table :data="accounts" v-loading="loading" border stripe @selection-change="handleSelectionChange"
+    <el-table :data="accounts" v-loading="loading" border stripe @selection-change="handleSelectionChange" @sort-change="handleSortChange"
       row-key="account">
       <el-table-column type="selection" width="40" />
-      <el-table-column prop="account" label="账号" width="150" />
-      <el-table-column prop="group" label="分组" width="120">
+      <el-table-column prop="account" label="账号" width="150" sortable="custom" />
+      <el-table-column prop="group" label="分组" width="120" sortable="custom">
         <template #default="{ row }">
           <el-tag size="small" :type="row.group ? 'primary' : 'info'">
             {{ row.group || '未分组' }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="status" label="状态" width="100">
+      <el-table-column prop="status" label="状态" width="100" sortable="custom">
         <template #default="{ row }">
           <el-tag :type="getStatusType(row.status)" size="small">
             {{ getStatusText(row.status) }}
@@ -325,6 +325,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Refresh, Plus } from '@element-plus/icons-vue'
 import whatsapp from '@/api/whatsapp'
 import api from '@/api'
+import { useListSort } from '@/composables/useListSort'
 import dayjs from 'dayjs'
 import { copyToClipboard } from '@/utils/clipboard'
 
@@ -502,7 +503,8 @@ const fetchAccounts = async () => {
   try {
     const params = {
       page: page.value,
-      page_size: pageSize.value
+      page_size: pageSize.value,
+      ...sortParams()
     }
     if (filterGroup.value) params.group = filterGroup.value
     if (searchKeyword.value) params.keyword = searchKeyword.value
@@ -524,6 +526,8 @@ const fetchAccounts = async () => {
     loading.value = false
   }
 }
+
+const { handleSortChange, sortParams } = useListSort(fetchAccounts)
 
 // ============ 筛选 ============
 const handleSearch = () => {

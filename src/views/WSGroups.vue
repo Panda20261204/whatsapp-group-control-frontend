@@ -169,61 +169,61 @@
         </el-row>
 
         <!-- 群组列表 -->
-        <el-table :data="groups" v-loading="loading" border @selection-change="handleSelectionChange" row-key="id">
+        <el-table :data="groups" v-loading="loading" border @selection-change="handleSelectionChange" row-key="id" @sort-change="handleSortChange">
             <el-table-column type="selection" width="40" />
-            <el-table-column prop="inviteCode" label="群链接" min-width="180" show-overflow-tooltip>
+            <el-table-column prop="inviteCode" label="群链接" min-width="180" show-overflow-tooltip sortable="custom">
                 <template #default="{ row }">
                     <span style="font-size:12px;font-family:monospace;">{{ row.inviteCode }}</span>
                 </template>
             </el-table-column>
-            <el-table-column prop="groupJID" label="群组JID" min-width="160" show-overflow-tooltip>
+            <el-table-column prop="groupJID" label="群组JID" min-width="160" show-overflow-tooltip sortable="custom">
                 <template #default="{ row }">
                     <span v-if="row.groupJID" style="font-size:12px;font-family:monospace;">{{ row.groupJID }}</span>
                     <span v-else style="color:#999;">-</span>
                 </template>
             </el-table-column>
-            <el-table-column prop="isExists" label="是否存在" width="80" align="center">
+            <el-table-column prop="isExists" label="是否存在" width="80" align="center" sortable="custom">
                 <template #default="{ row }">
                     <el-tag :type="row.isExists ? 'success' : 'danger'" size="small">
                         {{ row.isExists ? '是' : '否' }}
                     </el-tag>
                 </template>
             </el-table-column>
-            <el-table-column prop="memberCount" label="成员数" width="70" align="center">
+            <el-table-column prop="memberCount" label="成员数" width="70" align="center" sortable="custom">
                 <template #default="{ row }">
                     {{ row.memberCount || '-' }}
                 </template>
             </el-table-column>
-            <el-table-column prop="messageCount" label="消息数" width="70" align="center">
+            <el-table-column prop="messageCount" label="消息数" width="70" align="center" sortable="custom">
                 <template #default="{ row }">
                     {{ row.messageCount || 0 }}
                 </template>
             </el-table-column>
-            <el-table-column prop="joinSuccess" label="入群成功" width="80" align="center">
+            <el-table-column prop="joinSuccess" label="入群成功" width="80" align="center" sortable="custom">
                 <template #default="{ row }">
                     <el-tag type="success" size="small">{{ row.joinSuccess || 0 }}</el-tag>
                 </template>
             </el-table-column>
-            <el-table-column prop="joinFailed" label="入群失败" width="80" align="center">
+            <el-table-column prop="joinFailed" label="入群失败" width="80" align="center" sortable="custom">
                 <template #default="{ row }">
                     <el-tag type="danger" size="small">{{ row.joinFailed || 0 }}</el-tag>
                 </template>
             </el-table-column>
-            <el-table-column prop="canSpeak" label="任意发言" width="80" align="center">
+            <el-table-column prop="canSpeak" label="任意发言" width="80" align="center" sortable="custom">
                 <template #default="{ row }">
                     <el-tag :type="row.canSpeak ? 'success' : 'info'" size="small">
                         {{ row.canSpeak ? '是' : '否' }}
                     </el-tag>
                 </template>
             </el-table-column>
-            <el-table-column prop="canJoin" label="任意加入" width="80" align="center">
+            <el-table-column prop="canJoin" label="任意加入" width="80" align="center" sortable="custom">
                 <template #default="{ row }">
                     <el-tag :type="row.canJoin ? 'success' : 'info'" size="small">
                         {{ row.canJoin ? '是' : '否' }}
                     </el-tag>
                 </template>
             </el-table-column>
-            <el-table-column prop="importedAt" label="导入时间" width="150">
+            <el-table-column prop="importedAt" label="导入时间" width="150" sortable="custom">
                 <template #default="{ row }">
                     {{ formatTime(row.importedAt) }}
                 </template>
@@ -416,6 +416,7 @@ import {
     Check
 } from '@element-plus/icons-vue'
 import api from '@/api'
+import { useListSort } from '@/composables/useListSort'
 import dayjs from 'dayjs'
 import * as XLSX from 'xlsx'
 
@@ -869,7 +870,8 @@ const fetchGroups = async () => {
     try {
         const params = {
             page: page.value,
-            page_size: pageSize.value
+            page_size: pageSize.value,
+            ...sortParams()
         }
         if (filterExists.value !== '') {
             params.is_exists = filterExists.value
@@ -894,6 +896,8 @@ const fetchGroups = async () => {
         loading.value = false
     }
 }
+
+const { handleSortChange, sortParams } = useListSort(fetchGroups)
 
 const resetFilter = () => {
     filterExists.value = ''

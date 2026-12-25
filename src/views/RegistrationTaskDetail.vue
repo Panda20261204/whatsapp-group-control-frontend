@@ -25,7 +25,7 @@
     <el-card>
       <div class="section-title"><strong>设备注册明细</strong><span>共 {{ total }} 组</span></div>
       <el-table :data="deviceGroups" row-key="key" :expand-row-keys="expandedKeys"
-                v-loading="loading" stripe @expand-change="updateExpandedGroups">
+                v-loading="loading" stripe @expand-change="updateExpandedGroups" @sort-change="handleSortChange">
         <el-table-column type="expand" width="48">
           <template #default="{ row }">
             <div class="attempt-history">
@@ -52,7 +52,7 @@
           </template>
         </el-table-column>
         <el-table-column type="index" label="序号" width="62" :index="index => (page - 1) * pageSize + index + 1" />
-        <el-table-column label="设备序列号" min-width="170" show-overflow-tooltip>
+        <el-table-column prop="deviceSerial" label="设备序列号" min-width="170" show-overflow-tooltip sortable="custom">
           <template #default="{ row }">{{ row.latest.deviceSerial || '待分配' }}</template>
         </el-table-column>
         <el-table-column v-if="task?.containerNumbers?.length > 1" prop="latest.containerNumber" label="容器编号" width="96" />
@@ -115,6 +115,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { Cellphone, CircleCheck, Key, Monitor, Refresh, Setting, Upload } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import api from '@/api'
+import { useListSort } from '@/composables/useListSort'
 import { moveScreenWindowToOtherDisplay, requestScreenDetails } from '@/utils/screenWindow'
 const route = useRoute(); const router = useRouter(); const task = ref(null); const deviceGroups = ref([]); const expandedKeys = ref([]); const total = ref(0); const page = ref(1); const pageSize = ref(20); const loading = ref(false); const selected = ref(null); const stepsVisible = ref(false); const viewedStep = ref(0); let timer, countdownTimer
 const emptyFilters = () => ({ deviceSerial: '', number: '', otp: '', status: '' })
@@ -154,7 +155,7 @@ const fetchData = async (showLoading = false) => {
   try {
     const taskID = route.params.id
     const detailRes = await api.get(`/registration/tasks/${taskID}/details`, {
-      params: { ...appliedFilters, page: page.value, page_size: pageSize.value, group_by: 'device_serial' }
+      params: { ...appliedFilters, page: page.value, page_size: pageSize.value, group_by: 'device_serial', ...sortParams() }
     })
     if (request !== requestVersion) return
     task.value = detailRes.data.task || { id: taskID }
@@ -172,6 +173,7 @@ const fetchData = async (showLoading = false) => {
     if (request === requestVersion) loading.value = false
   }
 }
+const { handleSortChange, sortParams } = useListSort(fetchData)
 const search = () => {
   Object.assign(appliedFilters, filters)
   page.value = 1

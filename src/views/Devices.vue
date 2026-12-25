@@ -64,39 +64,39 @@
             </el-dropdown>
           </div>
           <div class="device-table-toolbar"><span>云手机列表</span><div class="device-table-toolbar-actions"><el-button type="primary" plain size="small" :disabled="!selectedScreenDevices.length" @click="openSelectedScreens">查看画面</el-button><TableColumnSettings v-model:columns="deviceColumns" storage-key="table-columns:devices:v4" :required-keys="['selection', 'serialNumber', 'wsNumber', 'actions']" /></div></div>
-          <el-table ref="devicesTableRef" class="devices-table" :data="devices" v-loading="loading" :row-class-name="deviceRowClassName" @selection-change="selectedDevices = $event">
+          <el-table ref="devicesTableRef" class="devices-table" :data="devices" v-loading="loading" :row-class-name="deviceRowClassName" @selection-change="selectedDevices = $event" @sort-change="handleDeviceSortChange">
             <template v-for="column in visibleDeviceColumns" :key="column.key">
             <el-table-column v-if="column.key === 'selection'" type="selection" width="48" />
-            <el-table-column v-if="column.key === 'serialNumber'" prop="serialNumber" label="序列号" min-width="210" fixed="left"><template #default="{ row }"><span class="copy-cell"><span>{{ row.serialNumber || '-' }}</span><el-button link size="small" title="复制序列号" :disabled="!row.serialNumber" @click="copyToClipboard(row.serialNumber, '已复制序列号')"><el-icon><DocumentCopy /></el-icon></el-button></span></template></el-table-column>
-            <el-table-column v-if="column.key === 'wsNumber'" prop="wsNumber" label="WS号码" min-width="180" fixed="left"><template #default="{ row }"><span class="copy-cell"><span>{{ row.wsNumber || '-' }}</span><el-button link size="small" title="复制 WS 号码" :disabled="!row.wsNumber" @click="copyToClipboard(row.wsNumber, '已复制 WS 号码')"><el-icon><DocumentCopy /></el-icon></el-button></span></template></el-table-column>
+            <el-table-column v-if="column.key === 'serialNumber'" prop="serialNumber" label="序列号" min-width="210" fixed="left" sortable="custom"><template #default="{ row }"><span class="copy-cell"><span>{{ row.serialNumber || '-' }}</span><el-button link size="small" title="复制序列号" :disabled="!row.serialNumber" @click="copyToClipboard(row.serialNumber, '已复制序列号')"><el-icon><DocumentCopy /></el-icon></el-button></span></template></el-table-column>
+            <el-table-column v-if="column.key === 'wsNumber'" prop="wsNumber" label="WS号码" min-width="180" fixed="left" sortable="custom"><template #default="{ row }"><span class="copy-cell"><span>{{ row.wsNumber || '-' }}</span><el-button link size="small" title="复制 WS 号码" :disabled="!row.wsNumber" @click="copyToClipboard(row.wsNumber, '已复制 WS 号码')"><el-icon><DocumentCopy /></el-icon></el-button></span></template></el-table-column>
             <el-table-column v-if="column.key === 'matchCount'" prop="matchCount" label="互聊搭档" width="100" align="center"><template #default="{ row }"><el-button link type="primary" :disabled="!row.matchCount" @click="openMatchRecords(row)">{{ row.matchCount || 0 }}</el-button></template></el-table-column>
-            <el-table-column v-if="column.key === 'wsStatus'" prop="wsStatus" label="WS状态" width="100">
+            <el-table-column v-if="column.key === 'wsStatus'" prop="wsStatus" label="WS状态" width="100" sortable="custom">
               <template #default="{ row }">
                 <el-tooltip :content="wsStatusTooltip(row)" :disabled="!wsStatusTooltip(row)" placement="top">
                   <el-tag :type="row.wsStatus === 'registering' ? 'primary' : row.wsStatus === 'banned' ? 'danger' : row.wsStatus === 'appealing' ? 'warning' : row.wsStatus === 'muted' ? 'warning' : row.wsStatus === 'logout' ? 'warning' : row.wsStatus === 'unregistered' ? 'info' : 'success'">{{ row.wsStatus === 'registering' ? '注册中' : row.wsStatus === 'banned' ? '封禁' : row.wsStatus === 'appealing' ? '申诉中' : row.wsStatus === 'muted' ? '禁言' : row.wsStatus === 'logout' ? '登出' : row.wsStatus === 'unregistered' ? '未注册' : '正常' }}</el-tag>
                 </el-tooltip>
               </template>
             </el-table-column>
-            <el-table-column v-if="column.key === 'environmentStatus'" prop="environmentStatus" label="环境检测" width="110"><template #default="{ row }"><el-tag :type="environmentStatusType(row.environmentStatus)">{{ environmentStatusLabel(row.environmentStatus) }}</el-tag></template></el-table-column>
-            <el-table-column v-if="column.key === 'deviceStatus'" prop="deviceStatus" label="设备状态" width="110"><template #default="{ row }"><el-tag :type="normalizeRuntimeStatus(row.deviceStatus) === 'online' ? 'success' : 'info'">{{ deviceStatusLabel(row.deviceStatus) }}</el-tag></template></el-table-column>
-            <el-table-column v-if="column.key === 'agentStatus'" prop="agentStatus" label="适配器状态" width="110"><template #default="{ row }"><el-tag :type="normalizeRuntimeStatus(row.agentStatus) === 'online' ? 'success' : normalizeRuntimeStatus(row.agentStatus) === 'offline' ? 'danger' : 'info'">{{ agentStatusLabel(row.agentStatus) }}</el-tag></template></el-table-column>
-            <el-table-column v-if="column.key === 'webStatus'" prop="webStatus" label="网页状态" width="100"><template #default="{ row }"><el-tag :type="row.webStatus === 'linked' ? 'success' : 'info'">{{ row.webStatus === 'linked' ? '已关联' : '未关联' }}</el-tag></template></el-table-column>
+            <el-table-column v-if="column.key === 'environmentStatus'" prop="environmentStatus" label="环境检测" width="110" sortable="custom"><template #default="{ row }"><el-tag :type="environmentStatusType(row.environmentStatus)">{{ environmentStatusLabel(row.environmentStatus) }}</el-tag></template></el-table-column>
+            <el-table-column v-if="column.key === 'deviceStatus'" prop="deviceStatus" label="设备状态" width="110" sortable="custom"><template #default="{ row }"><el-tag :type="normalizeRuntimeStatus(row.deviceStatus) === 'online' ? 'success' : 'info'">{{ deviceStatusLabel(row.deviceStatus) }}</el-tag></template></el-table-column>
+            <el-table-column v-if="column.key === 'agentStatus'" prop="agentStatus" label="适配器状态" width="110" sortable="custom"><template #default="{ row }"><el-tag :type="normalizeRuntimeStatus(row.agentStatus) === 'online' ? 'success' : normalizeRuntimeStatus(row.agentStatus) === 'offline' ? 'danger' : 'info'">{{ agentStatusLabel(row.agentStatus) }}</el-tag></template></el-table-column>
+            <el-table-column v-if="column.key === 'webStatus'" prop="webStatus" label="网页状态" width="100" sortable="custom"><template #default="{ row }"><el-tag :type="row.webStatus === 'linked' ? 'success' : 'info'">{{ row.webStatus === 'linked' ? '已关联' : '未关联' }}</el-tag></template></el-table-column>
             <el-table-column v-if="column.key === 'wsExceptions'" label="WS 异常次数" width="125" align="center">
               <template #default="{ row }">
                 <el-button v-if="wsExceptionCount(row) > 0" link type="primary" @click="openWSExceptions(row)">{{ wsExceptionCount(row) }}</el-button>
                 <span v-else>0</span>
               </template>
             </el-table-column>
-            <el-table-column v-if="column.key === 'wsRegisteredAt'" prop="wsRegisteredAt" label="WS注册时间" min-width="170"><template #default="{ row }">{{ formatDateTime(row.wsRegisteredAt) }}</template></el-table-column>
-            <el-table-column v-if="column.key === 'mutedAt'" prop="mutedAt" label="禁言时间" min-width="170"><template #default="{ row }">{{ formatDateTime(row.mutedAt) }}</template></el-table-column>
-            <el-table-column v-if="column.key === 'muteEndAt'" prop="muteEndAt" label="禁言结束时间" min-width="190"><template #default="{ row }"><span class="mute-end-time">{{ formatDateTime(row.muteEndAt) }}<small v-if="row.muteEndAt">{{ muteCountdown(row.muteEndAt) }}</small></span></template></el-table-column>
-            <el-table-column v-if="column.key === 'bannedAt'" prop="bannedAt" label="封禁时间" min-width="170"><template #default="{ row }">{{ formatDateTime(row.bannedAt) }}</template></el-table-column>
-            <el-table-column v-if="column.key === 'appealAt'" prop="appealAt" label="申诉时间" min-width="170"><template #default="{ row }">{{ formatDateTime(row.appealAt) }}</template></el-table-column>
-            <el-table-column v-if="column.key === 'logoutAt'" prop="logoutAt" label="登出时间" min-width="170"><template #default="{ row }">{{ formatDateTime(row.logoutAt) }}</template></el-table-column>
-            <el-table-column v-if="column.key === 'country'" prop="country" label="国家" width="90"><template #default="{ row }">{{ row.country || '-' }}</template></el-table-column>
+            <el-table-column v-if="column.key === 'wsRegisteredAt'" prop="wsRegisteredAt" label="WS注册时间" min-width="170" sortable="custom"><template #default="{ row }">{{ formatDateTime(row.wsRegisteredAt) }}</template></el-table-column>
+            <el-table-column v-if="column.key === 'mutedAt'" prop="mutedAt" label="禁言时间" min-width="170" sortable="custom"><template #default="{ row }">{{ formatDateTime(row.mutedAt) }}</template></el-table-column>
+            <el-table-column v-if="column.key === 'muteEndAt'" prop="muteEndAt" label="禁言结束时间" min-width="190" sortable="custom"><template #default="{ row }"><span class="mute-end-time">{{ formatDateTime(row.muteEndAt) }}<small v-if="row.muteEndAt">{{ muteCountdown(row.muteEndAt) }}</small></span></template></el-table-column>
+            <el-table-column v-if="column.key === 'bannedAt'" prop="bannedAt" label="封禁时间" min-width="170" sortable="custom"><template #default="{ row }">{{ formatDateTime(row.bannedAt) }}</template></el-table-column>
+            <el-table-column v-if="column.key === 'appealAt'" prop="appealAt" label="申诉时间" min-width="170" sortable="custom"><template #default="{ row }">{{ formatDateTime(row.appealAt) }}</template></el-table-column>
+            <el-table-column v-if="column.key === 'logoutAt'" prop="logoutAt" label="登出时间" min-width="170" sortable="custom"><template #default="{ row }">{{ formatDateTime(row.logoutAt) }}</template></el-table-column>
+            <el-table-column v-if="column.key === 'country'" prop="country" label="国家" width="90" sortable="custom"><template #default="{ row }">{{ row.country || '-' }}</template></el-table-column>
             <el-table-column v-if="column.key === 'proxyGroup'" label="代理分组" min-width="140"><template #default="{ row }"><span>{{ containerByNumber(row.containerNumber)?.proxyGroups?.[0] || '-' }}</span></template></el-table-column>
-            <el-table-column v-if="column.key === 'pairingCode'" prop="pairingCode" label="配对码" width="120"><template #default="{ row }">{{ row.pairingCode || '-' }}</template></el-table-column>
-            <el-table-column v-if="column.key === 'twoFactorPassword'" prop="twoFactorPassword" label="两步认证密码" width="140"><template #default="{ row }">{{ row.twoFactorPassword || '-' }}</template></el-table-column>
+            <el-table-column v-if="column.key === 'pairingCode'" prop="pairingCode" label="配对码" width="120" sortable="custom"><template #default="{ row }">{{ row.pairingCode || '-' }}</template></el-table-column>
+            <el-table-column v-if="column.key === 'twoFactorPassword'" prop="twoFactorPassword" label="两步认证密码" width="140" sortable="custom"><template #default="{ row }">{{ row.twoFactorPassword || '-' }}</template></el-table-column>
             <el-table-column v-if="column.key === 'actions'" class-name="device-operation-column" label-class-name="device-operation-column" label="操作" :width="operationColumnWidth" :min-width="operationColumnWidth" fixed="right"><template #default="{ row }"><el-button link :type="normalizeRuntimeStatus(row.deviceStatus) === 'online' ? 'danger' : 'success'" @click="togglePower(row)">{{ normalizeRuntimeStatus(row.deviceStatus) === 'online' ? '关机' : '开机' }}</el-button><el-button link type="success" :disabled="!canSendMessage(row)" @click="openMessage(row)">发消息</el-button><el-dropdown trigger="click" @command="command => handleDeviceAction(command, row)"><el-button link type="primary">更多<el-icon class="el-icon--right"><MoreFilled /></el-icon></el-button><template #dropdown><el-dropdown-menu><el-dropdown-item command="screen" :disabled="normalizeRuntimeStatus(row.deviceStatus) !== 'online'">查看手机画面</el-dropdown-item><el-dropdown-item v-if="row.webStatus !== 'linked'" command="webLink" :disabled="!canWebLink(row)">网页关联</el-dropdown-item><el-dropdown-item v-if="!row.twoFactorPassword" command="twoFactor" :disabled="!canSendMessage(row)">两步认证</el-dropdown-item><el-dropdown-item command="syncContacts" :disabled="!canSendMessage(row)">同步联系人</el-dropdown-item><el-dropdown-item v-if="canDeleteDevice(row)" command="delete" divided>删除</el-dropdown-item></el-dropdown-menu></template></el-dropdown></template></el-table-column>
             </template>
           </el-table>
@@ -168,28 +168,28 @@
     </el-dialog>
     <el-dialog v-model="matchVisible" title="互聊搭档记录-真机" width="1400px">
       <div class="match-header">设备：{{ matchDevice?.serialNumber || '-' }}　WS号码：{{ matchDevice?.wsNumber || '-' }}<span class="match-stats">配对记录数：<b>{{ matchTotalMatches }}</b>　|　不同搭档数：<b>{{ matchUniquePartners }}</b></span></div>
-      <el-table :data="matchRecords" v-loading="matchLoading" empty-text="暂无互聊搭档记录">
-        <el-table-column prop="partnerSerialNumber" label="序列号" min-width="175">
+      <el-table :data="matchRecords" v-loading="matchLoading" empty-text="暂无互聊搭档记录" @sort-change="handleMatchSortChange">
+        <el-table-column prop="partnerSerialNumber" label="序列号" min-width="175" sortable="custom">
           <template #default="{ row }"><el-tag :type="matchWSStatusType(row.partnerWsStatus)" size="small">{{ row.partnerSerialNumber || '—' }}</el-tag></template>
         </el-table-column>
-        <el-table-column prop="partner" label="WS号码" min-width="145">
+        <el-table-column prop="partner" label="WS号码" min-width="145" sortable="custom">
           <template #default="{ row }"><el-tag :type="matchWSStatusType(row.partnerWsStatus)" size="small">{{ row.partner || '—' }}</el-tag></template>
         </el-table-column>
-        <el-table-column prop="partnerWsStatus" label="WS状态" width="95">
+        <el-table-column prop="partnerWsStatus" label="WS状态" width="95" sortable="custom">
           <template #default="{ row }"><el-tag :type="matchWSStatusType(row.partnerWsStatus)" size="small">{{ wsStatusLabel(row.partnerWsStatus) }}</el-tag></template>
         </el-table-column>
-        <el-table-column prop="partnerProvider" label="Provider" min-width="120" />
-        <el-table-column prop="partnerContainerNumber" label="容器编号" min-width="110" />
-        <el-table-column prop="partnerProxyGroup" label="代理分组" min-width="130" />
-        <el-table-column prop="partnerPairingCode" label="配对码" min-width="120" />
-        <el-table-column prop="partnerTwoFactorPassword" label="两步认证密码" min-width="145" />
-        <el-table-column prop="partnerWsRegisteredAt" label="WS注册时间" min-width="165"><template #default="{ row }">{{ formatDateTime(row.partnerWsRegisteredAt) }}</template></el-table-column>
-        <el-table-column prop="partnerMutedAt" label="禁言时间" min-width="165"><template #default="{ row }">{{ formatDateTime(row.partnerMutedAt) }}</template></el-table-column>
-        <el-table-column prop="partnerBannedAt" label="封禁时间" min-width="165"><template #default="{ row }">{{ formatDateTime(row.partnerBannedAt) }}</template></el-table-column>
-        <el-table-column prop="partnerEnvironmentStatus" label="环境检测" width="95"><template #default="{ row }">{{ environmentStatusLabel(row.partnerEnvironmentStatus) }}</template></el-table-column>
-        <el-table-column prop="partnerDeviceStatus" label="设备状态" width="95"><template #default="{ row }">{{ row.partnerDeviceStatus === 'online' ? '已开机' : '已关机' }}</template></el-table-column>
-        <el-table-column prop="partnerWebStatus" label="网页状态" width="95"><template #default="{ row }">{{ row.partnerWebStatus === 'linked' ? '已关联' : '未关联' }}</template></el-table-column>
-        <el-table-column label="配对记录" min-width="150"><template #default="{ row }">真机互聊 · {{ row.status === 'paired' ? '已配对' : row.status }}<br>{{ formatDateTime(row.createdAt) }}</template></el-table-column>
+        <el-table-column prop="partnerProvider" label="Provider" min-width="120" sortable="custom" />
+        <el-table-column prop="partnerContainerNumber" label="容器编号" min-width="110" sortable="custom" />
+        <el-table-column prop="partnerProxyGroup" label="代理分组" min-width="130" sortable="custom" />
+        <el-table-column prop="partnerPairingCode" label="配对码" min-width="120" sortable="custom" />
+        <el-table-column prop="partnerTwoFactorPassword" label="两步认证密码" min-width="145" sortable="custom" />
+        <el-table-column prop="partnerWsRegisteredAt" label="WS注册时间" min-width="165" sortable="custom"><template #default="{ row }">{{ formatDateTime(row.partnerWsRegisteredAt) }}</template></el-table-column>
+        <el-table-column prop="partnerMutedAt" label="禁言时间" min-width="165" sortable="custom"><template #default="{ row }">{{ formatDateTime(row.partnerMutedAt) }}</template></el-table-column>
+        <el-table-column prop="partnerBannedAt" label="封禁时间" min-width="165" sortable="custom"><template #default="{ row }">{{ formatDateTime(row.partnerBannedAt) }}</template></el-table-column>
+        <el-table-column prop="partnerEnvironmentStatus" label="环境检测" width="95" sortable="custom"><template #default="{ row }">{{ environmentStatusLabel(row.partnerEnvironmentStatus) }}</template></el-table-column>
+        <el-table-column prop="partnerDeviceStatus" label="设备状态" width="95" sortable="custom"><template #default="{ row }">{{ row.partnerDeviceStatus === 'online' ? '已开机' : '已关机' }}</template></el-table-column>
+        <el-table-column prop="partnerWebStatus" label="网页状态" width="95" sortable="custom"><template #default="{ row }">{{ row.partnerWebStatus === 'linked' ? '已关联' : '未关联' }}</template></el-table-column>
+        <el-table-column prop="createdAt" label="配对记录" min-width="150" sortable="custom"><template #default="{ row }">真机互聊 · {{ row.status === 'paired' ? '已配对' : row.status }}<br>{{ formatDateTime(row.createdAt) }}</template></el-table-column>
         <el-table-column label="操作" width="180" fixed="right"><template #default="{ row }"><el-button link type="primary" :disabled="!canSendMatchMessage(row, false)" @click="openMatchMessage(row, false)">主动发</el-button><el-button link type="success" :disabled="!canSendMatchMessage(row, true)" @click="openMatchMessage(row, true)">对方回复</el-button></template></el-table-column>
       </el-table>
       <div class="pager"><el-pagination v-model:current-page="matchPage" v-model:page-size="matchPageSize" :total="matchTotal" layout="total, prev, pager, next" @current-change="fetchMatchRecords" /></div>
@@ -203,6 +203,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowDown, Connection, Delete, DocumentCopy, Edit, Folder, MoreFilled, Plus, Refresh, Switch } from '@element-plus/icons-vue'
 import api from '@/api'
+import { useListSort } from '@/composables/useListSort'
 import { copyToClipboard } from '@/utils/clipboard'
 import { containerOccupancyLabel, containerOccupancyTitle } from '@/utils/containerOccupancy'
 import { getErrorMessage } from '@/utils/errors'
@@ -418,7 +419,7 @@ const fetchDevices = async (silent = false) => {
   if (!validateMatchCountFilter()) return
   if (!silent) loading.value = true
   try {
-    const [res] = await Promise.all([api.get('/devices/list', { params: { ...deviceFilters, matchCount: matchCountFilterValue(), page: devicePage.value, page_size: devicePageSize.value } }), fetchProviderStatus()])
+    const [res] = await Promise.all([api.get('/devices/list', { params: { ...deviceFilters, matchCount: matchCountFilterValue(), page: devicePage.value, page_size: devicePageSize.value, ...deviceSortParams() } }), fetchProviderStatus()])
     devices.value = res.data.data || []
     deviceTotal.value = res.data.total || 0
     await nextTick()
@@ -430,6 +431,7 @@ const fetchDevices = async (silent = false) => {
   }
 }
 const queryDevices = () => { devicePage.value = 1; fetchDevices() }
+const { handleSortChange: handleDeviceSortChange, sortParams: deviceSortParams } = useListSort(fetchDevices)
 const fetchContainers = async (silent = false) => { try { const res = await api.get('/containers/list'); containers.value = res.data || [] } catch (e) { if (!silent) ElMessage.error(e.message || '获取容器失败') } }
 const fetchProxyGroups = async () => { try { const res = await api.get('/proxies/groups'); proxyGroups.value = res.data || [] } catch (e) { ElMessage.error(e.message || '获取代理分组失败') } }
 const refreshCurrent = () => Promise.all([fetchDevices(), fetchContainers()])
@@ -561,7 +563,8 @@ const deleteBannedDevices = async () => { try { await ElMessageBox.confirm('确�
 const deleteInvalidEnvironmentDevices = async () => { try { await ElMessageBox.confirm('确定向所有容器下发删除环境检测为无效的云手机命令吗？删除结果将由云手机异步回传。', '批量删除无效环境设备', { type: 'warning', confirmButtonText: '下发删除', cancelButtonText: '取消' }); const res = await api.post('/devices/batch-delete-invalid-environment'); ElMessage.success(`已下发 ${res.data?.deviceCount || 0} 台无效环境设备的删除命令`); selectedDevices.value = []; await fetchDevices() } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '批量删除无效环境设备失败') } }
 const handleBatchDelete = command => { if (command === 'invalid-environment') return deleteInvalidEnvironmentDevices(); return deleteBannedDevices() }
 const detailLabel = status => ({ queued: '队列中', in_progress: '进行中', completed: '已完成', failed: '失败' }[status] || status)
-const fetchMatchRecords = async () => { if (!matchDevice.value) return; matchLoading.value = true; try { const res = await api.get(`/devices/${encodeURIComponent(matchDevice.value.id)}/match-records`, { params: { page: matchPage.value, page_size: matchPageSize.value } }); matchRecords.value = res.data?.data || []; matchTotal.value = res.data?.total || 0; matchTotalMatches.value = res.data?.totalMatches || 0; matchUniquePartners.value = res.data?.uniquePartners || 0 } catch (e) { ElMessage.error(e.message || '获取互聊搭档记录失败') } finally { matchLoading.value = false } }
+const fetchMatchRecords = async () => { if (!matchDevice.value) return; matchLoading.value = true; try { const res = await api.get(`/devices/${encodeURIComponent(matchDevice.value.id)}/match-records`, { params: { page: matchPage.value, page_size: matchPageSize.value, ...matchSortParams() } }); matchRecords.value = res.data?.data || []; matchTotal.value = res.data?.total || 0; matchTotalMatches.value = res.data?.totalMatches || 0; matchUniquePartners.value = res.data?.uniquePartners || 0 } catch (e) { ElMessage.error(e.message || '获取互聊搭档记录失败') } finally { matchLoading.value = false } }
+const { handleSortChange: handleMatchSortChange, sortParams: matchSortParams } = useListSort(fetchMatchRecords)
 const openMatchRecords = async row => { matchDevice.value = row; matchPage.value = 1; matchTotalMatches.value = 0; matchUniquePartners.value = 0; matchVisible.value = true; await fetchMatchRecords() }
 onMounted(async () => {
   countdownTimer = window.setInterval(() => { countdownNow.value = Date.now() }, 1000)

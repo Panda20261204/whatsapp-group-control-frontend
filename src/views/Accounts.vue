@@ -390,43 +390,43 @@
         <div style="margin-bottom:12px;display:flex;gap:15px;flex-wrap:wrap;">
           <span>总消息: <el-tag type="info">{{ privateTotal }}</el-tag></span>
         </div>
-        <el-table :data="privateMessages" border v-loading="privateLoading" max-height="450" stripe>
+        <el-table :data="privateMessages" border v-loading="privateLoading" max-height="450" stripe @sort-change="handlePrivateSortChange">
           <el-table-column type="index" label="#" width="50" />
-          <el-table-column label="方向" width="70" align="center">
+          <el-table-column prop="isOutgoing" label="方向" width="70" align="center" sortable="custom">
             <template #default="{ row }">
               <el-tag :type="row.isOutgoing ? 'primary' : 'success'" size="small">
                 {{ row.isOutgoing ? '发送' : '接收' }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="senderLid" label="发送者LID" min-width="160" show-overflow-tooltip>
+          <el-table-column prop="senderLid" label="发送者LID" min-width="160" show-overflow-tooltip sortable="custom">
             <template #default="{ row }">
               <span v-if="row.isOutgoing" style="color:#999;">-</span>
               <span v-else>{{ row.senderLid }}</span>
             </template>
           </el-table-column>
-          <el-table-column prop="senderPhone" label="发送者手机号" width="140">
+          <el-table-column prop="senderPhone" label="发送者手机号" width="140" sortable="custom">
             <template #default="{ row }">
               <span v-if="row.isOutgoing" style="color:#409eff;">{{ row.account }}</span>
               <span v-else-if="row.senderPhone">{{ row.senderPhone }}</span>
               <span v-else style="color:#999;">-</span>
             </template>
           </el-table-column>
-          <el-table-column prop="remoteJid" label="对方JID" min-width="160" show-overflow-tooltip />
-          <el-table-column prop="content" label="消息内容" min-width="200" show-overflow-tooltip>
+          <el-table-column prop="remoteJid" label="对方JID" min-width="160" show-overflow-tooltip sortable="custom" />
+          <el-table-column prop="content" label="消息内容" min-width="200" show-overflow-tooltip sortable="custom">
             <template #default="{ row }">
               <span v-if="row.content">{{ row.content }}</span>
               <span v-else style="color:#999;">[非文本消息]</span>
             </template>
           </el-table-column>
-          <el-table-column prop="messageType" label="类型" width="100">
+          <el-table-column prop="messageType" label="类型" width="100" sortable="custom">
             <template #default="{ row }">
               <el-tag size="small" :type="row.messageType === 'conversation' ? 'primary' : 'warning'">
                 {{ row.messageType || 'text' }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="receivedAt" label="时间" width="170">
+          <el-table-column prop="receivedAt" label="时间" width="170" sortable="custom">
             <template #default="{ row }">{{ formatTime(row.receivedAt) }}</template>
           </el-table-column>
           <el-table-column label="操作" width="80" align="center">
@@ -752,6 +752,7 @@ import whatsapp from '@/api/whatsapp'
 import api from '@/api'
 import dayjs from 'dayjs'
 import TableColumnSettings from '@/components/TableColumnSettings.vue'
+import { useListSort } from '@/composables/useListSort'
 
 // ============ 状态 ============
 const accounts = ref([])
@@ -1424,7 +1425,7 @@ const fetchPrivateMessages = async () => {
   privateLoading.value = true
   try {
     const res = await api.get('/private-messages/list', {
-      params: { account: currentAccount.value, page: privatePage.value, page_size: privatePageSize.value }
+      params: { account: currentAccount.value, page: privatePage.value, page_size: privatePageSize.value, ...privateSortParams() }
     })
     if (res.code === 0) {
       privateMessages.value = res.data.data || []
@@ -1436,6 +1437,8 @@ const fetchPrivateMessages = async () => {
     privateLoading.value = false
   }
 }
+
+const { handleSortChange: handlePrivateSortChange, sortParams: privateSortParams } = useListSort(fetchPrivateMessages)
 
 const handleDeletePrivate = async (id) => {
   try {

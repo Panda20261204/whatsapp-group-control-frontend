@@ -87,33 +87,33 @@
         </div>
       </template>
 
-      <el-table :data="proxies" border v-loading="loading" @selection-change="handleSelectionChange">
+      <el-table :data="proxies" border v-loading="loading" @selection-change="handleSelectionChange" @sort-change="handleSortChange">
         <el-table-column type="selection" width="55" />
-        <el-table-column prop="group" label="分组" width="120">
+        <el-table-column prop="group" label="分组" width="120" sortable="custom">
           <template #default="{ row }">
             <el-tag size="small">{{ row.group || '未分组' }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="proxyType" label="类型" width="80">
+        <el-table-column prop="proxyType" label="类型" width="80" sortable="custom">
           <template #default="{ row }">
             <el-tag :type="row.proxyType === 'socks5' ? 'warning' : 'primary'" size="small">
               {{ row.proxyType }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="host" label="IP" width="140" />
-        <el-table-column prop="port" label="端口" width="80" />
-        <el-table-column prop="username" label="用户名" width="120" />
-        <el-table-column prop="proxyUrl" label="代理地址" min-width="250" show-overflow-tooltip />
-        <el-table-column prop="status" label="状态" width="100">
+        <el-table-column prop="host" label="IP" width="140" sortable="custom" />
+        <el-table-column prop="port" label="端口" width="80" sortable="custom" />
+        <el-table-column prop="username" label="用户名" width="120" sortable="custom" />
+        <el-table-column prop="proxyUrl" label="代理地址" min-width="250" show-overflow-tooltip sortable="custom" />
+        <el-table-column prop="status" label="状态" width="100" sortable="custom">
           <template #default="{ row }">
             <el-tag :type="row.status === 'active' ? 'success' : 'info'">
               {{ row.status === 'active' ? '启用' : '停用' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="usedCount" label="使用次数" width="90" />
-        <el-table-column prop="createdAt" label="添加时间" width="160">
+        <el-table-column prop="usedCount" label="使用次数" width="90" sortable="custom" />
+        <el-table-column prop="createdAt" label="添加时间" width="160" sortable="custom">
           <template #default="{ row }">
             {{ formatTime(row.createdAt) }}
           </template>
@@ -222,6 +222,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, DocumentAdd, Delete, Refresh, Folder, Star, StarFilled } from '@element-plus/icons-vue'
 import dayjs from 'dayjs'
 import api from '@/api'
+import { useListSort } from '@/composables/useListSort'
 
 const proxies = ref([])
 const groupList = ref([])
@@ -355,7 +356,7 @@ const setDefaultGroup = async (group) => {
 const fetchProxies = async () => {
   loading.value = true
   try {
-    const params = { page: page.value, page_size: pageSize.value }
+    const params = { page: page.value, page_size: pageSize.value, ...sortParams() }
     if (filterStatus.value) params.status = filterStatus.value
     if (filterGroup.value) params.group = filterGroup.value
     const res = await api.get('/proxies/list', { params })
@@ -369,6 +370,8 @@ const fetchProxies = async () => {
     loading.value = false
   }
 }
+
+const { handleSortChange, sortParams } = useListSort(fetchProxies)
 
 // ==========================================
 // 添加代理

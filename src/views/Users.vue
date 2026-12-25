@@ -9,30 +9,30 @@
       </el-button>
     </div>
 
-    <el-table :data="users" v-loading="loading" border>
-      <el-table-column prop="username" label="用户名" width="150" />
-      <el-table-column prop="email" label="邮箱" width="200" />
-      <el-table-column prop="phone" label="手机号" width="150" />
-      <el-table-column prop="role" label="角色" width="100">
+    <el-table :data="users" v-loading="loading" border @sort-change="handleSortChange">
+      <el-table-column prop="username" label="用户名" width="150" sortable="custom" />
+      <el-table-column prop="email" label="邮箱" width="200" sortable="custom" />
+      <el-table-column prop="phone" label="手机号" width="150" sortable="custom" />
+      <el-table-column prop="role" label="角色" width="100" sortable="custom">
         <template #default="{ row }">
           <el-tag :type="row.role === 1 ? 'danger' : row.role === 2 ? 'warning' : 'info'" size="small">
             {{ getRoleLabel(row.role) }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="status" label="状态" width="100">
+      <el-table-column prop="status" label="状态" width="100" sortable="custom">
         <template #default="{ row }">
           <el-tag :type="row.status === 1 ? 'success' : 'danger'" size="small">
             {{ row.status === 1 ? '启用' : '禁用' }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="lastLoginAt" label="最后登录" width="170">
+      <el-table-column prop="lastLoginAt" label="最后登录" width="170" sortable="custom">
         <template #default="{ row }">
           {{ formatTime(row.lastLoginAt) }}
         </template>
       </el-table-column>
-      <el-table-column prop="createdAt" label="创建时间" width="170">
+      <el-table-column prop="createdAt" label="创建时间" width="170" sortable="custom">
         <template #default="{ row }">
           {{ formatTime(row.createdAt) }}
         </template>
@@ -150,6 +150,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Refresh } from '@element-plus/icons-vue'
 import { user } from '@/api'
 import { useAuthStore } from '@/stores/auth'
+import { useListSort } from '@/composables/useListSort'
 import dayjs from 'dayjs'
 
 const authStore = useAuthStore()
@@ -206,7 +207,7 @@ const formatTime = (time) => {
 const fetchUsers = async () => {
   loading.value = true
   try {
-    const res = await user.list({ page: page.value, page_size: pageSize.value })
+    const res = await user.list({ page: page.value, page_size: pageSize.value, ...sortParams() })
     if (res.code === 0) {
       users.value = res.data.data || []
       total.value = res.data.total || 0
@@ -217,6 +218,8 @@ const fetchUsers = async () => {
     loading.value = false
   }
 }
+
+const { handleSortChange, sortParams } = useListSort(fetchUsers)
 
 const handleAdd = async () => {
   const valid = await addFormRef.value?.validate().catch(() => false)

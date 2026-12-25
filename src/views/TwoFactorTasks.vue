@@ -14,15 +14,15 @@
     </el-card>
 
     <el-card>
-      <el-table :data="tasks" v-loading="loading">
-        <el-table-column prop="id" label="任务ID" min-width="225" show-overflow-tooltip />
-        <el-table-column prop="provider" label="第三方平台" width="120"><template #default="{ row }">{{ row.provider || '-' }}</template></el-table-column>
+      <el-table :data="tasks" v-loading="loading" @sort-change="handleSortChange">
+        <el-table-column prop="id" label="任务ID" min-width="225" show-overflow-tooltip sortable="custom" />
+        <el-table-column prop="provider" label="第三方平台" width="120" sortable="custom"><template #default="{ row }">{{ row.provider || '-' }}</template></el-table-column>
         <el-table-column label="容器" min-width="150" show-overflow-tooltip><template #default="{ row }">{{ (row.containerNumbers || []).join('、') || '-' }}</template></el-table-column>
-        <el-table-column prop="total" label="设备数" width="85" />
-        <el-table-column label="排队中" width="85"><template #default="{ row }"><span class="status-count count-queued">{{ row.queued || 0 }}</span></template></el-table-column>
-        <el-table-column label="进行中" width="85"><template #default="{ row }"><span class="status-count count-progress">{{ row.inProgress || 0 }}</span></template></el-table-column>
-        <el-table-column label="已完成" width="85"><template #default="{ row }"><span class="status-count count-completed">{{ row.completed || 0 }}</span></template></el-table-column>
-        <el-table-column label="失败" width="75"><template #default="{ row }"><span class="status-count count-failed">{{ row.failed || 0 }}</span></template></el-table-column>
+        <el-table-column prop="total" label="设备数" width="85" sortable="custom" />
+        <el-table-column prop="queued" label="排队中" width="85" sortable="custom"><template #default="{ row }"><span class="status-count count-queued">{{ row.queued || 0 }}</span></template></el-table-column>
+        <el-table-column prop="inProgress" label="进行中" width="85" sortable="custom"><template #default="{ row }"><span class="status-count count-progress">{{ row.inProgress || 0 }}</span></template></el-table-column>
+        <el-table-column prop="completed" label="已完成" width="85" sortable="custom"><template #default="{ row }"><span class="status-count count-completed">{{ row.completed || 0 }}</span></template></el-table-column>
+        <el-table-column prop="failed" label="失败" width="75" sortable="custom"><template #default="{ row }"><span class="status-count count-failed">{{ row.failed || 0 }}</span></template></el-table-column>
         <el-table-column label="进度" width="190">
           <template #default="{ row }">
             <div class="progress-cell">
@@ -31,9 +31,9 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="等待超时" width="100"><template #default="{ row }">{{ row.timeoutMinutes || 3 }} 分钟</template></el-table-column>
-        <el-table-column label="创建时间" width="170"><template #default="{ row }">{{ formatTime(row.createdAt) }}</template></el-table-column>
-        <el-table-column label="状态" width="100"><template #default="{ row }"><el-tag :type="taskStatusType(row.status)">{{ taskStatusLabel(row.status) }}</el-tag></template></el-table-column>
+        <el-table-column prop="timeoutMinutes" label="等待超时" width="100" sortable="custom"><template #default="{ row }">{{ row.timeoutMinutes || 3 }} 分钟</template></el-table-column>
+        <el-table-column prop="createdAt" label="创建时间" width="170" sortable="custom"><template #default="{ row }">{{ formatTime(row.createdAt) }}</template></el-table-column>
+        <el-table-column prop="status" label="状态" width="100" sortable="custom"><template #default="{ row }"><el-tag :type="taskStatusType(row.status)">{{ taskStatusLabel(row.status) }}</el-tag></template></el-table-column>
         <el-table-column label="操作" width="220" fixed="right">
           <template #default="{ row }">
             <div class="row-actions">
@@ -104,6 +104,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '@/api'
+import { useListSort } from '@/composables/useListSort'
 import { containerOccupancyLabel, occupiedContainersText } from '@/utils/containerOccupancy'
 import { getErrorMessage } from '@/utils/errors'
 
@@ -225,7 +226,7 @@ const createTask = async () => {
 const fetchTasks = async (showLoading = false) => {
   if (showLoading) loading.value = true
   try {
-    const res = await api.get('/two-factor/tasks', { params: { page: page.value, page_size: pageSize.value } })
+    const res = await api.get('/two-factor/tasks', { params: { page: page.value, page_size: pageSize.value, ...sortParams() } })
     tasks.value = res.data?.data || []
     total.value = res.data?.total || 0
   } catch (error) {
@@ -234,6 +235,8 @@ const fetchTasks = async (showLoading = false) => {
     if (showLoading) loading.value = false
   }
 }
+
+const { handleSortChange, sortParams } = useListSort(fetchTasks)
 
 const setTaskStatus = async (row, status) => {
   try {

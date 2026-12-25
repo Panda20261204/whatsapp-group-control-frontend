@@ -30,22 +30,22 @@
         <el-form-item label="状态"><el-select v-model="filters.status" clearable placeholder="全部状态"><el-option label="排队中" value="queued" /><el-option label="进行中" value="in_progress" /><el-option label="已完成" value="completed" /><el-option label="失败" value="failed" /></el-select></el-form-item>
         <el-form-item><el-button type="primary" @click="search">查询</el-button><el-button @click="reset">重置</el-button></el-form-item>
       </el-form>
-      <el-table :data="records" v-loading="loading" stripe>
-        <el-table-column prop="taskId" label="任务ID" min-width="220" show-overflow-tooltip />
+      <el-table :data="records" v-loading="loading" stripe @sort-change="handleSortChange">
+        <el-table-column prop="taskId" label="任务ID" min-width="220" show-overflow-tooltip sortable="custom" />
         <el-table-column prop="taskType" label="注册类型" width="110"><template #default="{ row }">{{ taskTypeLabel(row.taskType) }}</template></el-table-column>
         <el-table-column prop="platform" label="注册平台" width="110" />
         <el-table-column prop="containerNumber" label="容器" width="105" show-overflow-tooltip>
           <template #default="{ row }">{{ row.containerNumber || "-" }}</template>
         </el-table-column>
-        <el-table-column prop="deviceSerial" label="设备序列号" min-width="180" />
-        <el-table-column prop="number" label="注册号码" min-width="145" />
-        <el-table-column prop="currentStep" label="当前步骤" min-width="150" />
-        <el-table-column prop="status" label="状态" width="100"><template #default="{ row }"><el-tag :type="statusType(row.status)">{{ statusLabel(row.status) }}</el-tag></template></el-table-column>
-        <el-table-column prop="errorMessage" label="错误描述" min-width="220" show-overflow-tooltip />
-        <el-table-column prop="refundStatus" label="退款状态" width="110"><template #default="{ row }"><el-tag v-if="row.refundStatus" :type="refundStatusType(row.refundStatus)">{{ refundStatusLabel(row.refundStatus) }}</el-tag><span v-else>-</span></template></el-table-column>
+        <el-table-column prop="deviceSerial" label="设备序列号" min-width="180" sortable="custom" />
+        <el-table-column prop="number" label="注册号码" min-width="145" sortable="custom" />
+        <el-table-column prop="currentStep" label="当前步骤" min-width="150" sortable="custom" />
+        <el-table-column prop="status" label="状态" width="100" sortable="custom"><template #default="{ row }"><el-tag :type="statusType(row.status)">{{ statusLabel(row.status) }}</el-tag></template></el-table-column>
+        <el-table-column prop="errorMessage" label="错误描述" min-width="220" show-overflow-tooltip sortable="custom" />
+        <el-table-column prop="refundStatus" label="退款状态" width="110" sortable="custom"><template #default="{ row }"><el-tag v-if="row.refundStatus" :type="refundStatusType(row.refundStatus)">{{ refundStatusLabel(row.refundStatus) }}</el-tag><span v-else>-</span></template></el-table-column>
         <el-table-column prop="country" label="国家" width="90"><template #default="{ row }">{{ row.country || '-' }}</template></el-table-column>
         <el-table-column prop="ddd" label="区号" width="80"><template #default="{ row }">{{ row.ddd || '-' }}</template></el-table-column>
-        <el-table-column prop="otp" label="验证码" width="100" />
+        <el-table-column prop="otp" label="验证码" width="100" sortable="custom" />
         <el-table-column label="创建时间" min-width="170"><template #default="{ row }">{{ formatTime(row.createdAt) }}</template></el-table-column>
         <el-table-column label="更新时间" min-width="170"><template #default="{ row }">{{ formatTime(row.updatedAt) }}</template></el-table-column>
       </el-table>
@@ -59,10 +59,12 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
 import api from '@/api'
+import { useListSort } from '@/composables/useListSort'
 
 const records = ref([]); const total = ref(0); const successStats = ref([]); const successTotal = ref(0); const showSuccessStats = ref(false); const page = ref(1); const pageSize = ref(20); const loading = ref(false)
 const filters = reactive({ deviceSerial: '', number: '', country: '', ddd: '', otp: '', status: '' })
-const fetchRecords = async () => { loading.value = true; try { const res = await api.get('/registration/records', { params: { ...filters, page: page.value, page_size: pageSize.value } }); records.value = res.data?.data || []; total.value = res.data?.total || 0; successStats.value = res.data?.successStats || []; successTotal.value = res.data?.successTotal || 0 } catch (e) { ElMessage.error(e.message || '获取注册记录失败') } finally { loading.value = false } }
+const fetchRecords = async () => { loading.value = true; try { const res = await api.get('/registration/records', { params: { ...filters, page: page.value, page_size: pageSize.value, ...sortParams() } }); records.value = res.data?.data || []; total.value = res.data?.total || 0; successStats.value = res.data?.successStats || []; successTotal.value = res.data?.successTotal || 0 } catch (e) { ElMessage.error(e.message || '获取注册记录失败') } finally { loading.value = false } }
+const { handleSortChange, sortParams } = useListSort(fetchRecords)
 const search = () => { page.value = 1; fetchRecords() }
 const reset = () => { Object.assign(filters, { deviceSerial: '', number: '', country: '', ddd: '', otp: '', status: '' }); search() }
 const taskTypeLabel = value => ({ new_registration: '新号注册', account_recovery: '老号找回' }[value] || value || '-')
