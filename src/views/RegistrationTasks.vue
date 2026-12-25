@@ -69,7 +69,7 @@
         </el-form-item>
         <el-form-item label="自动创建设备">
           <el-checkbox v-model="autoCreateEnabled" :disabled="createLoading" @change="handleAutoCreateChange">自动创建新设备</el-checkbox>
-          <div class="form-tip">自动创建的新设备用于新号注册，数量会同步计入目标成功数。</div>
+          <div class="form-tip">自动创建的新设备用于新号注册；每条明细轮到调度时单独创建 1 台，并自创建请求起按每步超时等待设备就绪，数量会同步计入目标成功数。</div>
         </el-form-item>
         <template v-if="autoCreateEnabled">
           <el-form-item label="创建设备容器" required>
