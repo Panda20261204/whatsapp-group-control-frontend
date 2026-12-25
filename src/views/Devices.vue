@@ -31,7 +31,12 @@
           <div class="filters">
             <el-input v-model="deviceFilters.serialNumber" placeholder="搜索序列号" clearable />
             <el-input v-model="deviceFilters.wsNumber" placeholder="搜索 WS 号码" clearable />
-            <el-select v-model="deviceFilters.country" placeholder="国家" clearable><el-option label="巴西" value="巴西" /></el-select>
+            <el-select v-model="deviceFilters.country" placeholder="国家" clearable>
+              <el-option label="巴西" value="巴西" />
+              <el-option label="美国" value="美国" />
+              <el-option label="菲律宾" value="菲律宾" />
+            </el-select>
+            <el-input v-model="deviceFilters.matchCount" type="number" min="0" step="1" placeholder="互聊搭档数量" clearable @keyup.enter="queryDevices" />
             <el-select v-model="deviceFilters.wsStatus" placeholder="WS状态" clearable>
               <el-option label="未注册" value="unregistered" /><el-option label="注册中" value="registering" /><el-option label="正常" value="normal" /><el-option label="登出" value="logout" /><el-option label="封禁" value="banned" /><el-option label="禁言" value="muted" /><el-option label="申诉中" value="appealing" />
             </el-select>
@@ -47,7 +52,7 @@
             <el-select v-model="deviceFilters.environmentStatus" placeholder="环境检测" clearable>
               <el-option label="未开始" value="not_started" /><el-option label="检测中" value="checking" /><el-option label="有效" value="valid" /><el-option label="无效" value="invalid" />
             </el-select>
-            <el-button type="primary" @click="fetchDevices">查询</el-button>
+            <el-button type="primary" @click="queryDevices">查询</el-button>
             <el-dropdown type="danger" @command="handleBatchDelete">
               <el-button type="danger">批量删除<el-icon class="el-icon--right"><ArrowDown /></el-icon></el-button>
               <template #dropdown>
@@ -215,7 +220,7 @@ const matchVisible = ref(false); const matchLoading = ref(false); const matchDev
 const collapsedProviders = ref(new Set())
 const messageVisible = ref(false); const messageLoading = ref(false); const messageReceiptCountdown = ref(0); const messageWaitCancelled = ref(false); const messageDevice = ref(null); const messageForm = reactive({ receiverNumber: '', content: '' })
 const contactsVisible = ref(false); const contactsLoading = ref(false); const contactsDevice = ref(null); const contactsForm = reactive({ numbers: '' })
-const deviceFilters = reactive({ serialNumber: '', containerNumber: '', country: '', wsNumber: '', wsStatus: '', deviceStatus: '', agentStatus: '', webStatus: '', environmentStatus: '' })
+const deviceFilters = reactive({ serialNumber: '', containerNumber: '', country: '', wsNumber: '', wsStatus: '', deviceStatus: '', agentStatus: '', webStatus: '', environmentStatus: '', matchCount: '' })
 const deviceColumns = ref([
   { key: 'selection', label: '选择', visible: true },
   { key: 'serialNumber', label: '序列号', visible: true },
@@ -400,7 +405,31 @@ const updateOperationColumnWidth = () => {
   operationColumnWidth.value = width
 }
 const fetchProviderStatus = async () => { try { const res = await api.get('/cloudphone/test/status'); providerStatuses.value = Array.isArray(res.data?.providers) ? res.data.providers : [] } catch (e) { providerStatuses.value = [] } }
-const fetchDevices = async (silent = false) => { if (!silent) loading.value = true; try { const [res] = await Promise.all([api.get('/devices/list', { params: { ...deviceFilters, page: devicePage.value, page_size: devicePageSize.value } }), fetchProviderStatus()]); devices.value = res.data.data || []; deviceTotal.value = res.data.total || 0; await nextTick(); updateOperationColumnWidth() } catch (e) { if (!silent) ElMessage.error(e.message || '获取设备失败') } finally { if (!silent) loading.value = false } }
+const matchCountFilterValue = () => String(deviceFilters.matchCount ?? '').trim()
+const validateMatchCountFilter = () => {
+  const value = matchCountFilterValue()
+  if (value && !/^\d+$/.test(value)) {
+    ElMessage.warning('互聊搭档数量请输入大于等于 0 的整数')
+    return false
+  }
+  return true
+}
+const fetchDevices = async (silent = false) => {
+  if (!validateMatchCountFilter()) return
+  if (!silent) loading.value = true
+  try {
+    const [res] = await Promise.all([api.get('/devices/list', { params: { ...deviceFilters, matchCount: matchCountFilterValue(), page: devicePage.value, page_size: devicePageSize.value } }), fetchProviderStatus()])
+    devices.value = res.data.data || []
+    deviceTotal.value = res.data.total || 0
+    await nextTick()
+    updateOperationColumnWidth()
+  } catch (e) {
+    if (!silent) ElMessage.error(e.message || '获取设备失败')
+  } finally {
+    if (!silent) loading.value = false
+  }
+}
+const queryDevices = () => { devicePage.value = 1; fetchDevices() }
 const fetchContainers = async (silent = false) => { try { const res = await api.get('/containers/list'); containers.value = res.data || [] } catch (e) { if (!silent) ElMessage.error(e.message || '获取容器失败') } }
 const fetchProxyGroups = async () => { try { const res = await api.get('/proxies/groups'); proxyGroups.value = res.data || [] } catch (e) { ElMessage.error(e.message || '获取代理分组失败') } }
 const refreshCurrent = () => Promise.all([fetchDevices(), fetchContainers()])
