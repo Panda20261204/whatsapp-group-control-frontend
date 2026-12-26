@@ -69,6 +69,12 @@
           <template #default="{ row }">{{ (row.latest.numberRetryCount || 0) + (row.latest.otpRetries || 0) }}</template>
         </el-table-column>
         <el-table-column prop="latest.currentStep" label="当前步骤" min-width="136" sortable="custom" />
+        <el-table-column prop="latestFailure.errorMessage" label="失败原因" min-width="260" show-overflow-tooltip>
+          <template #default="{ row }">
+            <span v-if="row.latestFailure?.errorMessage" class="failure-reason">{{ row.latestFailure.errorMessage }}</span>
+            <span v-else>—</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="latest.otp" label="验证码" min-width="100" sortable="custom">
           <template #default="{ row }">{{ row.latest.otp || '-' }}</template>
         </el-table-column>
@@ -327,4 +333,5 @@ onMounted(async () => { await fetchData(true); timer = window.setInterval(() => 
 .attempt-history { padding: 8px 16px 12px 52px; }
 .attempt-toolbar { margin-bottom: 8px; color: var(--el-text-color-secondary, #909399); font-size: 12px; }
 .attempt-pager { display: flex; justify-content: flex-end; margin-top: 10px; }
+.failure-reason { color: var(--el-color-danger, #f56c6c); }
 </style>
