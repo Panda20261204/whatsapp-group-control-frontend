@@ -319,7 +319,7 @@ const selectStep = index => { viewedStep.value = index }
 const detailStepIndex = detail => { if (!detail) return 0; if (detail.status === 'completed') return 5; return stepIndexForText(detail.currentStep, detail.status, detail.errorMessage) }
 const taskLabel = s => ({ running: '进行中', stopped: '已停止', completed: '已完成', failed: '失败' }[s] || s || '未知'); const taskKindLabel = s => ({ account_recovery: '老号找回', mixed: '新号注册及老号找回' }[s] || '新号注册'); const taskType = s => s === 'completed' ? 'success' : s === 'failed' ? 'danger' : s === 'running' ? 'primary' : 'warning'; const detailLabel = s => ({ queued: '排队中', in_progress: '进行中', completed: '已完成', failed: '失败' }[s] || s || '未知'); const detailType = s => s === 'completed' ? 'success' : s === 'failed' ? 'danger' : s === 'in_progress' ? 'primary' : 'info'
 const deviceStatusLabel = s => ({ online: '已开机', offline: '已关机', starting: '开机中', stopping: '关机中' }[s] || s || '未分配')
-const wsStatusLabel = s => ({ unregistered: '未注册', registering: '注册中', normal: '正常', registered: '正常', logout: '登出', logged_out: '登出', banned: '封禁', muted: '禁言', appealing: '申诉中' }[s] || s || '未同步')
+const wsStatusLabel = s => ({ unregistered: '未注册', registering: '注册中', normal: '正常', registered: '正常', logout: '登出', logged_out: '登出', banned: '封禁', muted: '禁言', appealing: '申诉中', abnormal: '异常' }[s] || s || '未同步')
 const backToTaskList = () => router.push({ name: 'RegistrationTasks' })
 onMounted(async () => { await fetchData(true); timer = window.setInterval(() => fetchData(false), 5000); countdownTimer = window.setInterval(() => { countdownNow.value = Date.now() }, 1000) }); onBeforeUnmount(() => { clearInterval(timer); clearInterval(countdownTimer) })
 </script>

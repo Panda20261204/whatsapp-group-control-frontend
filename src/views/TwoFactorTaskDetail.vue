@@ -91,7 +91,7 @@ let refreshTimer
 let nowTimer
 
 const normalizeStatus = value => String(value || '').trim().toLowerCase()
-const wsStatusLabel = status => ({ unregistered: '未注册', registering: '注册中', normal: '正常', registered: '正常', logout: '登出', logged_out: '登出', banned: '封禁', muted: '禁言', appealing: '申诉中' }[status] || status || '-')
+const wsStatusLabel = status => ({ unregistered: '未注册', registering: '注册中', normal: '正常', registered: '正常', logout: '登出', logged_out: '登出', banned: '封禁', muted: '禁言', appealing: '申诉中', abnormal: '异常' }[status] || status || '-')
 const deviceStatusLabel = status => ({ online: '在线', offline: '离线', starting: '开机中', stopping: '关机中' }[normalizeStatus(status)] || status || '-')
 const taskStatusLabel = status => ({ running: '进行中', stopped: '已暂停', completed: '已完成' }[status] || status || '未知')
 const taskStatusType = status => status === 'running' ? 'success' : status === 'completed' ? 'info' : 'warning'

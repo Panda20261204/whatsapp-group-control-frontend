@@ -105,7 +105,7 @@ const fetchProtocolStatus = async () => {
 const registrationStats = ref([])
 const registrationSuccessTotal = ref(0)
 const selectedRegistrationCountry = ref('')
-const cloudPhoneStats = ref({ containers: 0, devices: 0, poweredOn: 0, poweredOff: 0, agentOnline: 0, agentOffline: 0, numbers: 0, validNumbers: 0, unregistered: 0, registering: 0, banned: 0, muted: 0, loggedOut: 0, onlineCapacity: 0, capacityLimit: 0, availableSlots: 0 })
+const cloudPhoneStats = ref({ containers: 0, devices: 0, poweredOn: 0, poweredOff: 0, agentOnline: 0, agentOffline: 0, numbers: 0, validNumbers: 0, unregistered: 0, registering: 0, banned: 0, muted: 0, loggedOut: 0, abnormal: 0, onlineCapacity: 0, capacityLimit: 0, availableSlots: 0 })
 const deviceChatStats = ref({ tasks: 0, participants: 0, pairs: 0, messages: 0, activeSessions: 0, status: '未创建' })
 const dashboardLoading = ref(false)
 const cloudSummaryCards = computed(() => [
@@ -119,7 +119,8 @@ const cloudSummaryCards = computed(() => [
   { title: '有效号码', value: cloudPhoneStats.value.validNumbers, icon: DataLine, color: 'linear-gradient(135deg,#20c997,#0ca678)' },
   { title: '登出号码', value: cloudPhoneStats.value.loggedOut, icon: SwitchButton, color: 'linear-gradient(135deg,#94a3b8,#64748b)' },
   { title: '封禁号码', value: cloudPhoneStats.value.banned, icon: Warning, color: 'linear-gradient(135deg,#f56c6c,#d9363e)' },
-  { title: '禁言号码', value: cloudPhoneStats.value.muted, icon: Warning, color: 'linear-gradient(135deg,#f59e0b,#d97706)' }
+  { title: '禁言号码', value: cloudPhoneStats.value.muted, icon: Warning, color: 'linear-gradient(135deg,#f59e0b,#d97706)' },
+  { title: '异常号码', value: cloudPhoneStats.value.abnormal, icon: Warning, color: 'linear-gradient(135deg,#fb7185,#e11d48)' }
 ])
 const registrationCountries = computed(() => [...new Set(registrationStats.value.map(item => item.country).filter(Boolean))])
 const filteredRegistrationStats = computed(() => selectedRegistrationCountry.value ? registrationStats.value.filter(item => item.country === selectedRegistrationCountry.value) : registrationStats.value)

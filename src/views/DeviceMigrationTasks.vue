@@ -241,8 +241,8 @@ const taskStatusLabel = status => ({ pending: '待执行', running: '进行中',
 const taskStatusType = status => ({ pending: 'info', running: 'success', stopped: 'warning', completed: 'info' }[status] || 'info')
 const detailStatusLabel = status => ({ queued: '待执行', in_progress: '迁移中', completed: '已完成', failed: '失败', stopped: '已停止' }[status] || status || '未知')
 const detailStatusType = status => ({ queued: 'info', in_progress: 'primary', completed: 'success', failed: 'danger', stopped: 'warning' }[status] || 'info')
-const wsStatusLabel = status => ({ unregistered: '未注册', registering: '注册中', normal: '正常', registered: '正常', logout: '登出', logged_out: '登出', banned: '封禁', muted: '禁言', appealing: '申诉中' }[status] || status || '未知')
-const wsStatusFilterOptions = [{ label: '未注册', value: 'unregistered' }, { label: '注册中', value: 'registering' }, { label: '正常', value: 'normal' }, { label: '登出', value: 'logout' }, { label: '封禁', value: 'banned' }, { label: '禁言', value: 'muted' }, { label: '申诉中', value: 'appealing' }]
+const wsStatusLabel = status => ({ unregistered: '未注册', registering: '注册中', normal: '正常', registered: '正常', logout: '登出', logged_out: '登出', banned: '封禁', muted: '禁言', appealing: '申诉中', abnormal: '异常' }[status] || status || '未知')
+const wsStatusFilterOptions = [{ label: '未注册', value: 'unregistered' }, { label: '注册中', value: 'registering' }, { label: '正常', value: 'normal' }, { label: '登出', value: 'logout' }, { label: '封禁', value: 'banned' }, { label: '禁言', value: 'muted' }, { label: '申诉中', value: 'appealing' }, { label: '异常', value: 'abnormal' }]
 
 const openCreate = async () => {
   createForm.provider = ''

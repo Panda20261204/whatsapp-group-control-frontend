@@ -131,7 +131,7 @@ const devicesLoading = ref(false)
 const targetCount = computed(() => createForm.value.deviceIds.length || eligibleDevices.value.length)
 
 const normalizeStatus = value => String(value || '').trim().toLowerCase()
-const wsStatusLabel = status => ({ unregistered: '未注册', registering: '注册中', normal: '正常', registered: '正常', logout: '登出', logged_out: '登出', banned: '封禁', muted: '禁言', appealing: '申诉中' }[status] || status || '-')
+const wsStatusLabel = status => ({ unregistered: '未注册', registering: '注册中', normal: '正常', registered: '正常', logout: '登出', logged_out: '登出', banned: '封禁', muted: '禁言', appealing: '申诉中', abnormal: '异常' }[status] || status || '-')
 const isEligibleDevice = device => Boolean(String(device.wsNumber || '').trim()) &&
   ['normal', 'muted'].includes(normalizeStatus(device.wsStatus)) &&
   !String(device.twoFactorPassword || '').trim()
