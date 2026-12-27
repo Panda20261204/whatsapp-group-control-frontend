@@ -95,7 +95,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { UserFilled, ArrowDown, User, SwitchButton, DataLine, Iphone, ChatDotRound, Promotion, Connection, Setting, FullScreen, Monitor, Close, MoreFilled, Expand, Fold } from '@element-plus/icons-vue'
+import { UserFilled, ArrowDown, User, SwitchButton, DataLine, Iphone, Connection, Setting, FullScreen, Monitor, Close, MoreFilled, Expand, Fold, Document } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import MenuIcon from '@/components/MenuIcon.vue'
 import SystemSettings from '@/components/SystemSettings.vue'
@@ -187,19 +187,53 @@ const menuList = computed(() => {
 const menuGroups = computed(() => {
   const groups = [
     { key: 'workspace', title: '工作台', icon: DataLine, color: '#64748b' },
-    { key: 'accounts', title: '账号中心', icon: Iphone, color: '#0f766e' },
-    { key: 'devices', title: '设备管理', icon: Monitor, color: '#2563eb' },
-    { key: 'messages', title: '消息中心', icon: ChatDotRound, color: '#2563eb' },
-    { key: 'tasks', title: '任务中心', icon: Promotion, color: '#8b5cf6' },
-    { key: 'groups', title: '群组运营', icon: Connection, color: '#0891b2' },
+    {
+      key: 'web',
+      title: '网页管理',
+      icon: Iphone,
+      color: '#0f766e',
+      order: ['accounts', 'targets', 'proxies', 'check-whatsapp', 'contacts', 'avatar-materials', 'pairing-code', 'messages', 'chat/web', 'nurture/web', 'broadcast', 'groups', 'group-chat', 'ws-groups', 'auto-reply', 'message-history', 'message-templates', 'chat-templates'],
+    },
+    {
+      key: 'cloudphone',
+      title: '云手机',
+      icon: Monitor,
+      color: '#2563eb',
+      order: ['devices', 'cloudphone-test', 'chat/device-tasks', 'nurture/device', 'two-factor-tasks', 'migration-tasks', 'device-chat/pairs', 'device-chat/messages'],
+    },
+    { key: 'registration', title: '注册', icon: Document, color: '#7c3aed' },
     { key: 'system', title: '系统管理', icon: Setting, color: '#a65d06' },
   ]
   return groups
     .map(group => {
       const routes = menuList.value.filter(item => item.meta?.group === group.key && !item.meta?.menuParent)
-      if (group.key !== 'devices') return { ...group, items: routes }
-      const platformChildren = menuList.value.filter(item => item.meta?.group === group.key && item.meta?.menuParent === 'platform-maintenance')
-      return { ...group, items: [...routes, ...(platformChildren.length ? [{ key: 'platform-maintenance', title: '租号平台维护', icon: Connection, color: '#0891b2', children: platformChildren }] : [])] }
+      if (group.order) {
+        routes.sort((a, b) => {
+          const ai = group.order.indexOf(a.path)
+          const bi = group.order.indexOf(b.path)
+          return (ai < 0 ? Number.MAX_SAFE_INTEGER : ai) - (bi < 0 ? Number.MAX_SAFE_INTEGER : bi)
+        })
+      }
+      const children = menuList.value.filter(item => item.meta?.group === group.key && item.meta?.menuParent)
+      const submenus = []
+      if (children.length) {
+        const byParent = new Map()
+        children.forEach(item => {
+          const parent = item.meta.menuParent
+          if (!byParent.has(parent)) byParent.set(parent, [])
+          byParent.get(parent).push(item)
+        })
+        byParent.forEach((items, key) => {
+          submenus.push({
+            key,
+            title: key === 'platform-maintenance' ? '租号平台维护' : key,
+            icon: Connection,
+            color: '#0891b2',
+            children: items,
+          })
+        })
+      }
+      return { ...group, items: [...routes, ...submenus] }
     })
     .filter(group => group.items.length)
 })
