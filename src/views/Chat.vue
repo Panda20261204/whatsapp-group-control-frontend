@@ -918,7 +918,7 @@
             </div>
           </div>
           <!-- ============ 右侧：微信风气泡 ============ -->
-          <div style="flex:1; display:flex; flex-direction:column; background:#efeae2;">
+          <div style="flex:1; min-width:0; display:flex; flex-direction:column; background:#efeae2;">
 
             <!-- 顶部工具栏 -->
             <div
@@ -1014,7 +1014,7 @@
             </div>
 
             <!-- 消息气泡列表 -->
-            <div class="message-list daily-whatsapp-chat detail-whatsapp-chat" ref="messageListRef" style="flex:1; overflow-y:auto;"
+            <div class="message-list daily-whatsapp-chat detail-whatsapp-chat" ref="messageListRef" style="flex:1; min-width:0; min-height:0; overflow-y:auto; overflow-x:hidden;"
               v-loading="messageLoading">
               <div v-if="detailMessages.length === 0"
                 style="text-align:center; color:#999; padding:20px; font-size:13px;">
@@ -3110,6 +3110,7 @@ onBeforeUnmount(() => {
 .chat-detail-dialog :deep(.el-dialog__body) {
   padding: 0 22px 22px;
   max-height: 78vh;
+  overflow-x: hidden;
   overflow-y: auto;
 }
 .chat-detail-hero {
@@ -3258,6 +3259,7 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 .device-chat-prep-card {
+  min-width: 0;
   padding: 12px 16px;
   background: #fff;
   border-bottom: 1px solid #ebeef5;
@@ -3295,15 +3297,17 @@ onBeforeUnmount(() => {
 .device-chat-prep-flow {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 6px;
+  min-width: 0;
   padding: 7px 0 9px;
   overflow-x: auto;
 }
 .device-chat-prep-step {
   display: flex;
   align-items: flex-start;
+  flex: 1 1 0;
   gap: 6px;
-  min-width: 116px;
+  min-width: 104px;
   color: #909399;
   font-size: 12px;
 }
@@ -3324,6 +3328,7 @@ onBeforeUnmount(() => {
 .device-chat-prep-step > div {
   display: flex;
   flex-direction: column;
+  flex: 1;
   gap: 2px;
   min-width: 0;
 }
@@ -3347,7 +3352,7 @@ onBeforeUnmount(() => {
 .device-chat-prep-step.is-failed { color: #f56c6c; }
 .device-chat-prep-step.is-failed > i { background: #f56c6c; }
 .device-chat-prep-line {
-  flex: 0 0 18px;
+  flex: 0 0 12px;
   height: 2px;
   margin-top: 8px;
   background: repeating-linear-gradient(90deg, #c0c4cc 0 5px, transparent 5px 9px);
