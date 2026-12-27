@@ -38,7 +38,7 @@
             </el-select>
             <el-input v-model="deviceFilters.matchCount" type="number" min="0" step="1" placeholder="互聊搭档数量" clearable @keyup.enter="queryDevices" />
             <el-select v-model="deviceFilters.wsStatus" placeholder="WS状态" clearable>
-              <el-option label="未注册" value="unregistered" /><el-option label="注册中" value="registering" /><el-option label="正常" value="normal" /><el-option label="登出" value="logout" /><el-option label="封禁" value="banned" /><el-option label="禁言" value="muted" /><el-option label="申诉中" value="appealing" /><el-option label="异常" value="abnormal" />
+              <el-option label="未注册" value="unregistered" /><el-option label="注册中" value="registering" /><el-option label="选择生日" value="birthday_select" /><el-option label="家长关联" value="parental_link" /><el-option label="正常" value="normal" /><el-option label="登出" value="logout" /><el-option label="封禁" value="banned" /><el-option label="禁言" value="muted" /><el-option label="申诉中" value="appealing" /><el-option label="异常" value="abnormal" />
             </el-select>
             <el-select v-model="deviceFilters.deviceStatus" placeholder="设备状态" clearable>
               <el-option label="已开机" value="online" /><el-option label="已关机" value="offline" />
@@ -257,7 +257,7 @@ const mergeWSStatusCounts = (total, counts) => {
   return merged
 }
 const formatWSStatusCounts = counts => {
-  const labels = { unregistered: '未注册', registering: '注册中', normal: '正常', registered: '正常', logout: '登出', banned: '封禁', muted: '禁言', appealing: '申诉中', abnormal: '异常' }
+  const labels = { unregistered: '未注册', registering: '注册中', birthday_select: '选择生日', parental_link: '家长关联', normal: '正常', registered: '正常', logout: '登出', banned: '封禁', muted: '禁言', appealing: '申诉中', abnormal: '异常' }
   const grouped = {}
   for (const [status, count] of Object.entries(counts)) {
     const label = Object.hasOwn(labels, status) ? labels[status] : '未知'
@@ -354,7 +354,7 @@ const environmentStatusType = status => ({ not_started: 'info', checking: 'warni
 const normalizeRuntimeStatus = status => String(status || '').trim().toLowerCase()
 const deviceStatusLabel = status => ({ online: '已开机', offline: '已关机', starting: '开机中', stopping: '关机中' }[normalizeRuntimeStatus(status)] || '未知')
 const agentStatusLabel = status => ({ online: '在线', offline: '离线' }[normalizeRuntimeStatus(status)] || '未知')
-const wsStatusLabel = status => ({ unregistered: '未注册', registering: '注册中', normal: '正常', registered: '正常', logout: '登出', banned: '封禁', muted: '禁言', appealing: '申诉中', abnormal: '异常' }[status] || status || '-')
+const wsStatusLabel = status => ({ unregistered: '未注册', registering: '注册中', birthday_select: '选择生日', parental_link: '家长关联', normal: '正常', registered: '正常', logout: '登出', banned: '封禁', muted: '禁言', appealing: '申诉中', abnormal: '异常' }[status] || status || '-')
 const wsStatusTooltip = row => {
   const status = String(row?.wsStatus || '').trim().toLowerCase()
   const timeMap = {
@@ -390,7 +390,7 @@ const openWSExceptions = async row => {
   }
 }
 const matchWSStatusType = status => ({
-  normal: 'success', registered: 'success', registering: 'primary', banned: 'danger',
+  normal: 'success', registered: 'success', registering: 'primary', birthday_select: 'primary', parental_link: 'primary', banned: 'danger',
   muted: 'warning', appealing: 'warning', logout: 'warning', abnormal: 'danger'
 }[status] || 'info')
 const deviceRowClassName = ({ row }) => `ws-row-${row?.wsStatus || 'unknown'}`
@@ -647,16 +647,20 @@ onBeforeUnmount(() => { if (silentRefreshTimer) window.clearInterval(silentRefre
  .devices-table :deep(.ws-row-normal > td:not(.device-operation-column)), .devices-table :deep(.ws-row-registered > td:not(.device-operation-column)) { background:#f0f9eb !important; }
  .devices-table :deep(.ws-row-unregistered > td:not(.device-operation-column)) { background:#f4f4f5 !important; }
  .devices-table :deep(.ws-row-registering > td:not(.device-operation-column)) { background:#ecf5ff !important; }
+  .devices-table :deep(.ws-row-birthday_select > td:not(.device-operation-column)), .devices-table :deep(.ws-row-parental_link > td:not(.device-operation-column)) { background:#ecf5ff !important; }
  .devices-table :deep(.ws-row-logout > td:not(.device-operation-column)), .devices-table :deep(.ws-row-muted > td:not(.device-operation-column)), .devices-table :deep(.ws-row-appealing > td:not(.device-operation-column)) { background:#fdf6ec !important; }
  .devices-table :deep(.ws-row-banned > td:not(.device-operation-column)) { background:#fef0f0 !important; }
  .devices-table :deep(.ws-row-abnormal > td:not(.device-operation-column)) { background:#fef0f0 !important; }
-  .devices-table :deep(.ws-row-normal > td:not(.device-operation-column) .cell), .devices-table :deep(.ws-row-registered > td:not(.device-operation-column) .cell), .devices-table :deep(.ws-row-unregistered > td:not(.device-operation-column) .cell), .devices-table :deep(.ws-row-registering > td:not(.device-operation-column) .cell), .devices-table :deep(.ws-row-logout > td:not(.device-operation-column) .cell), .devices-table :deep(.ws-row-muted > td:not(.device-operation-column) .cell), .devices-table :deep(.ws-row-appealing > td:not(.device-operation-column) .cell), .devices-table :deep(.ws-row-abnormal > td:not(.device-operation-column) .cell), .devices-table :deep(.ws-row-banned > td:not(.device-operation-column) .cell) { color:#303133 !important; }
+   .devices-table :deep(.ws-row-normal > td:not(.device-operation-column) .cell), .devices-table :deep(.ws-row-registered > td:not(.device-operation-column) .cell), .devices-table :deep(.ws-row-unregistered > td:not(.device-operation-column) .cell), .devices-table :deep(.ws-row-registering > td:not(.device-operation-column) .cell), .devices-table :deep(.ws-row-logout > td:not(.device-operation-column) .cell), .devices-table :deep(.ws-row-muted > td:not(.device-operation-column) .cell), .devices-table :deep(.ws-row-appealing > td:not(.device-operation-column) .cell), .devices-table :deep(.ws-row-abnormal > td:not(.device-operation-column) .cell), .devices-table :deep(.ws-row-banned > td:not(.device-operation-column) .cell) { color:#303133 !important; }
+   .devices-table :deep(.ws-row-birthday_select > td:not(.device-operation-column) .cell), .devices-table :deep(.ws-row-parental_link > td:not(.device-operation-column) .cell) { color:#303133 !important; }
  :global(.dark) .devices-table :deep(.ws-row-normal > td:not(.device-operation-column)), :global(.dark) .devices-table :deep(.ws-row-registered > td:not(.device-operation-column)) { background:#22352a !important; }
  :global(.dark) .devices-table :deep(.ws-row-unregistered > td:not(.device-operation-column)) { background:#2b2f35 !important; }
  :global(.dark) .devices-table :deep(.ws-row-registering > td:not(.device-operation-column)) { background:#24334a !important; }
+  :global(.dark) .devices-table :deep(.ws-row-birthday_select > td:not(.device-operation-column)), :global(.dark) .devices-table :deep(.ws-row-parental_link > td:not(.device-operation-column)) { background:#24334a !important; }
  :global(.dark) .devices-table :deep(.ws-row-logout > td:not(.device-operation-column)), :global(.dark) .devices-table :deep(.ws-row-muted > td:not(.device-operation-column)), :global(.dark) .devices-table :deep(.ws-row-appealing > td:not(.device-operation-column)) { background:#42351f !important; }
  :global(.dark) .devices-table :deep(.ws-row-banned > td:not(.device-operation-column)) { background:#42262b !important; }
  :global(.dark) .devices-table :deep(.ws-row-abnormal > td:not(.device-operation-column)) { background:#42262b !important; }
-  :global(.dark) .devices-table :deep(.ws-row-normal > td:not(.device-operation-column) .cell), :global(.dark) .devices-table :deep(.ws-row-registered > td:not(.device-operation-column) .cell), :global(.dark) .devices-table :deep(.ws-row-unregistered > td:not(.device-operation-column) .cell), :global(.dark) .devices-table :deep(.ws-row-registering > td:not(.device-operation-column) .cell), :global(.dark) .devices-table :deep(.ws-row-logout > td:not(.device-operation-column) .cell), :global(.dark) .devices-table :deep(.ws-row-muted > td:not(.device-operation-column) .cell), :global(.dark) .devices-table :deep(.ws-row-appealing > td:not(.device-operation-column) .cell), :global(.dark) .devices-table :deep(.ws-row-abnormal > td:not(.device-operation-column) .cell), :global(.dark) .devices-table :deep(.ws-row-banned > td:not(.device-operation-column) .cell) { color:#e5e7eb !important; }
+   :global(.dark) .devices-table :deep(.ws-row-normal > td:not(.device-operation-column) .cell), :global(.dark) .devices-table :deep(.ws-row-registered > td:not(.device-operation-column) .cell), :global(.dark) .devices-table :deep(.ws-row-unregistered > td:not(.device-operation-column) .cell), :global(.dark) .devices-table :deep(.ws-row-registering > td:not(.device-operation-column) .cell), :global(.dark) .devices-table :deep(.ws-row-logout > td:not(.device-operation-column) .cell), :global(.dark) .devices-table :deep(.ws-row-muted > td:not(.device-operation-column) .cell), :global(.dark) .devices-table :deep(.ws-row-appealing > td:not(.device-operation-column) .cell), :global(.dark) .devices-table :deep(.ws-row-abnormal > td:not(.device-operation-column) .cell), :global(.dark) .devices-table :deep(.ws-row-banned > td:not(.device-operation-column) .cell) { color:#e5e7eb !important; }
+   :global(.dark) .devices-table :deep(.ws-row-birthday_select > td:not(.device-operation-column) .cell), :global(.dark) .devices-table :deep(.ws-row-parental_link > td:not(.device-operation-column) .cell) { color:#e5e7eb !important; }
  @media(max-width:900px){ .group-panel { width:auto; flex:none; padding:0 0 14px; background:transparent; } }
 </style>

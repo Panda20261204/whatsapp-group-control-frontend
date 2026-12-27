@@ -574,6 +574,8 @@
           <template v-if="chatMode !== 'web'">
             <span style="color:#909399;">⚪ 未注册: <strong>{{ unregisteredCount }}</strong></span>
             <span style="color:#409eff;">🔵 注册中: <strong>{{ registeringCount }}</strong></span>
+            <span v-if="birthdaySelectCount" style="color:#409eff;">🎂 选择生日: <strong>{{ birthdaySelectCount }}</strong></span>
+            <span v-if="parentalLinkCount" style="color:#e6a23c;">👨‍👩‍👧 家长关联: <strong>{{ parentalLinkCount }}</strong></span>
             <span style="color:#67c23a;">🟢 正常: <strong>{{ normalCount }}</strong></span>
             <span style="color:#909399;">⚪ 登出: <strong>{{ logoutCount }}</strong></span>
             <span style="color:#f56c6c;">🚫 封禁: <strong>{{ bannedCount }}</strong></span>
@@ -1540,7 +1542,7 @@ const detailParticipantAccounts = computed(() => [...new Set(sessions.value.flat
 const detailStatusAccounts = computed(() => chatMode.value === 'device'
   ? (detailTask.value?.accounts || [])
   : (detailTask.value?.accounts || []))
-const deviceTaskWSStatusOrder = { unregistered: 1, registering: 2, normal: 3, logout: 4, banned: 5, muted: 6, appealing: 7, abnormal: 8, unknown: 9 }
+const deviceTaskWSStatusOrder = { unregistered: 1, registering: 2, birthday_select: 3, parental_link: 4, normal: 5, logout: 6, banned: 7, muted: 8, appealing: 9, abnormal: 10, unknown: 11 }
 const sortDeviceTaskAccountsByWSStatus = (accounts) => [...accounts].sort((a, b) => {
   const orderA = deviceTaskWSStatusOrder[getAccountStatus(a).status] ?? 99
   const orderB = deviceTaskWSStatusOrder[getAccountStatus(b).status] ?? 99
@@ -1756,6 +1758,8 @@ const mutedCount = computed(() => detailStatusAccounts.value.filter(a => getAcco
 const logoutCount = computed(() => detailStatusAccounts.value.filter(a => getAccountStatus(a).status === 'logout').length)
 const unregisteredCount = computed(() => detailStatusAccounts.value.filter(a => getAccountStatus(a).status === 'unregistered').length)
 const registeringCount = computed(() => detailStatusAccounts.value.filter(a => getAccountStatus(a).status === 'registering').length)
+const birthdaySelectCount = computed(() => detailStatusAccounts.value.filter(a => getAccountStatus(a).status === 'birthday_select').length)
+const parentalLinkCount = computed(() => detailStatusAccounts.value.filter(a => getAccountStatus(a).status === 'parental_link').length)
 const appealingCount = computed(() => detailStatusAccounts.value.filter(a => getAccountStatus(a).status === 'appealing').length)
 const abnormalCount = computed(() => detailStatusAccounts.value.filter(a => getAccountStatus(a).status === 'abnormal').length)
 const cooldownCount = computed(() =>
@@ -1828,6 +1832,8 @@ const getAccountStatus = (account) => {
       正常: { status: 'normal', label: '正常', type: 'success' },
       unregistered: { status: 'unregistered', label: '未注册', type: 'info' },
       registering: { status: 'registering', label: '注册中', type: 'primary' },
+      birthday_select: { status: 'birthday_select', label: '选择生日', type: 'primary' },
+      parental_link: { status: 'parental_link', label: '家长关联', type: 'primary' },
       banned: { status: 'banned', label: '封禁', type: 'danger' },
       muted: { status: 'muted', label: '禁言', type: 'warning' },
       logout: { status: 'logout', label: '登出', type: 'info' },
@@ -1891,6 +1897,7 @@ const getAccountStatusType = (account) => {
   if (status.status === 'abnormal') return 'danger'
   if (isAccountCooling(account)) return 'warning'
   if (status.status === 'online' || status.status === 'normal') return 'success'
+  if (status.status === 'birthday_select' || status.status === 'parental_link') return 'primary'
   if (status.status === 'muted' || status.status === 'appealing') return 'warning'
   if (status.status === 'logging') return 'warning'
   return 'info'
@@ -1903,6 +1910,8 @@ const getAccountStatusShort = (account) => {
   if (isAccountCooling(account)) return '⏳'
   if (status.status === 'online' || status.status === 'normal') return '🟢'
   if (status.status === 'registering') return '🔵'
+  if (status.status === 'birthday_select') return '🎂'
+  if (status.status === 'parental_link') return '👨‍👩‍👧'
   if (status.status === 'muted') return '🔇'
   if (status.status === 'logout' || status.status === 'unregistered') return '⚪'
   if (status.status === 'logging') return '🟡'

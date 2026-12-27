@@ -105,7 +105,7 @@ const fetchProtocolStatus = async () => {
 const registrationStats = ref([])
 const registrationSuccessTotal = ref(0)
 const selectedRegistrationCountry = ref('')
-const cloudPhoneStats = ref({ containers: 0, devices: 0, poweredOn: 0, poweredOff: 0, agentOnline: 0, agentOffline: 0, numbers: 0, validNumbers: 0, unregistered: 0, registering: 0, banned: 0, muted: 0, loggedOut: 0, abnormal: 0, onlineCapacity: 0, capacityLimit: 0, availableSlots: 0 })
+const cloudPhoneStats = ref({ containers: 0, devices: 0, poweredOn: 0, poweredOff: 0, agentOnline: 0, agentOffline: 0, numbers: 0, validNumbers: 0, unregistered: 0, registering: 0, birthdaySelect: 0, parentalLink: 0, banned: 0, muted: 0, loggedOut: 0, abnormal: 0, onlineCapacity: 0, capacityLimit: 0, availableSlots: 0 })
 const deviceChatStats = ref({ tasks: 0, participants: 0, pairs: 0, messages: 0, activeSessions: 0, status: '未创建' })
 const dashboardLoading = ref(false)
 const cloudSummaryCards = computed(() => [
@@ -116,6 +116,8 @@ const cloudSummaryCards = computed(() => [
   { title: 'WS号码', value: cloudPhoneStats.value.numbers, icon: DataLine, color: 'linear-gradient(135deg,#f6bd16,#e69b00)' },
   { title: '未注册号码', value: cloudPhoneStats.value.unregistered, icon: SwitchButton, color: 'linear-gradient(135deg,#909399,#626a73)' },
   { title: '注册中号码', value: cloudPhoneStats.value.registering, icon: SwitchButton, color: 'linear-gradient(135deg,#409eff,#2b7cd3)' },
+  { title: '选择生日号码', value: cloudPhoneStats.value.birthdaySelect, icon: SwitchButton, color: 'linear-gradient(135deg,#60a5fa,#3b82f6)' },
+  { title: '家长关联号码', value: cloudPhoneStats.value.parentalLink, icon: DataLine, color: 'linear-gradient(135deg,#38bdf8,#0284c7)' },
   { title: '有效号码', value: cloudPhoneStats.value.validNumbers, icon: DataLine, color: 'linear-gradient(135deg,#20c997,#0ca678)' },
   { title: '登出号码', value: cloudPhoneStats.value.loggedOut, icon: SwitchButton, color: 'linear-gradient(135deg,#94a3b8,#64748b)' },
   { title: '封禁号码', value: cloudPhoneStats.value.banned, icon: Warning, color: 'linear-gradient(135deg,#f56c6c,#d9363e)' },
