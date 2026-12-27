@@ -113,14 +113,34 @@ const screenshotLoading = ref(false)
 const copyPageScreenshot = async () => {
   if (screenshotLoading.value) return
   screenshotLoading.value = true
+  let restoreMainContent
   try {
-    const contentElement = document.querySelector('.main-content')?.firstElementChild || document.querySelector('.main-content')
-    const result = await copyElementScreenshot(contentElement, '页面截图')
+    const mainContent = document.querySelector('.main-content')
+    if (!mainContent) throw new Error('未找到内容区')
+    const previous = {
+      height: mainContent.style.height,
+      overflowY: mainContent.style.overflowY,
+      flex: mainContent.style.flex,
+      scrollTop: mainContent.scrollTop,
+    }
+    mainContent.style.height = `${mainContent.scrollHeight}px`
+    mainContent.style.overflowY = 'visible'
+    mainContent.style.flex = '0 0 auto'
+    mainContent.scrollTop = 0
+    restoreMainContent = () => {
+      mainContent.style.height = previous.height
+      mainContent.style.overflowY = previous.overflowY
+      mainContent.style.flex = previous.flex
+      mainContent.scrollTop = previous.scrollTop
+    }
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    const result = await copyElementScreenshot(mainContent, '页面截图')
     if (result.copied) ElMessage.success('当前页面截图已复制到剪贴板')
     else ElMessage.warning('当前浏览器不支持直接复制图片，已改为下载截图')
   } catch (e) {
     ElMessage.error(e.message || '复制页面截图失败')
   } finally {
+    if (restoreMainContent) restoreMainContent()
     screenshotLoading.value = false
   }
 }
