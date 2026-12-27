@@ -97,7 +97,7 @@
             <el-table-column v-if="column.key === 'proxyGroup'" label="代理分组" min-width="140"><template #default="{ row }"><span>{{ containerByNumber(row.containerNumber)?.proxyGroups?.[0] || '-' }}</span></template></el-table-column>
             <el-table-column v-if="column.key === 'pairingCode'" prop="pairingCode" label="配对码" min-width="120" sortable="custom"><template #default="{ row }">{{ row.pairingCode || '-' }}</template></el-table-column>
             <el-table-column v-if="column.key === 'twoFactorPassword'" prop="twoFactorPassword" label="两步认证密码" min-width="140" sortable="custom"><template #default="{ row }">{{ row.twoFactorPassword || '-' }}</template></el-table-column>
-            <el-table-column v-if="column.key === 'actions'" class-name="device-operation-column" label-class-name="device-operation-column" label="操作" :width="operationColumnWidth" :min-width="operationColumnWidth" fixed="right"><template #default="{ row }"><el-button link :type="normalizeRuntimeStatus(row.deviceStatus) === 'online' ? 'danger' : 'success'" @click="togglePower(row)">{{ normalizeRuntimeStatus(row.deviceStatus) === 'online' ? '关机' : '开机' }}</el-button><el-button link type="success" :disabled="!canSendMessage(row)" @click="openMessage(row)">发消息</el-button><el-dropdown trigger="click" @command="command => handleDeviceAction(command, row)"><el-button link type="primary">更多<el-icon class="el-icon--right"><MoreFilled /></el-icon></el-button><template #dropdown><el-dropdown-menu><el-dropdown-item command="screen" :disabled="normalizeRuntimeStatus(row.deviceStatus) !== 'online'">查看手机画面</el-dropdown-item><el-dropdown-item v-if="row.webStatus !== 'linked'" command="webLink" :disabled="!canWebLink(row)">网页关联</el-dropdown-item><el-dropdown-item v-if="!row.twoFactorPassword" command="twoFactor" :disabled="!canSendMessage(row)">两步认证</el-dropdown-item><el-dropdown-item command="syncContacts" :disabled="!canSendMessage(row)">同步联系人</el-dropdown-item><el-dropdown-item v-if="canDeleteDevice(row)" command="delete" divided>删除</el-dropdown-item></el-dropdown-menu></template></el-dropdown></template></el-table-column>
+            <el-table-column v-if="column.key === 'actions'" class-name="device-operation-column" label-class-name="device-operation-column" label="操作" :width="operationColumnWidth" :min-width="operationColumnWidth" fixed="right"><template #default="{ row }"><el-button link :type="normalizeRuntimeStatus(row.deviceStatus) === 'online' ? 'danger' : 'success'" @click="togglePower(row)">{{ normalizeRuntimeStatus(row.deviceStatus) === 'online' ? '关机' : '开机' }}</el-button><el-button link type="success" :disabled="!canSendMessage(row)" @click="openMessage(row)">发消息</el-button><el-dropdown trigger="click" @command="command => handleDeviceAction(command, row)"><el-button link type="primary">更多<el-icon class="el-icon--right"><MoreFilled /></el-icon></el-button><template #dropdown><el-dropdown-menu><el-dropdown-item command="screen" :disabled="normalizeRuntimeStatus(row.deviceStatus) !== 'online'">查看手机画面</el-dropdown-item><el-dropdown-item v-if="row.webStatus !== 'linked'" command="webLink" :disabled="!canWebLink(row)">匹配码登录</el-dropdown-item><el-dropdown-item v-if="row.webStatus !== 'linked'" command="webLinkQR" :disabled="!canWebLink(row)">二维码登录</el-dropdown-item><el-dropdown-item v-if="!row.twoFactorPassword" command="twoFactor" :disabled="!canSendMessage(row)">两步认证</el-dropdown-item><el-dropdown-item command="syncContacts" :disabled="!canSendMessage(row)">同步联系人</el-dropdown-item><el-dropdown-item v-if="canDeleteDevice(row)" command="delete" divided>删除</el-dropdown-item></el-dropdown-menu></template></el-dropdown></template></el-table-column>
             </template>
           </el-table>
           <div class="pager"><el-pagination v-model:current-page="devicePage" v-model:page-size="devicePageSize" :page-sizes="[10, 20, 50, 100]" :total="deviceTotal" layout="total, sizes, prev, pager, next, jumper" @size-change="fetchDevices" @current-change="fetchDevices" /></div>
@@ -445,16 +445,25 @@ const switchContainerIP = async item => { const number = item.containerNumber ||
 const togglePower = async row => { try { await api.put(`/devices/${row.id}/power`, null, { params: { status: normalizeRuntimeStatus(row.deviceStatus) === 'online' ? 'offline' : 'online' } }); ElMessage.success('设备命令已发布'); fetchDevices(); fetchContainers(true) } catch (e) { ElMessage.error(getErrorMessage(e, '发布设备命令失败')); fetchContainers(true) } }
 const canSendMessage = row => Boolean(row.wsNumber && normalizeRuntimeStatus(row.deviceStatus) === 'online' && normalizeRuntimeStatus(row.agentStatus) === 'online')
 const canWebLink = row => Boolean(normalizeRuntimeStatus(row.deviceStatus) === 'online' && row.environmentStatus === 'valid' && ['normal', 'registered'].includes(row.wsStatus) && row.wsNumber && row.webStatus !== 'linked')
-const webLinkDisabledReason = row => { if (normalizeRuntimeStatus(row.deviceStatus) !== 'online') return '设备必须处于开机状态'; if (row.environmentStatus !== 'valid') return '环境检测有效后才能网页关联'; if (!['normal', 'registered'].includes(row.wsStatus) || !row.wsNumber) return 'WS 状态必须为正常且已有 WS 号码'; return '' }
+const webLinkDisabledReason = row => { if (normalizeRuntimeStatus(row.deviceStatus) !== 'online') return '设备必须处于开机状态'; if (row.environmentStatus !== 'valid') return '环境检测有效后才能网页登录'; if (!['normal', 'registered'].includes(row.wsStatus) || !row.wsNumber) return 'WS 状态必须为正常且已有 WS 号码'; return '' }
 const webLink = async row => {
   if (!canWebLink(row)) { ElMessage.warning(webLinkDisabledReason(row)); return }
   try {
-    await ElMessageBox.confirm(`确定为设备 ${row.serialNumber} 发起网页关联吗？需要设备保持开机、环境有效且 WS 状态正常。`, '网页关联', { type: 'info', confirmButtonText: '开始关联', cancelButtonText: '取消' })
+    await ElMessageBox.confirm(`确定为设备 ${row.serialNumber}（WS ${row.wsNumber}）发起匹配码登录吗？需要设备保持开机、环境有效且 WS 状态正常。`, '匹配码登录', { type: 'info', confirmButtonText: '开始登录', cancelButtonText: '取消' })
     const res = await api.post(`/devices/${encodeURIComponent(row.id)}/web-link`)
     if (res.data?.pairingCode) ElMessage.success(`配对码已生成并下发：${res.data.pairingCode}`)
-    else ElMessage.success('网页关联命令已下发，等待协议服成功回执')
+    else ElMessage.success('匹配码登录命令已下发，等待协议服成功回执')
     await fetchDevices()
-  } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '网页关联失败') }
+  } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '匹配码登录失败') }
+}
+const webLinkQR = async row => {
+  if (!canWebLink(row)) { ElMessage.warning(webLinkDisabledReason(row)); return }
+  try {
+    await ElMessageBox.confirm(`确定为设备 ${row.serialNumber}（WS ${row.wsNumber}）发起二维码登录吗？二维码内容将下发到云手机。`, '二维码登录', { type: 'info', confirmButtonText: '开始登录', cancelButtonText: '取消' })
+    const res = await api.post(`/devices/${encodeURIComponent(row.id)}/web-link/qr`)
+    ElMessage.success(`二维码内容已下发到云手机，WS 号码：${res.data?.wsNumber || row.wsNumber}`)
+    await fetchDevices()
+  } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '二维码登录失败') }
 }
 const canDeleteDevice = row => ['banned', 'unregistered', 'logout'].includes(row.wsStatus)
 const selectedScreenDevices = computed(() => selectedDevices.value.filter(row => normalizeRuntimeStatus(row.deviceStatus) === 'online'))
@@ -492,6 +501,7 @@ const handleDeviceAction = (command, row) => {
     return
   }
   if (command === 'webLink') return webLink(row)
+  if (command === 'webLinkQR') return webLinkQR(row)
   if (command === 'twoFactor') return setTwoFactor(row)
   if (command === 'syncContacts') return openSyncContacts(row)
   if (command === 'delete') return deleteDevice(row)
