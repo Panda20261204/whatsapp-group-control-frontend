@@ -91,6 +91,12 @@ const routes = [
         meta: { title: "云手机管理", icon: Monitor, roles: [1], group: "cloudphone" },
       },
       {
+        path: "device-stats",
+        name: "DeviceStats",
+        component: () => import("@/views/DeviceStats.vue"),
+        meta: { title: "云手机统计", icon: DataLine, roles: [1], group: "cloudphone", hidden: true },
+      },
+      {
         path: "accounts",
         name: "Accounts",
         component: () => import("../views/Accounts.vue"),
