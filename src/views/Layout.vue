@@ -39,6 +39,7 @@
           <p>轻松掌控团队与权限</p>
         </div>
         <div class="header-right">
+          <el-button circle title="复制当前页面截图" :loading="screenshotLoading" @click="copyPageScreenshot"><el-icon><Picture /></el-icon></el-button>
           <el-button circle title="全屏" @click="fullscreen"><el-icon><FullScreen /></el-icon></el-button>
           <el-dropdown @command="handleCommand">
             <span class="user-info">
@@ -95,17 +96,34 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { UserFilled, ArrowDown, User, SwitchButton, DataLine, Iphone, Connection, Setting, FullScreen, Monitor, Close, MoreFilled, Expand, Fold, Document } from '@element-plus/icons-vue'
+import { UserFilled, ArrowDown, User, SwitchButton, DataLine, Iphone, Connection, Setting, FullScreen, Monitor, Close, MoreFilled, Expand, Fold, Document, Picture } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import MenuIcon from '@/components/MenuIcon.vue'
 import SystemSettings from '@/components/SystemSettings.vue'
 import { useSettingsStore } from '@/stores/settings'
+import { copyElementScreenshot } from '@/utils/screenshot'
 
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
 const settings = useSettingsStore()
 const settingsVisible = ref(false)
+const screenshotLoading = ref(false)
+
+const copyPageScreenshot = async () => {
+  if (screenshotLoading.value) return
+  screenshotLoading.value = true
+  try {
+    const contentElement = document.querySelector('.main-content')?.firstElementChild || document.querySelector('.main-content')
+    const result = await copyElementScreenshot(contentElement, '页面截图')
+    if (result.copied) ElMessage.success('当前页面截图已复制到剪贴板')
+    else ElMessage.warning('当前浏览器不支持直接复制图片，已改为下载截图')
+  } catch (e) {
+    ElMessage.error(e.message || '复制页面截图失败')
+  } finally {
+    screenshotLoading.value = false
+  }
+}
 
 const isLeftLayout = computed(() => settings.menuPosition === 'left')
 const sidebarWidth = computed(() => isLeftLayout.value && settings.menuCollapsed ? '64px' : '244px')
