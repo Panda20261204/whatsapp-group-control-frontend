@@ -12,6 +12,37 @@
       </div>
     </el-card>
 
+    <el-card v-loading="statsLoading" class="device-stats-card" shadow="never">
+      <template #header>
+        <div class="device-stats-header">
+          <span>云手机状态统计</span>
+          <small>共 {{ deviceStats.total }} 台 · 按国家 / 按注册日期 · 全部容器</small>
+        </div>
+      </template>
+      <div class="device-stats-grid">
+        <section class="device-stat-section">
+          <div class="device-stat-title">按国家统计</div>
+          <el-table :data="deviceStats.byCountry" border stripe size="small" max-height="280" empty-text="暂无数据">
+            <el-table-column prop="label" label="国家" min-width="120" fixed />
+            <el-table-column prop="total" label="总数" min-width="70" align="center" />
+            <el-table-column v-for="status in wsStatStatuses" :key="status" :label="wsStatusLabel(status)" min-width="68" align="center">
+              <template #default="{ row }"><span class="device-stat-count" :class="[`is-${status}`, { 'is-zero': !row.statusCounts?.[status] }]">{{ row.statusCounts?.[status] || 0 }}</span></template>
+            </el-table-column>
+          </el-table>
+        </section>
+        <section class="device-stat-section">
+          <div class="device-stat-title">按注册日期统计</div>
+          <el-table :data="deviceStats.byRegistrationDate" border stripe size="small" max-height="280" empty-text="暂无数据">
+            <el-table-column prop="label" label="注册日期" min-width="112" fixed />
+            <el-table-column prop="total" label="总数" min-width="70" align="center" />
+            <el-table-column v-for="status in wsStatStatuses" :key="status" :label="wsStatusLabel(status)" min-width="68" align="center">
+              <template #default="{ row }"><span class="device-stat-count" :class="[`is-${status}`, { 'is-zero': !row.statusCounts?.[status] }]">{{ row.statusCounts?.[status] || 0 }}</span></template>
+            </el-table-column>
+          </el-table>
+        </section>
+      </div>
+    </el-card>
+
     <el-card class="page-tabs">
       <div class="management-split">
         <aside class="group-panel">
@@ -216,6 +247,7 @@ const loading = ref(false); const detailLoading = ref(false); const silentRefres
 const countdownNow = ref(Date.now()); let countdownTimer
 const devicesTableRef = ref(null); const operationColumnWidth = ref(180)
 const devices = ref([]); const selectedDevices = ref([]); const deviceTotal = ref(0); const devicePage = ref(1); const devicePageSize = ref(20); const containers = ref([]); const proxyGroups = ref([]); const switchingContainerIP = ref('')
+const deviceStats = ref({ total: 0, byCountry: [], byRegistrationDate: [] }); const statsLoading = ref(false); let statsLastFetchedAt = 0
 const details = ref([]); const detailVisible = ref(false); const createDeviceVisible = ref(false); const createDeviceLoading = ref(false); const editVisible = ref(false); const editLoading = ref(false); const editingContainer = ref(null)
 const matchVisible = ref(false); const matchLoading = ref(false); const matchDevice = ref(null); const matchRecords = ref([]); const matchPage = ref(1); const matchPageSize = ref(20); const matchTotal = ref(0); const matchTotalMatches = ref(0); const matchUniquePartners = ref(0)
 const collapsedProviders = ref(new Set())
@@ -355,6 +387,7 @@ const normalizeRuntimeStatus = status => String(status || '').trim().toLowerCase
 const deviceStatusLabel = status => ({ online: '已开机', offline: '已关机', starting: '开机中', stopping: '关机中' }[normalizeRuntimeStatus(status)] || '未知')
 const agentStatusLabel = status => ({ online: '在线', offline: '离线' }[normalizeRuntimeStatus(status)] || '未知')
 const wsStatusLabel = status => ({ unregistered: '未注册', registering: '注册中', birthday_select: '选择生日', parental_link: '家长关联', normal: '正常', registered: '正常', logout: '登出', banned: '封禁', muted: '禁言', appealing: '申诉中', abnormal: '异常' }[status] || status || '-')
+const wsStatStatuses = ['unregistered', 'registering', 'birthday_select', 'parental_link', 'normal', 'logout', 'banned', 'muted', 'appealing', 'abnormal']
 const wsStatusTooltip = row => {
   const status = String(row?.wsStatus || '').trim().toLowerCase()
   const timeMap = {
@@ -433,8 +466,20 @@ const fetchDevices = async (silent = false) => {
 const queryDevices = () => { devicePage.value = 1; fetchDevices() }
 const { handleSortChange: handleDeviceSortChange, sortParams: deviceSortParams } = useListSort(fetchDevices)
 const fetchContainers = async (silent = false) => { try { const res = await api.get('/containers/list'); containers.value = res.data || [] } catch (e) { if (!silent) ElMessage.error(e.message || '获取容器失败') } }
+const fetchStats = async (silent = false) => {
+  if (!silent) statsLoading.value = true
+  try {
+    const res = await api.get('/devices/stats')
+    deviceStats.value = res.data || { total: 0, byCountry: [], byRegistrationDate: [] }
+  } catch (e) {
+    if (!silent) ElMessage.error(e.message || '获取云手机统计失败')
+  } finally {
+    statsLastFetchedAt = Date.now()
+    if (!silent) statsLoading.value = false
+  }
+}
 const fetchProxyGroups = async () => { try { const res = await api.get('/proxies/groups'); proxyGroups.value = res.data || [] } catch (e) { ElMessage.error(e.message || '获取代理分组失败') } }
-const refreshCurrent = () => Promise.all([fetchDevices(), fetchContainers()])
+const refreshCurrent = () => Promise.all([fetchDevices(), fetchContainers(), fetchStats()])
 const selectContainer = value => { deviceFilters.containerNumber = value; devicePage.value = 1; fetchDevices() }
 const openCreateDevices = item => { createDeviceForm.containerNumber = item.containerNumber || item.name; createDeviceForm.availableSlots = Math.max(0, Number(item.availableSlots || 0)); createDeviceForm.createLimit = createCapacity(item); createDeviceForm.count = createDeviceForm.createLimit > 0 ? 1 : 0; createDeviceVisible.value = true }
 const createDevices = async () => { const count = Number(createDeviceForm.count); if (!createDeviceForm.containerNumber || count < 1 || count > createDeviceForm.createLimit) { ElMessage.warning(`创建数量必须在 1-${createDeviceForm.createLimit} 之间`); return } createDeviceLoading.value = true; try { const res = await api.post(`/containers/${encodeURIComponent(createDeviceForm.containerNumber)}/devices`, { count }); ElMessage.success(`已提交创建设备请求（${res.data?.count || count} 台）`); createDeviceVisible.value = false; await fetchContainers(); await fetchDevices() } catch (e) { ElMessage.error(e.message || '创建设备失败') } finally { createDeviceLoading.value = false } }
@@ -582,13 +627,40 @@ onMounted(async () => {
   silentRefreshTimer = window.setInterval(async () => {
     if (silentRefreshing.value || messageLoading.value || createDeviceLoading.value || editLoading.value) return
     silentRefreshing.value = true
-    try { await Promise.all([fetchDevices(true), fetchContainers(true)]) } finally { silentRefreshing.value = false }
+    try {
+      const tasks = [fetchDevices(true), fetchContainers(true)]
+      if (Date.now() - statsLastFetchedAt >= 15000) tasks.push(fetchStats(true))
+      await Promise.all(tasks)
+    } finally { silentRefreshing.value = false }
   }, 5000)
 })
 onBeforeUnmount(() => { if (silentRefreshTimer) window.clearInterval(silentRefreshTimer); if (countdownTimer) window.clearInterval(countdownTimer) })
 </script>
 
 <style scoped>
+.device-stats-card { margin-bottom:16px; }
+.device-stats-header { display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.device-stats-header small { color:var(--muted,#9aa2af); font-size:12px; font-weight:400; }
+.device-stats-grid { display:grid; grid-template-columns:1fr; gap:16px; }
+.device-stat-section { min-width:0; }
+.device-stat-title { margin-bottom:8px; color:#4d5b74; font-size:13px; font-weight:600; }
+.device-stat-count { color:#606266; font-variant-numeric:tabular-nums; font-weight:600; }
+.device-stat-count.is-unregistered { color:#909399; }
+.device-stat-count.is-registering { color:#409eff; }
+.device-stat-count.is-birthday_select { color:#d97706; }
+.device-stat-count.is-parental_link { color:#0ea5e9; }
+.device-stat-count.is-normal { color:#67c23a; }
+.device-stat-count.is-logout,
+.device-stat-count.is-muted { color:#e6a23c; }
+.device-stat-count.is-banned,
+.device-stat-count.is-abnormal { color:#f56c6c; }
+.device-stat-count.is-appealing { color:#7c3aed; }
+.device-stat-count.is-zero { color:#c0c4cc !important; font-weight:400; }
+@media(min-width:1900px){ .device-stats-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+:global(.dark) .device-stats-header small { color:#9aa2af; }
+:global(.dark) .device-stat-title { color:#c7ccd6; }
+:global(.dark) .device-stat-count { color:#c7ccd6; }
+:global(.dark) .device-stat-count.is-zero { color:#5b6472 !important; }
 .group-item > b { margin-left:auto; }
 .device-table-toolbar { display:flex; align-items:center; justify-content:space-between; min-height:32px; margin-bottom:10px; color:var(--ink,#303133); font-size:14px; font-weight:600; }
 .device-table-toolbar-actions { display:flex; align-items:center; gap:10px; }
