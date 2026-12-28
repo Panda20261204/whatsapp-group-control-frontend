@@ -64,7 +64,7 @@
               </template>
             </el-dropdown>
           </div>
-          <div class="device-table-toolbar"><span>云手机列表</span><div class="device-table-toolbar-actions"><el-button type="primary" plain size="small" :disabled="!selectedScreenDevices.length" @click="openSelectedScreens">查看画面</el-button><TableColumnSettings v-model:columns="deviceColumns" storage-key="table-columns:devices:v4" :required-keys="['selection', 'serialNumber', 'wsNumber', 'actions']" /></div></div>
+          <div class="device-table-toolbar"><span>云手机列表</span><div class="device-table-toolbar-actions"><el-dropdown @command="handleBatchWebAction"><el-button size="small">网页操作<el-icon class="el-icon--right"><ArrowDown /></el-icon></el-button><template #dropdown><el-dropdown-menu><el-dropdown-item command="online" :disabled="!selectedWebOnlineDevices.length">批量网页上线</el-dropdown-item><el-dropdown-item command="offline" :disabled="!selectedWebOfflineDevices.length">批量网页下线</el-dropdown-item></el-dropdown-menu></template></el-dropdown><el-button type="primary" plain size="small" :disabled="!selectedScreenDevices.length" @click="openSelectedScreens">查看画面</el-button><TableColumnSettings v-model:columns="deviceColumns" storage-key="table-columns:devices:v4" :required-keys="['selection', 'serialNumber', 'wsNumber', 'actions']" /></div></div>
           <el-table ref="devicesTableRef" class="devices-table" :data="devices" v-loading="loading" :row-class-name="deviceRowClassName" @selection-change="selectedDevices = $event" @sort-change="handleDeviceSortChange">
             <template v-for="column in visibleDeviceColumns" :key="column.key">
             <el-table-column v-if="column.key === 'selection'" type="selection" width="48" />
@@ -99,7 +99,7 @@
             <el-table-column v-if="column.key === 'proxyGroup'" label="代理分组" min-width="140"><template #default="{ row }"><span>{{ row.proxyGroup || containerByNumber(row.containerNumber)?.proxyGroups?.[0] || '-' }}</span></template></el-table-column>
             <el-table-column v-if="column.key === 'pairingCode'" prop="pairingCode" label="配对码" min-width="120" sortable="custom"><template #default="{ row }">{{ row.pairingCode || '-' }}</template></el-table-column>
             <el-table-column v-if="column.key === 'twoFactorPassword'" prop="twoFactorPassword" label="两步认证密码" min-width="140" sortable="custom"><template #default="{ row }">{{ row.twoFactorPassword || '-' }}</template></el-table-column>
-            <el-table-column v-if="column.key === 'actions'" class-name="device-operation-column" label-class-name="device-operation-column" label="操作" :width="operationColumnWidth" :min-width="operationColumnWidth" fixed="right"><template #default="{ row }"><el-button link :type="normalizeRuntimeStatus(row.deviceStatus) === 'online' ? 'danger' : 'success'" @click="togglePower(row)">{{ normalizeRuntimeStatus(row.deviceStatus) === 'online' ? '关机' : '开机' }}</el-button><el-button link type="success" :disabled="!canSendMessage(row)" @click="openMessage(row)">发消息</el-button><el-dropdown trigger="click" @command="command => handleDeviceAction(command, row)"><el-button link type="primary">更多<el-icon class="el-icon--right"><MoreFilled /></el-icon></el-button><template #dropdown><el-dropdown-menu><el-dropdown-item command="screen" :disabled="normalizeRuntimeStatus(row.deviceStatus) !== 'online'">查看手机画面</el-dropdown-item><el-dropdown-item v-if="row.webStatus !== 'linked'" command="webLink" :disabled="!canWebLink(row)">匹配码登录</el-dropdown-item><el-dropdown-item v-if="row.webStatus !== 'linked'" command="webLinkQR" :disabled="!canWebLink(row)">二维码登录</el-dropdown-item><el-dropdown-item v-if="!row.twoFactorPassword" command="twoFactor" :disabled="!canSendMessage(row)">两步认证</el-dropdown-item><el-dropdown-item command="syncContacts" :disabled="!canSendMessage(row)">同步联系人</el-dropdown-item><el-dropdown-item v-if="canDeleteDevice(row)" command="delete" divided>删除</el-dropdown-item></el-dropdown-menu></template></el-dropdown></template></el-table-column>
+            <el-table-column v-if="column.key === 'actions'" class-name="device-operation-column" label-class-name="device-operation-column" label="操作" :width="operationColumnWidth" :min-width="operationColumnWidth" fixed="right"><template #default="{ row }"><el-button link :type="normalizeRuntimeStatus(row.deviceStatus) === 'online' ? 'danger' : 'success'" @click="togglePower(row)">{{ normalizeRuntimeStatus(row.deviceStatus) === 'online' ? '关机' : '开机' }}</el-button><el-button link type="success" :disabled="!canSendMessage(row)" @click="openMessage(row)">发消息</el-button><el-dropdown trigger="click" @command="command => handleWebAction(command, row)"><el-button link type="primary">网页操作<el-icon class="el-icon--right"><ArrowDown /></el-icon></el-button><template #dropdown><el-dropdown-menu><el-dropdown-item v-if="row.webStatus !== 'linked'" command="webLink" :disabled="!canWebLink(row)">匹配码登录</el-dropdown-item><el-dropdown-item v-if="row.webStatus !== 'linked'" command="webLinkQR" :disabled="!canWebLink(row)">二维码登录</el-dropdown-item><el-dropdown-item v-if="row.webStatus === 'linked'" command="webOnline" :disabled="!canWebOnline(row)">网页上线</el-dropdown-item><el-dropdown-item v-if="row.webStatus === 'linked'" command="webOffline" :disabled="!canWebOffline(row)">网页下线</el-dropdown-item><el-dropdown-item v-if="row.webStatus === 'linked'" command="webMessage" :disabled="!canWebMessage(row)">网页发消息</el-dropdown-item></el-dropdown-menu></template></el-dropdown><el-dropdown trigger="click" @command="command => handleDeviceAction(command, row)"><el-button link type="primary">更多<el-icon class="el-icon--right"><MoreFilled /></el-icon></el-button><template #dropdown><el-dropdown-menu><el-dropdown-item command="screen" :disabled="normalizeRuntimeStatus(row.deviceStatus) !== 'online'">查看手机画面</el-dropdown-item><el-dropdown-item v-if="!row.twoFactorPassword" command="twoFactor" :disabled="!canSendMessage(row)">两步认证</el-dropdown-item><el-dropdown-item command="syncContacts" :disabled="!canSendMessage(row)">同步联系人</el-dropdown-item><el-dropdown-item v-if="canDeleteDevice(row)" command="delete" divided>删除</el-dropdown-item></el-dropdown-menu></template></el-dropdown></template></el-table-column>
             </template>
           </el-table>
           <div class="pager"><el-pagination v-model:current-page="devicePage" v-model:page-size="devicePageSize" :page-sizes="[10, 20, 50, 100]" :total="deviceTotal" layout="total, sizes, prev, pager, next, jumper" @size-change="fetchDevices" @current-change="fetchDevices" /></div>
@@ -181,6 +181,36 @@
       </template>
     </el-dialog>
 
+    <el-dialog v-model="webMessageVisible" title="发送网页消息" width="620px" :close-on-click-modal="false">
+      <el-form :model="webMessageForm" label-width="110px">
+        <el-form-item label="设备序列号"><span>{{ webMessageDevice?.serialNumber || '-' }}</span></el-form-item>
+        <el-form-item label="WS 号码"><span>{{ webMessageDevice?.wsNumber || '-' }}</span></el-form-item>
+        <el-form-item label="接收号码" required><el-input v-model="webMessageForm.receiverNumber" placeholder="请输入 WhatsApp 接收号码" /></el-form-item>
+        <el-form-item label="消息类型" required>
+          <el-radio-group v-model="webMessageForm.messageType">
+            <el-radio-button value="text">文本</el-radio-button>
+            <el-radio-button value="link">链接</el-radio-button>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item v-if="webMessageForm.messageType === 'text'" label="消息内容" required>
+          <el-input v-model="webMessageForm.content" type="textarea" :rows="4" placeholder="请输入文本消息" />
+        </el-form-item>
+        <template v-else>
+          <el-form-item label="快捷模板">
+            <el-select v-model="webMessageTemplateId" placeholder="选择常用链接模板" clearable style="width:100%" @change="applyWebMessageTemplate">
+              <el-option v-for="tpl in webMessageTemplates" :key="tpl.id" :label="tpl.name" :value="tpl.id" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="链接标题"><el-input v-model="webMessageForm.linkTitle" placeholder="请输入链接标题（可选）" /></el-form-item>
+          <el-form-item label="链接描述" required><el-input v-model="webMessageForm.linkBody" type="textarea" :rows="2" placeholder="请输入链接描述" /></el-form-item>
+          <el-form-item label="链接地址" required><el-input v-model="webMessageForm.linkUrl" placeholder="请输入链接URL" /></el-form-item>
+          <el-form-item label="图片URL"><el-input v-model="webMessageForm.linkImage" placeholder="请输入图片URL（可选）" /></el-form-item>
+          <el-form-item label="按钮文字"><el-input v-model="webMessageForm.linkButton" placeholder="请输入按钮文字（可选，默认：查看详情）" /></el-form-item>
+        </template>
+      </el-form>
+      <template #footer><el-button @click="webMessageVisible = false">取消</el-button><el-button type="primary" :loading="webMessageLoading" @click="sendWebMessage">发送</el-button></template>
+    </el-dialog>
+
     <el-dialog v-model="detailVisible" title="注册详情" width="1100px"><el-table :data="details" v-loading="detailLoading"><el-table-column prop="id" label="ID" min-width="220" show-overflow-tooltip sortable /><el-table-column prop="deviceSerial" label="设备序列号" min-width="180" sortable /><el-table-column prop="number" label="号码" min-width="150" sortable /><el-table-column prop="otp" label="OTP" min-width="100" sortable /><el-table-column prop="otpTime" label="OTP时间" min-width="170" sortable /><el-table-column prop="currentStep" label="当前步骤" min-width="110" sortable /><el-table-column prop="errorMessage" label="错误描述" min-width="180" sortable /><el-table-column prop="status" label="状态" min-width="100" sortable><template #default="{ row }"><el-tag>{{ detailLabel(row.status) }}</el-tag></template></el-table-column></el-table></el-dialog>
     <el-dialog v-model="wsExceptionsVisible" title="WS 异常记录" width="540px">
       <p>{{ wsExceptionDevice?.wsNumber || wsExceptionDevice?.serialNumber }}</p>
@@ -250,6 +280,7 @@ const collapsedProviders = ref(new Set())
 const messageVisible = ref(false); const messageLoading = ref(false); const messageReceiptCountdown = ref(0); const messageWaitCancelled = ref(false); const messageDevice = ref(null); const messageForm = reactive({ receiverNumber: '', content: '' })
 const contactsVisible = ref(false); const contactsLoading = ref(false); const contactsDevice = ref(null); const contactsForm = reactive({ numbers: '' })
 const webLinkVisible = ref(false); const webLinkMode = ref('code'); const webLinkDevice = ref(null); const webLinkCode = ref(''); const webLinkQRCode = ref(''); const webLinkEvents = ref([]); const webLinkRunning = ref(false); const webLinkCancelling = ref(false); const webLinkState = ref('loading'); const webLinkRemaining = ref(0); let webLinkExpireAt = 0; let webLinkTimer; let webLinkPollTimer; let webLinkPolling = false
+const webMessageVisible = ref(false); const webMessageLoading = ref(false); const webMessageDevice = ref(null); const webMessageTemplates = ref([]); const webMessageTemplateId = ref(''); const webMessageForm = reactive({ receiverNumber: '', messageType: 'text', content: '', linkTitle: '', linkBody: '', linkUrl: '', linkImage: '', linkButton: '查看详情' })
 const deviceFilters = reactive({ serialNumber: '', containerNumber: '', country: '', wsNumber: '', wsStatus: '', deviceStatus: '', agentStatus: '', webStatus: '', environmentStatus: '', matchCount: '' })
 const deviceColumns = ref([
   { key: 'selection', label: '选择', visible: true },
@@ -481,6 +512,9 @@ const togglePower = async row => { try { await api.put(`/devices/${row.id}/power
 const canSendMessage = row => Boolean(row.wsNumber && normalizeRuntimeStatus(row.deviceStatus) === 'online' && normalizeRuntimeStatus(row.agentStatus) === 'online')
 const canWebLink = row => Boolean(normalizeRuntimeStatus(row.deviceStatus) === 'online' && row.environmentStatus === 'valid' && ['normal', 'registered'].includes(row.wsStatus) && row.wsNumber && row.webStatus !== 'linked')
 const webLinkDisabledReason = row => { if (normalizeRuntimeStatus(row.deviceStatus) !== 'online') return '设备必须处于开机状态'; if (row.environmentStatus !== 'valid') return '环境检测有效后才能网页登录'; if (!['normal', 'registered'].includes(row.wsStatus) || !row.wsNumber) return 'WS 状态必须为正常且已有 WS 号码'; return '' }
+const canWebOnline = row => row.webStatus === 'linked' && row.webAccountStatus === 'offline' && Boolean(row.wsNumber)
+const canWebOffline = row => row.webStatus === 'linked' && ['online', 'muted'].includes(row.webAccountStatus) && Boolean(row.wsNumber)
+const canWebMessage = row => row.webStatus === 'linked' && row.webAccountStatus === 'online' && Boolean(row.wsNumber)
 const webLinkTitle = computed(() => webLinkMode.value === 'qr' ? '二维码登录' : '匹配码登录')
 const webLinkStatusText = computed(() => ({
   loading: webLinkMode.value === 'qr' ? '正在请求二维码...' : '正在请求匹配码...',
@@ -602,8 +636,97 @@ const cancelWebLink = async () => {
     webLinkCancelling.value = false
   }
 }
+const webAccountOnline = async ids => {
+  if (!ids?.length) { ElMessage.warning('没有可网页上线的设备'); return }
+  try {
+    const res = await api.post('/devices/web-account/online', { deviceIds: ids })
+    const queued = Number(res.data?.queued || 0)
+    const skipped = Number(res.data?.skipped || 0)
+    if (queued > 0) ElMessage.success(`已提交网页上线请求 ${queued} 台${skipped > 0 ? `，跳过 ${skipped} 台` : ''}`)
+    else ElMessage.warning(`没有可网页上线的设备${skipped > 0 ? `（跳过 ${skipped} 台）` : ''}`)
+    await fetchDevices(true)
+  } catch (e) {
+    ElMessage.error(getErrorMessage(e, '网页上线失败'))
+  }
+}
+const webAccountOffline = async ids => {
+  if (!ids?.length) { ElMessage.warning('没有可网页下线的设备'); return }
+  try {
+    const res = await api.post('/devices/web-account/offline', { deviceIds: ids })
+    const queued = Number(res.data?.queued || 0)
+    const skipped = Number(res.data?.skipped || 0)
+    if (queued > 0) ElMessage.success(`已提交网页下线请求 ${queued} 台${skipped > 0 ? `，跳过 ${skipped} 台` : ''}`)
+    else ElMessage.warning(`没有可网页下线的设备${skipped > 0 ? `（跳过 ${skipped} 台）` : ''}`)
+    await fetchDevices(true)
+  } catch (e) {
+    ElMessage.error(getErrorMessage(e, '网页下线失败'))
+  }
+}
+const handleBatchWebAction = command => {
+  if (command === 'online') return webAccountOnline(selectedWebOnlineDevices.value.map(item => item.id))
+  if (command === 'offline') return webAccountOffline(selectedWebOfflineDevices.value.map(item => item.id))
+}
+const handleWebAction = (command, row) => {
+  if (command === 'webLink') return webLink(row)
+  if (command === 'webLinkQR') return webLinkQR(row)
+  if (command === 'webOnline') return webAccountOnline([row.id])
+  if (command === 'webOffline') return webAccountOffline([row.id])
+  if (command === 'webMessage') return openWebMessage(row)
+}
+const openWebMessage = async row => {
+  if (!canWebMessage(row)) { ElMessage.warning('只有网页已关联且网页账号在线的设备可以发送网页消息'); return }
+  webMessageDevice.value = row
+  webMessageTemplateId.value = ''
+  Object.assign(webMessageForm, { receiverNumber: '', messageType: 'text', content: '', linkTitle: '', linkBody: '', linkUrl: '', linkImage: '', linkButton: '查看详情' })
+  webMessageVisible.value = true
+  if (!webMessageTemplates.value.length) {
+    try {
+      const res = await api.get('/message-templates')
+      webMessageTemplates.value = res.data || []
+    } catch (e) { /* ignore template load failure */ }
+  }
+}
+const applyWebMessageTemplate = id => {
+  const tpl = webMessageTemplates.value.find(item => item.id === id)
+  if (!tpl) return
+  Object.assign(webMessageForm, { linkTitle: tpl.title || '', linkBody: tpl.body || '', linkUrl: tpl.url || '', linkImage: tpl.image || '', linkButton: tpl.button || '查看详情' })
+  ElMessage.success('已应用链接模板')
+}
+const sendWebMessage = async () => {
+  if (!webMessageDevice.value) return
+  if (!webMessageForm.receiverNumber.trim()) { ElMessage.warning('请输入接收号码'); return }
+  if (webMessageForm.messageType === 'text' && !webMessageForm.content.trim()) { ElMessage.warning('请输入消息内容'); return }
+  if (webMessageForm.messageType === 'link' && (!webMessageForm.linkBody.trim() || !webMessageForm.linkUrl.trim())) { ElMessage.warning('请输入链接描述和链接地址'); return }
+  webMessageLoading.value = true
+  try {
+    const payload = {
+      account: webMessageDevice.value.wsNumber,
+      to: webMessageForm.receiverNumber.trim(),
+      type: webMessageForm.messageType,
+      content: webMessageForm.messageType === 'text' ? webMessageForm.content.trim() : '',
+    }
+    if (webMessageForm.messageType === 'link') {
+      Object.assign(payload, {
+        title: webMessageForm.linkTitle.trim(),
+        body: webMessageForm.linkBody.trim(),
+        imageUrl: webMessageForm.linkImage.trim(),
+        buttonText: webMessageForm.linkButton.trim() || '查看详情',
+        buttonUrl: webMessageForm.linkUrl.trim(),
+      })
+    }
+    await api.post('/whatsapp/messages/send', payload)
+    ElMessage.success('网页消息发送成功')
+    webMessageVisible.value = false
+  } catch (e) {
+    ElMessage.error(getErrorMessage(e, '网页消息发送失败'))
+  } finally {
+    webMessageLoading.value = false
+  }
+}
 const canDeleteDevice = row => ['banned', 'pending_review', 'in_review', 'unregistered', 'logout'].includes(row.wsStatus)
 const selectedScreenDevices = computed(() => selectedDevices.value.filter(row => normalizeRuntimeStatus(row.deviceStatus) === 'online'))
+const selectedWebOnlineDevices = computed(() => selectedDevices.value.filter(canWebOnline))
+const selectedWebOfflineDevices = computed(() => selectedDevices.value.filter(canWebOffline))
 const screenWindows = new Map()
 const openScreenWindow = row => {
   if (!row?.id) return false
