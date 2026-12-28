@@ -12,7 +12,8 @@
         <el-form-item label="任务类型" required><el-select v-model="form.taskType" style="width:180px" @change="handleTaskTypeChange"><el-option label="新号注册" value="new_registration" /><el-option label="老号找回" value="account_recovery" :disabled="!isRecoveryPlatform" /></el-select></el-form-item>
         <el-form-item label="云手机平台" required><el-select v-model="form.provider" placeholder="先选择云手机平台" style="width:180px" :loading="containersLoading" @change="handleProviderChange"><el-option v-for="item in cloudphoneProviders" :key="item" :label="item" :value="item" /></el-select></el-form-item>
         <el-form-item label="容器编号" required><el-select v-model="form.containerNumber" placeholder="选择容器" style="width:180px" :loading="containersLoading" :disabled="!form.provider" @change="handleContainerChange"><el-option v-for="item in filteredContainers" :key="item.containerNumber" :label="item.containerNumber" :value="item.containerNumber" /></el-select></el-form-item>
-        <el-form-item label="注册平台"><el-select v-model="form.platformConfigId" style="width:180px" :loading="registrationPlatformsLoading" @change="handlePlatformConfigChange"><el-option v-for="item in registrationPlatforms" :key="item.id" :label="`${item.name}（${item.code}）`" :value="item.id" /></el-select></el-form-item>
+        <el-form-item label="注册平台"><el-select v-model="form.platform" style="width:180px" :loading="registrationPlatformsLoading" @change="handlePlatformTypeChange"><el-option v-for="item in platformTypeOptions" :key="item.code" :label="item.label" :value="item.code" /></el-select></el-form-item>
+        <el-form-item label="配置名称"><el-select v-model="form.platformConfigId" style="width:180px" :loading="registrationPlatformsLoading" @change="handlePlatformConfigChange"><el-option v-for="item in platformConfigOptions" :key="item.id" :label="item.name" :value="item.id" /></el-select></el-form-item>
         <el-form-item v-if="platformNeedsCountry" label="国家" required>
           <el-select v-model="form.countryId" style="width:220px" filterable :loading="platformCountriesLoading" placeholder="搜索或选择国家" @change="handleTestCountryChange">
             <el-option v-for="item in platformCountries" :key="item.id"
@@ -79,6 +80,16 @@ const containersLoading = ref(false)
 const devicesLoading = ref(false)
 const registrationPlatforms = ref([])
 const registrationPlatformsLoading = ref(false)
+const platformTypeLabels = { rentws: 'RentWS', smsman: 'SMS-Man', onlinesim: 'Onlinesim', smsbus: 'SMS-Bus', '5sim': '5sim' }
+const platformTypeLabel = code => platformTypeLabels[String(code || '').toLowerCase()] || code || '-'
+const platformTypeOptions = computed(() => {
+  const seen = new Map()
+  for (const item of registrationPlatforms.value) {
+    if (!seen.has(item.code)) seen.set(item.code, platformTypeLabel(item.code))
+  }
+  return [...seen.entries()].map(([code, label]) => ({ code, label }))
+})
+const platformConfigOptions = computed(() => registrationPlatforms.value.filter(item => item.code === form.platform))
 const platformCountries = ref([])
 const platformCountriesLoading = ref(false)
 const platformNeedsCountry = computed(() => ['smsman', 'onlinesim', 'smsbus', '5sim'].includes(form.platform))
@@ -213,7 +224,8 @@ const normalizeRecoveryTaskType = () => {
   return true
 }
 const handleRegistrationPlatformChange = async () => { form.countryId = null; form.operator = 'any'; platformCountries.value = []; if (normalizeRecoveryTaskType()) await fetchUnregisteredDevices(); if (platformNeedsCountry.value) await loadPlatformCountries(); if (!form.phoneNumber) activeStep.value = Math.min(activeStep.value, 1) }
-const handlePlatformConfigChange = async () => { const config = registrationPlatforms.value.find(item => item.id === form.platformConfigId); form.platform = config?.code || 'rentws'; await handleRegistrationPlatformChange() }
+const handlePlatformTypeChange = async () => { form.platformConfigId = platformConfigOptions.value[0]?.id || ''; await handleRegistrationPlatformChange() }
+const handlePlatformConfigChange = async () => { await handleRegistrationPlatformChange() }
 const handleContainerChange = async () => { form.serialNumber = ''; activeStep.value = 0; await fetchUnregisteredDevices() }
 const handleTaskTypeChange = async () => { form.serialNumber = ''; form.phoneNumber = ''; form.otp = ''; activeStep.value = form.taskType === 'account_recovery' ? 2 : 0; await fetchUnregisteredDevices() }
 const handleSerialChange = value => { if (value && selectedContainer.value?.provider) activeStep.value = form.taskType === 'account_recovery' ? 2 : (form.phoneNumber ? 0 : 1) }
