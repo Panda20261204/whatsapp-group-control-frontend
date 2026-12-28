@@ -82,6 +82,7 @@
             <el-table-column v-if="column.key === 'deviceStatus'" prop="deviceStatus" label="设备状态" min-width="110" sortable="custom"><template #default="{ row }"><el-tag :type="normalizeRuntimeStatus(row.deviceStatus) === 'online' ? 'success' : 'info'">{{ deviceStatusLabel(row.deviceStatus) }}</el-tag></template></el-table-column>
             <el-table-column v-if="column.key === 'agentStatus'" prop="agentStatus" label="适配器状态" min-width="110" sortable="custom"><template #default="{ row }"><el-tag :type="normalizeRuntimeStatus(row.agentStatus) === 'online' ? 'success' : normalizeRuntimeStatus(row.agentStatus) === 'offline' ? 'danger' : 'info'">{{ agentStatusLabel(row.agentStatus) }}</el-tag></template></el-table-column>
             <el-table-column v-if="column.key === 'webStatus'" prop="webStatus" label="网页状态" min-width="100" sortable="custom"><template #default="{ row }"><el-tag :type="row.webStatus === 'linked' ? 'success' : 'info'">{{ row.webStatus === 'linked' ? '已关联' : '未关联' }}</el-tag></template></el-table-column>
+            <el-table-column v-if="column.key === 'webAccountStatus'" prop="webAccountStatus" label="网页账号状态" min-width="120"><template #default="{ row }"><el-tag :type="webAccountStatusType(row.webAccountStatus)" size="small">{{ webAccountStatusLabel(row.webAccountStatus) }}</el-tag></template></el-table-column>
             <el-table-column v-if="column.key === 'wsExceptions'" label="WS 异常次数" width="125" align="center">
               <template #default="{ row }">
                 <el-button v-if="wsExceptionCount(row) > 0" link type="primary" @click="openWSExceptions(row)">{{ wsExceptionCount(row) }}</el-button>
@@ -260,6 +261,7 @@ const deviceColumns = ref([
   { key: 'deviceStatus', label: '设备状态', visible: true },
   { key: 'agentStatus', label: '适配器状态', visible: true },
   { key: 'webStatus', label: '网页状态', visible: true },
+  { key: 'webAccountStatus', label: '网页账号状态', visible: true },
   { key: 'wsExceptions', label: 'WS 异常次数', visible: true },
   { key: 'wsRegisteredAt', label: 'WS注册时间', visible: true },
   { key: 'mutedAt', label: '禁言时间', visible: true },
@@ -383,6 +385,8 @@ const normalizeRuntimeStatus = status => String(status || '').trim().toLowerCase
 const deviceStatusLabel = status => ({ online: '已开机', offline: '已关机', starting: '开机中', stopping: '关机中' }[normalizeRuntimeStatus(status)] || '未知')
 const agentStatusLabel = status => ({ online: '在线', offline: '离线' }[normalizeRuntimeStatus(status)] || '未知')
 const wsStatusLabel = status => ({ unregistered: '未注册', registering: '注册中', birthday_select: '选择生日', parental_link: '家长关联', normal: '正常', registered: '正常', logout: '登出', banned: '封禁', pending_review: '待审核', in_review: '审核中', muted: '禁言', appealing: '申诉中', abnormal: '异常' }[status] || status || '-')
+const webAccountStatusLabel = status => ({ online: '在线', logging: '登录中', offline: '离线', muted: '禁言', unlinked: '解绑', banned: '封禁' }[status] || '离线')
+const webAccountStatusType = status => ({ online: 'success', logging: 'warning', offline: 'info', muted: 'warning', unlinked: 'info', banned: 'danger' }[status] || 'info')
 const wsStatusTooltip = row => {
   const status = String(row?.wsStatus || '').trim().toLowerCase()
   const timeMap = {
