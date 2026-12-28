@@ -154,6 +154,28 @@
       <template #footer><el-button @click="contactsVisible = false">取消</el-button><el-button type="primary" :loading="contactsLoading" @click="syncContacts">同步</el-button></template>
     </el-dialog>
 
+    <el-dialog v-model="webLinkVisible" :title="webLinkTitle" width="560px" :close-on-click-modal="false" :close-on-press-escape="false" :show-close="false">
+      <div class="web-link-status">
+        <div class="web-link-countdown" :class="{ expired: webLinkState === 'timeout' }">{{ formatWebLinkCountdown(webLinkRemaining) }}</div>
+        <div class="web-link-meta"><span>设备：{{ webLinkDevice?.serialNumber || '-' }}</span><span>WS 号码：{{ webLinkDevice?.wsNumber || '-' }}</span></div>
+        <div class="web-link-state">{{ webLinkStatusText }}</div>
+      </div>
+      <div v-if="webLinkMode === 'code' && webLinkCode" class="web-link-code">
+        <span>配对码</span><b>{{ webLinkCode }}</b>
+        <el-button link type="primary" @click="copyToClipboard(webLinkCode, '已复制配对码')"><el-icon><DocumentCopy /></el-icon></el-button>
+      </div>
+      <div class="web-link-log-title">事件日志</div>
+      <div class="web-link-events">
+        <div v-for="(item, index) in webLinkEvents" :key="index" class="web-link-event" :class="item.type">
+          <span class="time">{{ item.time }}</span><span class="message">{{ item.message }}</span>
+        </div>
+      </div>
+      <template #footer>
+        <el-button v-if="webLinkRunning" type="danger" plain :loading="webLinkCancelling" @click="cancelWebLink">取消登录</el-button>
+        <el-button v-else @click="disposeWebLinkDialog">关闭</el-button>
+      </template>
+    </el-dialog>
+
     <el-dialog v-model="detailVisible" title="注册详情" width="1100px"><el-table :data="details" v-loading="detailLoading"><el-table-column prop="id" label="ID" min-width="220" show-overflow-tooltip sortable /><el-table-column prop="deviceSerial" label="设备序列号" min-width="180" sortable /><el-table-column prop="number" label="号码" min-width="150" sortable /><el-table-column prop="otp" label="OTP" min-width="100" sortable /><el-table-column prop="otpTime" label="OTP时间" min-width="170" sortable /><el-table-column prop="currentStep" label="当前步骤" min-width="110" sortable /><el-table-column prop="errorMessage" label="错误描述" min-width="180" sortable /><el-table-column prop="status" label="状态" min-width="100" sortable><template #default="{ row }"><el-tag>{{ detailLabel(row.status) }}</el-tag></template></el-table-column></el-table></el-dialog>
     <el-dialog v-model="wsExceptionsVisible" title="WS 异常记录" width="540px">
       <p>{{ wsExceptionDevice?.wsNumber || wsExceptionDevice?.serialNumber }}</p>
@@ -222,6 +244,7 @@ const matchVisible = ref(false); const matchLoading = ref(false); const matchDev
 const collapsedProviders = ref(new Set())
 const messageVisible = ref(false); const messageLoading = ref(false); const messageReceiptCountdown = ref(0); const messageWaitCancelled = ref(false); const messageDevice = ref(null); const messageForm = reactive({ receiverNumber: '', content: '' })
 const contactsVisible = ref(false); const contactsLoading = ref(false); const contactsDevice = ref(null); const contactsForm = reactive({ numbers: '' })
+const webLinkVisible = ref(false); const webLinkMode = ref('code'); const webLinkDevice = ref(null); const webLinkCode = ref(''); const webLinkEvents = ref([]); const webLinkRunning = ref(false); const webLinkCancelling = ref(false); const webLinkState = ref('loading'); const webLinkRemaining = ref(0); let webLinkExpireAt = 0; let webLinkTimer; let webLinkPollTimer; let webLinkPolling = false
 const deviceFilters = reactive({ serialNumber: '', containerNumber: '', country: '', wsNumber: '', wsStatus: '', deviceStatus: '', agentStatus: '', webStatus: '', environmentStatus: '', matchCount: '' })
 const deviceColumns = ref([
   { key: 'selection', label: '选择', visible: true },
@@ -448,24 +471,124 @@ const togglePower = async row => { try { await api.put(`/devices/${row.id}/power
 const canSendMessage = row => Boolean(row.wsNumber && normalizeRuntimeStatus(row.deviceStatus) === 'online' && normalizeRuntimeStatus(row.agentStatus) === 'online')
 const canWebLink = row => Boolean(normalizeRuntimeStatus(row.deviceStatus) === 'online' && row.environmentStatus === 'valid' && ['normal', 'registered'].includes(row.wsStatus) && row.wsNumber && row.webStatus !== 'linked')
 const webLinkDisabledReason = row => { if (normalizeRuntimeStatus(row.deviceStatus) !== 'online') return '设备必须处于开机状态'; if (row.environmentStatus !== 'valid') return '环境检测有效后才能网页登录'; if (!['normal', 'registered'].includes(row.wsStatus) || !row.wsNumber) return 'WS 状态必须为正常且已有 WS 号码'; return '' }
-const webLink = async row => {
-  if (!canWebLink(row)) { ElMessage.warning(webLinkDisabledReason(row)); return }
-  try {
-    await ElMessageBox.confirm(`确定为设备 ${row.serialNumber}（WS ${row.wsNumber}）发起匹配码登录吗？需要设备保持开机、环境有效且 WS 状态正常。`, '匹配码登录', { type: 'info', confirmButtonText: '开始登录', cancelButtonText: '取消' })
-    const res = await api.post(`/devices/${encodeURIComponent(row.id)}/web-link`)
-    if (res.data?.pairingCode) ElMessage.success(`配对码已生成并下发：${res.data.pairingCode}`)
-    else ElMessage.success('匹配码登录命令已下发，等待协议服成功回执')
-    await fetchDevices()
-  } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '匹配码登录失败') }
+const webLinkTitle = computed(() => webLinkMode.value === 'qr' ? '二维码登录' : '匹配码登录')
+const webLinkStatusText = computed(() => ({
+  loading: webLinkMode.value === 'qr' ? '正在请求二维码...' : '正在请求匹配码...',
+  waiting: webLinkMode.value === 'qr' ? '等待云手机扫码登录' : '等待云手机输入配对码',
+  success: '网页关联成功',
+  timeout: '登录请求已超时',
+  cancelled: '已手动取消登录',
+  error: '登录请求失败',
+}[webLinkState.value] || ''))
+const formatWebLinkCountdown = seconds => {
+  if (seconds === null || seconds === undefined) return '--:--'
+  const total = Math.max(0, Math.floor(seconds))
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
 }
-const webLinkQR = async row => {
+const webLinkEventTime = () => { const now = new Date(); return [now.getHours(), now.getMinutes(), now.getSeconds()].map(value => String(value).padStart(2, '0')).join(':') }
+const addWebLinkEvent = (message, type = 'info') => { webLinkEvents.value.push({ time: webLinkEventTime(), message, type }) }
+const clearWebLinkTimers = () => {
+  if (webLinkTimer) { window.clearInterval(webLinkTimer); webLinkTimer = null }
+  if (webLinkPollTimer) { window.clearInterval(webLinkPollTimer); webLinkPollTimer = null }
+  webLinkPolling = false
+}
+const disposeWebLinkDialog = () => { clearWebLinkTimers(); webLinkVisible.value = false }
+const startWebLinkTimers = () => {
+  clearWebLinkTimers()
+  const updateRemaining = () => { webLinkRemaining.value = Math.max(0, Math.ceil((webLinkExpireAt - Date.now()) / 1000)) }
+  updateRemaining()
+  webLinkTimer = window.setInterval(() => {
+    updateRemaining()
+    if (webLinkRemaining.value > 0 || !webLinkRunning.value) return
+    webLinkRunning.value = false
+    webLinkState.value = 'timeout'
+    addWebLinkEvent('2 分钟已到，登录请求超时', 'warning')
+    clearWebLinkTimers()
+    const deviceID = webLinkDevice.value?.id
+    if (deviceID) api.post(`/devices/${encodeURIComponent(deviceID)}/web-link/cancel`).catch(() => {})
+    fetchDevices(true)
+  }, 500)
+  webLinkPollTimer = window.setInterval(async () => {
+    if (webLinkPolling || !webLinkRunning.value || !webLinkDevice.value) return
+    webLinkPolling = true
+    try {
+      const res = await api.get('/devices/list', { params: { serialNumber: webLinkDevice.value.serialNumber, page: 1, page_size: 1 } })
+      const device = res.data?.data?.[0]
+      if (device?.webStatus === 'linked') {
+        webLinkRunning.value = false
+        webLinkState.value = 'success'
+        webLinkRemaining.value = 0
+        addWebLinkEvent('检测到网页已关联，登录成功', 'success')
+        clearWebLinkTimers()
+        ElMessage.success('网页关联成功')
+        await fetchDevices(true)
+      }
+    } catch (e) {
+      // 状态轮询失败不打断登录流程，下一轮继续。
+    } finally { webLinkPolling = false }
+  }, 2000)
+}
+const openWebLink = async (mode, row) => {
   if (!canWebLink(row)) { ElMessage.warning(webLinkDisabledReason(row)); return }
+  clearWebLinkTimers()
+  webLinkMode.value = mode
+  webLinkDevice.value = row
+  webLinkCode.value = ''
+  webLinkEvents.value = []
+  webLinkRunning.value = false
+  webLinkCancelling.value = false
+  webLinkExpireAt = 0
+  webLinkRemaining.value = null
+  webLinkState.value = 'loading'
+  webLinkVisible.value = true
+  addWebLinkEvent(mode === 'qr' ? '开始请求二维码' : '开始请求匹配码')
   try {
-    await ElMessageBox.confirm(`确定为设备 ${row.serialNumber}（WS ${row.wsNumber}）发起二维码登录吗？二维码内容将下发到云手机。`, '二维码登录', { type: 'info', confirmButtonText: '开始登录', cancelButtonText: '取消' })
-    const res = await api.post(`/devices/${encodeURIComponent(row.id)}/web-link/qr`)
-    ElMessage.success(`二维码内容已下发到云手机，WS 号码：${res.data?.wsNumber || row.wsNumber}`)
-    await fetchDevices()
-  } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '二维码登录失败') }
+    const res = mode === 'qr'
+      ? await api.post(`/devices/${encodeURIComponent(row.id)}/web-link/qr`)
+      : await api.post(`/devices/${encodeURIComponent(row.id)}/web-link`)
+    webLinkExpireAt = Date.now() + 2 * 60 * 1000
+    if (mode === 'qr') {
+      addWebLinkEvent('二维码内容已下发到云手机，请在云手机中扫码', 'info')
+    } else {
+      webLinkCode.value = res.data?.pairingCode || ''
+      if (webLinkCode.value) addWebLinkEvent(`配对码已生成：${webLinkCode.value}`, 'success')
+      addWebLinkEvent('配对码已下发到云手机，请在云手机中输入', 'info')
+    }
+    webLinkRunning.value = true
+    webLinkState.value = 'waiting'
+    addWebLinkEvent('等待云手机完成登录，2 分钟内有效', 'info')
+    startWebLinkTimers()
+    await fetchDevices(true)
+  } catch (e) {
+    webLinkRunning.value = false
+    webLinkState.value = 'error'
+    webLinkRemaining.value = null
+    const message = getErrorMessage(e, mode === 'qr' ? '二维码登录失败' : '匹配码登录失败')
+    addWebLinkEvent(`请求失败：${message}`, 'error')
+    ElMessage.error(message)
+  }
+}
+const webLink = row => openWebLink('code', row)
+const webLinkQR = row => openWebLink('qr', row)
+const cancelWebLink = async () => {
+  if (!webLinkDevice.value || webLinkCancelling.value) return
+  webLinkCancelling.value = true
+  try {
+    await api.post(`/devices/${encodeURIComponent(webLinkDevice.value.id)}/web-link/cancel`)
+    webLinkRunning.value = false
+    webLinkState.value = 'cancelled'
+    webLinkRemaining.value = 0
+    addWebLinkEvent('已手动取消登录', 'warning')
+    clearWebLinkTimers()
+    ElMessage.info('已取消登录')
+    await fetchDevices(true)
+  } catch (e) {
+    const message = getErrorMessage(e, '取消登录失败')
+    addWebLinkEvent(`取消失败：${message}`, 'error')
+    ElMessage.error(message)
+  } finally {
+    webLinkCancelling.value = false
+  }
 }
 const canDeleteDevice = row => ['banned', 'unregistered', 'logout'].includes(row.wsStatus)
 const selectedScreenDevices = computed(() => selectedDevices.value.filter(row => normalizeRuntimeStatus(row.deviceStatus) === 'online'))
@@ -587,13 +710,35 @@ onMounted(async () => {
     try { await Promise.all([fetchDevices(true), fetchContainers(true)]) } finally { silentRefreshing.value = false }
   }, 5000)
 })
-onBeforeUnmount(() => { if (silentRefreshTimer) window.clearInterval(silentRefreshTimer); if (countdownTimer) window.clearInterval(countdownTimer) })
+onBeforeUnmount(() => { if (silentRefreshTimer) window.clearInterval(silentRefreshTimer); if (countdownTimer) window.clearInterval(countdownTimer); clearWebLinkTimers() })
 </script>
 
 <style scoped>
 .group-item > b { margin-left:auto; }
 .device-table-toolbar { display:flex; align-items:center; justify-content:space-between; min-height:32px; margin-bottom:10px; color:var(--ink,#303133); font-size:14px; font-weight:600; }
 .device-table-toolbar-actions { display:flex; align-items:center; gap:10px; }
+.web-link-status { display:flex; flex-direction:column; gap:8px; margin-bottom:14px; padding:14px 16px; border:1px solid #e4e9f2; border-radius:10px; background:#f7f9fc; }
+.web-link-countdown { color:#409eff; font-size:30px; font-weight:700; line-height:1; letter-spacing:1px; font-variant-numeric:tabular-nums; }
+.web-link-countdown.expired { color:#f56c6c; }
+.web-link-meta { display:flex; flex-wrap:wrap; gap:16px; color:#606266; font-size:13px; }
+.web-link-state { color:#303133; font-size:13px; font-weight:600; }
+.web-link-code { display:flex; align-items:center; gap:8px; margin-bottom:14px; padding:10px 14px; border:1px solid #d9e7ff; border-radius:8px; background:#ecf5ff; }
+.web-link-code span { color:#606266; font-size:12px; }
+.web-link-code b { color:#409eff; font-size:20px; letter-spacing:2px; font-variant-numeric:tabular-nums; }
+.web-link-log-title { margin-bottom:8px; color:#4d5b74; font-size:13px; font-weight:600; }
+.web-link-events { max-height:220px; overflow-y:auto; padding:8px 12px; border:1px solid #e4e9f2; border-radius:8px; background:#fafbfc; }
+.web-link-event { display:flex; gap:10px; padding:5px 0; color:#606266; font-size:12px; line-height:1.5; }
+.web-link-event .time { flex:0 0 auto; color:#9aa2af; font-variant-numeric:tabular-nums; }
+.web-link-event .message { min-width:0; word-break:break-word; }
+.web-link-event.success .message { color:#67c23a; }
+.web-link-event.warning .message { color:#e6a23c; }
+.web-link-event.error .message { color:#f56c6c; }
+:global(.dark) .web-link-status { border-color:#353a45; background:#242933; }
+:global(.dark) .web-link-meta { color:#c7ccd6; }
+:global(.dark) .web-link-state { color:#e5e7eb; }
+:global(.dark) .web-link-code { border-color:#3b4b6b; background:#202a43; }
+:global(.dark) .web-link-events { border-color:#353a45; background:#20242c; }
+:global(.dark) .web-link-event { color:#c7ccd6; }
 .devices-page { min-height:100%; }.page-card { margin-bottom:16px; }.page-toolbar { display:flex; align-items:center; justify-content:space-between; gap:20px; }.page-toolbar h3 { margin:0 0 6px; font-size:18px; }.page-toolbar p { margin:0; color:var(--muted,#9aa2af); font-size:13px; }.provider-status-item { display:inline-flex; align-items:center; gap:4px; margin-left:8px; }.toolbar-actions { display:flex; gap:10px; }.page-tabs { margin-top:12px; }.management-split { display:flex; min-height:520px; }.group-panel { width:220px; flex:0 0 220px; border-right:1px solid var(--line,#e8ebf0); padding-right:14px; }.group-panel-title { display:flex; align-items:center; justify-content:space-between; padding:8px 10px 16px; font-weight:600; color:var(--ink,#303133); }.group-panel-title small { color:var(--muted,#9aa2af); font-size:11px; font-weight:400; }.provider-group { margin-bottom:12px; }.provider-title { display:flex; align-items:center; justify-content:space-between; padding:8px 10px 5px; color:#687083; font-size:12px; font-weight:600; }.provider-title span { display:flex; align-items:center; gap:6px; }.provider-title .el-icon { color:#4f6ff2; }.provider-title b { color:#9aa2af; font-size:11px; }.group-item { width:100%; border:0; background:transparent; display:flex; justify-content:space-between; align-items:center; padding:14px 12px; margin-bottom:6px; border-radius:9px; color:var(--ink,#303133); cursor:pointer; text-align:left; }.group-item-main { display:flex; align-items:center; gap:10px; min-width:0; }.group-item-main strong { display:block; line-height:20px; }.container-capacity { display:block; margin-top:5px; color:var(--muted,#687083); font-size:11px; font-weight:400; white-space:nowrap; }.container-capacity b { margin-left:8px; color:var(--muted,#687083); font-weight:600; }.provider-heartbeat-time { margin-top:2px; color:var(--muted,#9aa2af); font-size:11px; line-height:1.2; }.receipt-countdown { margin: 4px 0 0 90px; color: var(--primary,#409eff); font-size: 13px; }.group-item-side { display:flex; align-items:center; gap:7px; margin-left:8px; }.group-item-side .el-button { padding:3px; }.group-item:hover,.group-item.active { background:var(--primary-light,#ecf5ff); color:#409eff; }.management-main { flex:1; min-width:0; padding-left:18px; }.filters { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:18px; }.filters .el-input { width:180px; }.filters .el-select { width:150px; }.pager { display:flex; justify-content:flex-end; margin-top:18px; }.form-tip { margin-top:6px; color:var(--muted,#9aa2af); font-size:12px; }:global(.dark) .group-panel { border-right-color:#353a45; }:global(.dark) .group-item { color:#e5e7eb; }:global(.dark) .group-item:hover { background:#2a303a; color:#ffffff; }:global(.dark) .group-item.active { background:#dbe8ff; color:#245dcc; }:global(.dark) .group-item.active .container-capacity { color:#4b6fb8; }:global(.dark) .group-panel-title { color:#f3f4f6; }:global(.dark) .provider-title { color:#aeb8c7; }@media(max-width:900px){.page-toolbar{align-items:flex-start;flex-direction:column}.toolbar-actions{width:100%;flex-wrap:wrap}.filters .el-input,.filters .el-select{width:100%}.management-split{display:block}.group-panel{width:auto;border-right:0;border-bottom:1px solid var(--line,#e8ebf0);padding:0 0 12px;margin-bottom:16px}.management-main{padding-left:0}}
  .copy-cell { display:flex; align-items:center; gap:4px; white-space:nowrap; }
  .mute-end-time { display:inline-flex; flex-direction:column; line-height:1.35; }
