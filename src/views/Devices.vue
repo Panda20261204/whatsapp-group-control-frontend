@@ -164,6 +164,10 @@
         <span>配对码</span><b>{{ webLinkCode }}</b>
         <el-button link type="primary" @click="copyToClipboard(webLinkCode, '已复制配对码')"><el-icon><DocumentCopy /></el-icon></el-button>
       </div>
+      <div v-if="webLinkMode === 'qr' && webLinkQRCode" class="web-link-qr">
+        <img :src="`https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(webLinkQRCode)}`" alt="WhatsApp 登录二维码" />
+        <div class="qr-tip">请使用手机 WhatsApp 扫描二维码完成登录</div>
+      </div>
       <div class="web-link-log-title">事件日志</div>
       <div class="web-link-events">
         <div v-for="(item, index) in webLinkEvents" :key="index" class="web-link-event" :class="item.type">
@@ -244,7 +248,7 @@ const matchVisible = ref(false); const matchLoading = ref(false); const matchDev
 const collapsedProviders = ref(new Set())
 const messageVisible = ref(false); const messageLoading = ref(false); const messageReceiptCountdown = ref(0); const messageWaitCancelled = ref(false); const messageDevice = ref(null); const messageForm = reactive({ receiverNumber: '', content: '' })
 const contactsVisible = ref(false); const contactsLoading = ref(false); const contactsDevice = ref(null); const contactsForm = reactive({ numbers: '' })
-const webLinkVisible = ref(false); const webLinkMode = ref('code'); const webLinkDevice = ref(null); const webLinkCode = ref(''); const webLinkEvents = ref([]); const webLinkRunning = ref(false); const webLinkCancelling = ref(false); const webLinkState = ref('loading'); const webLinkRemaining = ref(0); let webLinkExpireAt = 0; let webLinkTimer; let webLinkPollTimer; let webLinkPolling = false
+const webLinkVisible = ref(false); const webLinkMode = ref('code'); const webLinkDevice = ref(null); const webLinkCode = ref(''); const webLinkQRCode = ref(''); const webLinkEvents = ref([]); const webLinkRunning = ref(false); const webLinkCancelling = ref(false); const webLinkState = ref('loading'); const webLinkRemaining = ref(0); let webLinkExpireAt = 0; let webLinkTimer; let webLinkPollTimer; let webLinkPolling = false
 const deviceFilters = reactive({ serialNumber: '', containerNumber: '', country: '', wsNumber: '', wsStatus: '', deviceStatus: '', agentStatus: '', webStatus: '', environmentStatus: '', matchCount: '' })
 const deviceColumns = ref([
   { key: 'selection', label: '选择', visible: true },
@@ -534,6 +538,7 @@ const openWebLink = async (mode, row) => {
   webLinkMode.value = mode
   webLinkDevice.value = row
   webLinkCode.value = ''
+  webLinkQRCode.value = ''
   webLinkEvents.value = []
   webLinkRunning.value = false
   webLinkCancelling.value = false
@@ -548,7 +553,8 @@ const openWebLink = async (mode, row) => {
       : await api.post(`/devices/${encodeURIComponent(row.id)}/web-link`)
     webLinkExpireAt = Date.now() + 2 * 60 * 1000
     if (mode === 'qr') {
-      addWebLinkEvent('二维码内容已下发到云手机，请在云手机中扫码', 'info')
+      webLinkQRCode.value = res.data?.qrCode || ''
+      addWebLinkEvent('二维码已生成并下发到云手机，请在云手机或此处扫码', 'info')
     } else {
       webLinkCode.value = res.data?.pairingCode || ''
       if (webLinkCode.value) addWebLinkEvent(`配对码已生成：${webLinkCode.value}`, 'success')
@@ -725,6 +731,9 @@ onBeforeUnmount(() => { if (silentRefreshTimer) window.clearInterval(silentRefre
 .web-link-code { display:flex; align-items:center; gap:8px; margin-bottom:14px; padding:10px 14px; border:1px solid #d9e7ff; border-radius:8px; background:#ecf5ff; }
 .web-link-code span { color:#606266; font-size:12px; }
 .web-link-code b { color:#409eff; font-size:20px; letter-spacing:2px; font-variant-numeric:tabular-nums; }
+.web-link-qr { display:flex; flex-direction:column; align-items:center; gap:8px; margin-bottom:14px; padding:14px; border:1px solid #e4e9f2; border-radius:10px; background:#fff; }
+.web-link-qr img { width:220px; height:220px; object-fit:contain; }
+.web-link-qr .qr-tip { color:#606266; font-size:12px; }
 .web-link-log-title { margin-bottom:8px; color:#4d5b74; font-size:13px; font-weight:600; }
 .web-link-events { max-height:220px; overflow-y:auto; padding:8px 12px; border:1px solid #e4e9f2; border-radius:8px; background:#fafbfc; }
 .web-link-event { display:flex; gap:10px; padding:5px 0; color:#606266; font-size:12px; line-height:1.5; }
@@ -737,6 +746,8 @@ onBeforeUnmount(() => { if (silentRefreshTimer) window.clearInterval(silentRefre
 :global(.dark) .web-link-meta { color:#c7ccd6; }
 :global(.dark) .web-link-state { color:#e5e7eb; }
 :global(.dark) .web-link-code { border-color:#3b4b6b; background:#202a43; }
+:global(.dark) .web-link-qr { border-color:#353a45; background:#fff; }
+:global(.dark) .web-link-qr .qr-tip { color:#c7ccd6; }
 :global(.dark) .web-link-events { border-color:#353a45; background:#20242c; }
 :global(.dark) .web-link-event { color:#c7ccd6; }
 .devices-page { min-height:100%; }.page-card { margin-bottom:16px; }.page-toolbar { display:flex; align-items:center; justify-content:space-between; gap:20px; }.page-toolbar h3 { margin:0 0 6px; font-size:18px; }.page-toolbar p { margin:0; color:var(--muted,#9aa2af); font-size:13px; }.provider-status-item { display:inline-flex; align-items:center; gap:4px; margin-left:8px; }.toolbar-actions { display:flex; gap:10px; }.page-tabs { margin-top:12px; }.management-split { display:flex; min-height:520px; }.group-panel { width:220px; flex:0 0 220px; border-right:1px solid var(--line,#e8ebf0); padding-right:14px; }.group-panel-title { display:flex; align-items:center; justify-content:space-between; padding:8px 10px 16px; font-weight:600; color:var(--ink,#303133); }.group-panel-title small { color:var(--muted,#9aa2af); font-size:11px; font-weight:400; }.provider-group { margin-bottom:12px; }.provider-title { display:flex; align-items:center; justify-content:space-between; padding:8px 10px 5px; color:#687083; font-size:12px; font-weight:600; }.provider-title span { display:flex; align-items:center; gap:6px; }.provider-title .el-icon { color:#4f6ff2; }.provider-title b { color:#9aa2af; font-size:11px; }.group-item { width:100%; border:0; background:transparent; display:flex; justify-content:space-between; align-items:center; padding:14px 12px; margin-bottom:6px; border-radius:9px; color:var(--ink,#303133); cursor:pointer; text-align:left; }.group-item-main { display:flex; align-items:center; gap:10px; min-width:0; }.group-item-main strong { display:block; line-height:20px; }.container-capacity { display:block; margin-top:5px; color:var(--muted,#687083); font-size:11px; font-weight:400; white-space:nowrap; }.container-capacity b { margin-left:8px; color:var(--muted,#687083); font-weight:600; }.provider-heartbeat-time { margin-top:2px; color:var(--muted,#9aa2af); font-size:11px; line-height:1.2; }.receipt-countdown { margin: 4px 0 0 90px; color: var(--primary,#409eff); font-size: 13px; }.group-item-side { display:flex; align-items:center; gap:7px; margin-left:8px; }.group-item-side .el-button { padding:3px; }.group-item:hover,.group-item.active { background:var(--primary-light,#ecf5ff); color:#409eff; }.management-main { flex:1; min-width:0; padding-left:18px; }.filters { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:18px; }.filters .el-input { width:180px; }.filters .el-select { width:150px; }.pager { display:flex; justify-content:flex-end; margin-top:18px; }.form-tip { margin-top:6px; color:var(--muted,#9aa2af); font-size:12px; }:global(.dark) .group-panel { border-right-color:#353a45; }:global(.dark) .group-item { color:#e5e7eb; }:global(.dark) .group-item:hover { background:#2a303a; color:#ffffff; }:global(.dark) .group-item.active { background:#dbe8ff; color:#245dcc; }:global(.dark) .group-item.active .container-capacity { color:#4b6fb8; }:global(.dark) .group-panel-title { color:#f3f4f6; }:global(.dark) .provider-title { color:#aeb8c7; }@media(max-width:900px){.page-toolbar{align-items:flex-start;flex-direction:column}.toolbar-actions{width:100%;flex-wrap:wrap}.filters .el-input,.filters .el-select{width:100%}.management-split{display:block}.group-panel{width:auto;border-right:0;border-bottom:1px solid var(--line,#e8ebf0);padding:0 0 12px;margin-bottom:16px}.management-main{padding-left:0}}
