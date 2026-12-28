@@ -65,8 +65,8 @@ import api from '@/api'
 const router = useRouter()
 const loading = ref(false)
 const stats = ref({ total: 0, byCountry: [], byRegistrationDate: [] })
-const wsStatStatuses = ['unregistered', 'registering', 'birthday_select', 'parental_link', 'normal', 'logout', 'banned', 'muted', 'appealing', 'abnormal']
-const wsStatusLabel = status => ({ unregistered: '未注册', registering: '注册中', birthday_select: '选择生日', parental_link: '家长关联', normal: '正常', registered: '正常', logout: '登出', banned: '封禁', muted: '禁言', appealing: '申诉中', abnormal: '异常' }[status] || status || '-')
+const wsStatStatuses = ['unregistered', 'registering', 'birthday_select', 'parental_link', 'normal', 'logout', 'banned', 'pending_review', 'in_review', 'muted', 'appealing', 'abnormal']
+const wsStatusLabel = status => ({ unregistered: '未注册', registering: '注册中', birthday_select: '选择生日', parental_link: '家长关联', normal: '正常', registered: '正常', logout: '登出', banned: '封禁', pending_review: '待审核', in_review: '审核中', muted: '禁言', appealing: '申诉中', abnormal: '异常' }[status] || status || '-')
 const overallStatusCounts = computed(() => {
   const counts = {}
   for (const status of wsStatStatuses) counts[status] = 0
@@ -126,6 +126,8 @@ onBeforeUnmount(() => {
 .device-stat-count.is-logout,
 .device-stat-count.is-muted { color:#e6a23c; }
 .device-stat-count.is-banned,
+.device-stat-count.is-pending_review,
+.device-stat-count.is-in_review,
 .device-stat-count.is-abnormal { color:#f56c6c; }
 .device-stat-count.is-appealing { color:#7c3aed; }
 .device-stat-count.is-zero { color:#c0c4cc !important; font-weight:400; }
@@ -134,6 +136,8 @@ onBeforeUnmount(() => {
 .status-chip.is-birthday_select b { color:#d97706; }
 .status-chip.is-parental_link b { color:#0ea5e9; }
 .status-chip.is-banned b,
+.status-chip.is-pending_review b,
+.status-chip.is-in_review b,
 .status-chip.is-abnormal b { color:#f56c6c; }
 .status-chip.is-logout b,
 .status-chip.is-muted b { color:#e6a23c; }

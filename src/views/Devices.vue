@@ -39,7 +39,7 @@
             </el-select>
             <el-input v-model="deviceFilters.matchCount" type="number" min="0" step="1" placeholder="互聊搭档数量" clearable @keyup.enter="queryDevices" />
             <el-select v-model="deviceFilters.wsStatus" placeholder="WS状态" clearable>
-              <el-option label="未注册" value="unregistered" /><el-option label="注册中" value="registering" /><el-option label="选择生日" value="birthday_select" /><el-option label="家长关联" value="parental_link" /><el-option label="正常" value="normal" /><el-option label="登出" value="logout" /><el-option label="封禁" value="banned" /><el-option label="禁言" value="muted" /><el-option label="申诉中" value="appealing" /><el-option label="异常" value="abnormal" />
+              <el-option label="未注册" value="unregistered" /><el-option label="注册中" value="registering" /><el-option label="选择生日" value="birthday_select" /><el-option label="家长关联" value="parental_link" /><el-option label="正常" value="normal" /><el-option label="登出" value="logout" /><el-option label="封禁" value="banned" /><el-option label="待审核" value="pending_review" /><el-option label="审核中" value="in_review" /><el-option label="禁言" value="muted" /><el-option label="申诉中" value="appealing" /><el-option label="异常" value="abnormal" />
             </el-select>
             <el-select v-model="deviceFilters.deviceStatus" placeholder="设备状态" clearable>
               <el-option label="已开机" value="online" /><el-option label="已关机" value="offline" />
@@ -58,7 +58,7 @@
               <el-button type="danger">批量删除<el-icon class="el-icon--right"><ArrowDown /></el-icon></el-button>
               <template #dropdown>
                 <el-dropdown-menu>
-                  <el-dropdown-item command="banned">删除全部封禁设备</el-dropdown-item>
+                  <el-dropdown-item command="banned">删除全部封禁/待审核/审核中设备</el-dropdown-item>
                   <el-dropdown-item command="invalid-environment">删除全部无效环境设备</el-dropdown-item>
                 </el-dropdown-menu>
               </template>
@@ -285,7 +285,7 @@ const mergeWSStatusCounts = (total, counts) => {
   return merged
 }
 const formatWSStatusCounts = counts => {
-  const labels = { unregistered: '未注册', registering: '注册中', birthday_select: '选择生日', parental_link: '家长关联', normal: '正常', registered: '正常', logout: '登出', banned: '封禁', muted: '禁言', appealing: '申诉中', abnormal: '异常' }
+  const labels = { unregistered: '未注册', registering: '注册中', birthday_select: '选择生日', parental_link: '家长关联', normal: '正常', registered: '正常', logout: '登出', banned: '封禁', pending_review: '待审核', in_review: '审核中', muted: '禁言', appealing: '申诉中', abnormal: '异常' }
   const grouped = {}
   for (const [status, count] of Object.entries(counts)) {
     const label = Object.hasOwn(labels, status) ? labels[status] : '未知'
@@ -382,13 +382,15 @@ const environmentStatusType = status => ({ not_started: 'info', checking: 'warni
 const normalizeRuntimeStatus = status => String(status || '').trim().toLowerCase()
 const deviceStatusLabel = status => ({ online: '已开机', offline: '已关机', starting: '开机中', stopping: '关机中' }[normalizeRuntimeStatus(status)] || '未知')
 const agentStatusLabel = status => ({ online: '在线', offline: '离线' }[normalizeRuntimeStatus(status)] || '未知')
-const wsStatusLabel = status => ({ unregistered: '未注册', registering: '注册中', birthday_select: '选择生日', parental_link: '家长关联', normal: '正常', registered: '正常', logout: '登出', banned: '封禁', muted: '禁言', appealing: '申诉中', abnormal: '异常' }[status] || status || '-')
+const wsStatusLabel = status => ({ unregistered: '未注册', registering: '注册中', birthday_select: '选择生日', parental_link: '家长关联', normal: '正常', registered: '正常', logout: '登出', banned: '封禁', pending_review: '待审核', in_review: '审核中', muted: '禁言', appealing: '申诉中', abnormal: '异常' }[status] || status || '-')
 const wsStatusTooltip = row => {
   const status = String(row?.wsStatus || '').trim().toLowerCase()
   const timeMap = {
     logout: { label: '登出时间', value: row?.logoutAt },
     logged_out: { label: '登出时间', value: row?.logoutAt },
     banned: { label: '封禁时间', value: row?.bannedAt },
+    pending_review: { label: '封禁时间', value: row?.bannedAt },
+    in_review: { label: '封禁时间', value: row?.bannedAt },
     muted: { label: '禁言时间', value: row?.mutedAt }
   }
   const info = timeMap[status]
@@ -418,7 +420,7 @@ const openWSExceptions = async row => {
   }
 }
 const matchWSStatusType = status => ({
-  normal: 'success', registered: 'success', registering: 'primary', birthday_select: 'primary', parental_link: 'primary', banned: 'danger',
+  normal: 'success', registered: 'success', registering: 'primary', birthday_select: 'primary', parental_link: 'primary', banned: 'danger', pending_review: 'danger', in_review: 'danger',
   muted: 'warning', appealing: 'warning', logout: 'warning', abnormal: 'danger'
 }[status] || 'info')
 const deviceRowClassName = ({ row }) => `ws-row-${row?.wsStatus || 'unknown'}`
@@ -596,7 +598,7 @@ const cancelWebLink = async () => {
     webLinkCancelling.value = false
   }
 }
-const canDeleteDevice = row => ['banned', 'unregistered', 'logout'].includes(row.wsStatus)
+const canDeleteDevice = row => ['banned', 'pending_review', 'in_review', 'unregistered', 'logout'].includes(row.wsStatus)
 const selectedScreenDevices = computed(() => selectedDevices.value.filter(row => normalizeRuntimeStatus(row.deviceStatus) === 'online'))
 const screenWindows = new Map()
 const openScreenWindow = row => {
@@ -684,7 +686,7 @@ const appealDevice = async row => {
   } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '申诉云手机失败') }
 }
 const deleteDevice = async row => {
-  if (!canDeleteDevice(row)) { ElMessage.warning('仅封禁、未注册或登出设备可以删除'); return }
+  if (!canDeleteDevice(row)) { ElMessage.warning('仅封禁、待审核、审核中、未注册或登出设备可以删除'); return }
   try {
     await ElMessageBox.confirm(`确定向云手机下发删除设备 ${row.serialNumber} 的命令吗？删除结果将由云手机异步回传。`, '删除云手机', { type: 'warning', confirmButtonText: '下发删除', cancelButtonText: '取消' })
     await api.delete(`/devices/${encodeURIComponent(row.id)}`)
@@ -700,7 +702,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const cancelMessageWait = () => { messageWaitCancelled.value = true; messageReceiptCountdown.value = 0; ElMessage.info('已取消等待回执，消息仍可能在云手机侧继续处理') }
 const waitForMessageReceipt = async messageId => { for (let i = 0; i < 120; i += 1) { if (messageWaitCancelled.value) return { status: 'cancelled' }; messageReceiptCountdown.value = Math.max(0, 60 - Math.floor(i / 2)); try { const res = await api.get(`/devices/messages/${encodeURIComponent(messageId)}/status`); const receipt = res.data || {}; if (receipt.status === 'sent' || receipt.status === 'failed') return receipt } catch (e) { if (e?.response?.status !== 404) throw e } await sleep(500) } messageReceiptCountdown.value = 0; return { status: 'timeout' } }
 const sendMessage = async () => { if (!messageDevice.value || !messageForm.receiverNumber.trim() || !messageForm.content.trim()) { ElMessage.warning('请输入接收号码和消息内容'); return } messageWaitCancelled.value = false; messageLoading.value = true; messageReceiptCountdown.value = 60; try { const res = await api.post(`/devices/${messageDevice.value.id}/message`, { receiverNumber: messageForm.receiverNumber.trim(), content: messageForm.content.trim() }); const messageId = res.data?.messageId; if (!messageId) throw new Error('未获取到消息 ID'); const receipt = await waitForMessageReceipt(messageId); if (receipt.status === 'sent') await ElMessageBox.alert('云手机已确认消息发送成功。', '消息发送结果', { type: 'success', confirmButtonText: '确定' }); else if (receipt.status === 'failed') await ElMessageBox.alert(receipt.errorMessage || receipt.errorCode || '云手机发送失败', '消息发送结果', { type: 'error', confirmButtonText: '确定' }); else if (receipt.status === 'timeout') await ElMessageBox.alert('消息已下发，但 60 秒内未收到云手机回执，请稍后查看设备状态。', '消息发送结果', { type: 'warning', confirmButtonText: '确定' }) } catch (e) { ElMessage.error(e.message || '消息下发失败') } finally { messageLoading.value = false; messageReceiptCountdown.value = 0 } }
-const deleteBannedDevices = async () => { try { await ElMessageBox.confirm('确定向所有容器下发删除 WS 状态为封禁的云手机命令吗？删除结果将由云手机异步回传。', '批量删除封禁设备', { type: 'warning', confirmButtonText: '下发删除', cancelButtonText: '取消' }); const res = await api.post('/devices/batch-delete-banned'); ElMessage.success(`已下发 ${res.data?.deviceCount || 0} 台封禁设备的删除命令`); selectedDevices.value = []; await fetchDevices() } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '批量删除封禁设备失败') } }
+const deleteBannedDevices = async () => { try { await ElMessageBox.confirm('确定向所有容器下发删除 WS 状态为封禁、待审核或审核中的云手机命令吗？删除结果将由云手机异步回传。', '批量删除封禁类设备', { type: 'warning', confirmButtonText: '下发删除', cancelButtonText: '取消' }); const res = await api.post('/devices/batch-delete-banned'); ElMessage.success(`已下发 ${res.data?.deviceCount || 0} 台封禁类设备的删除命令`); selectedDevices.value = []; await fetchDevices() } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '批量删除封禁类设备失败') } }
 const deleteInvalidEnvironmentDevices = async () => { try { await ElMessageBox.confirm('确定向所有容器下发删除环境检测为无效的云手机命令吗？删除结果将由云手机异步回传。', '批量删除无效环境设备', { type: 'warning', confirmButtonText: '下发删除', cancelButtonText: '取消' }); const res = await api.post('/devices/batch-delete-invalid-environment'); ElMessage.success(`已下发 ${res.data?.deviceCount || 0} 台无效环境设备的删除命令`); selectedDevices.value = []; await fetchDevices() } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '批量删除无效环境设备失败') } }
 const handleBatchDelete = command => { if (command === 'invalid-environment') return deleteInvalidEnvironmentDevices(); return deleteBannedDevices() }
 const detailLabel = status => ({ queued: '队列中', in_progress: '进行中', completed: '已完成', failed: '失败' }[status] || status)
@@ -807,18 +809,18 @@ onBeforeUnmount(() => { if (silentRefreshTimer) window.clearInterval(silentRefre
  .devices-table :deep(.ws-row-registering > td:not(.device-operation-column)) { background:#ecf5ff !important; }
   .devices-table :deep(.ws-row-birthday_select > td:not(.device-operation-column)), .devices-table :deep(.ws-row-parental_link > td:not(.device-operation-column)) { background:#ecf5ff !important; }
  .devices-table :deep(.ws-row-logout > td:not(.device-operation-column)), .devices-table :deep(.ws-row-muted > td:not(.device-operation-column)), .devices-table :deep(.ws-row-appealing > td:not(.device-operation-column)) { background:#fdf6ec !important; }
- .devices-table :deep(.ws-row-banned > td:not(.device-operation-column)) { background:#fef0f0 !important; }
+ .devices-table :deep(.ws-row-banned > td:not(.device-operation-column)), .devices-table :deep(.ws-row-pending_review > td:not(.device-operation-column)), .devices-table :deep(.ws-row-in_review > td:not(.device-operation-column)) { background:#fef0f0 !important; }
  .devices-table :deep(.ws-row-abnormal > td:not(.device-operation-column)) { background:#fef0f0 !important; }
-   .devices-table :deep(.ws-row-normal > td:not(.device-operation-column) .cell), .devices-table :deep(.ws-row-registered > td:not(.device-operation-column) .cell), .devices-table :deep(.ws-row-unregistered > td:not(.device-operation-column) .cell), .devices-table :deep(.ws-row-registering > td:not(.device-operation-column) .cell), .devices-table :deep(.ws-row-logout > td:not(.device-operation-column) .cell), .devices-table :deep(.ws-row-muted > td:not(.device-operation-column) .cell), .devices-table :deep(.ws-row-appealing > td:not(.device-operation-column) .cell), .devices-table :deep(.ws-row-abnormal > td:not(.device-operation-column) .cell), .devices-table :deep(.ws-row-banned > td:not(.device-operation-column) .cell) { color:#303133 !important; }
+   .devices-table :deep(.ws-row-normal > td:not(.device-operation-column) .cell), .devices-table :deep(.ws-row-registered > td:not(.device-operation-column) .cell), .devices-table :deep(.ws-row-unregistered > td:not(.device-operation-column) .cell), .devices-table :deep(.ws-row-registering > td:not(.device-operation-column) .cell), .devices-table :deep(.ws-row-logout > td:not(.device-operation-column) .cell), .devices-table :deep(.ws-row-muted > td:not(.device-operation-column) .cell), .devices-table :deep(.ws-row-appealing > td:not(.device-operation-column) .cell), .devices-table :deep(.ws-row-abnormal > td:not(.device-operation-column) .cell), .devices-table :deep(.ws-row-banned > td:not(.device-operation-column) .cell), .devices-table :deep(.ws-row-pending_review > td:not(.device-operation-column) .cell), .devices-table :deep(.ws-row-in_review > td:not(.device-operation-column) .cell) { color:#303133 !important; }
    .devices-table :deep(.ws-row-birthday_select > td:not(.device-operation-column) .cell), .devices-table :deep(.ws-row-parental_link > td:not(.device-operation-column) .cell) { color:#303133 !important; }
  :global(.dark) .devices-table :deep(.ws-row-normal > td:not(.device-operation-column)), :global(.dark) .devices-table :deep(.ws-row-registered > td:not(.device-operation-column)) { background:#22352a !important; }
  :global(.dark) .devices-table :deep(.ws-row-unregistered > td:not(.device-operation-column)) { background:#2b2f35 !important; }
  :global(.dark) .devices-table :deep(.ws-row-registering > td:not(.device-operation-column)) { background:#24334a !important; }
   :global(.dark) .devices-table :deep(.ws-row-birthday_select > td:not(.device-operation-column)), :global(.dark) .devices-table :deep(.ws-row-parental_link > td:not(.device-operation-column)) { background:#24334a !important; }
  :global(.dark) .devices-table :deep(.ws-row-logout > td:not(.device-operation-column)), :global(.dark) .devices-table :deep(.ws-row-muted > td:not(.device-operation-column)), :global(.dark) .devices-table :deep(.ws-row-appealing > td:not(.device-operation-column)) { background:#42351f !important; }
- :global(.dark) .devices-table :deep(.ws-row-banned > td:not(.device-operation-column)) { background:#42262b !important; }
+ :global(.dark) .devices-table :deep(.ws-row-banned > td:not(.device-operation-column)), :global(.dark) .devices-table :deep(.ws-row-pending_review > td:not(.device-operation-column)), :global(.dark) .devices-table :deep(.ws-row-in_review > td:not(.device-operation-column)) { background:#42262b !important; }
  :global(.dark) .devices-table :deep(.ws-row-abnormal > td:not(.device-operation-column)) { background:#42262b !important; }
-   :global(.dark) .devices-table :deep(.ws-row-normal > td:not(.device-operation-column) .cell), :global(.dark) .devices-table :deep(.ws-row-registered > td:not(.device-operation-column) .cell), :global(.dark) .devices-table :deep(.ws-row-unregistered > td:not(.device-operation-column) .cell), :global(.dark) .devices-table :deep(.ws-row-registering > td:not(.device-operation-column) .cell), :global(.dark) .devices-table :deep(.ws-row-logout > td:not(.device-operation-column) .cell), :global(.dark) .devices-table :deep(.ws-row-muted > td:not(.device-operation-column) .cell), :global(.dark) .devices-table :deep(.ws-row-appealing > td:not(.device-operation-column) .cell), :global(.dark) .devices-table :deep(.ws-row-abnormal > td:not(.device-operation-column) .cell), :global(.dark) .devices-table :deep(.ws-row-banned > td:not(.device-operation-column) .cell) { color:#e5e7eb !important; }
+   :global(.dark) .devices-table :deep(.ws-row-normal > td:not(.device-operation-column) .cell), :global(.dark) .devices-table :deep(.ws-row-registered > td:not(.device-operation-column) .cell), :global(.dark) .devices-table :deep(.ws-row-unregistered > td:not(.device-operation-column) .cell), :global(.dark) .devices-table :deep(.ws-row-registering > td:not(.device-operation-column) .cell), :global(.dark) .devices-table :deep(.ws-row-logout > td:not(.device-operation-column) .cell), :global(.dark) .devices-table :deep(.ws-row-muted > td:not(.device-operation-column) .cell), :global(.dark) .devices-table :deep(.ws-row-appealing > td:not(.device-operation-column) .cell), :global(.dark) .devices-table :deep(.ws-row-abnormal > td:not(.device-operation-column) .cell), :global(.dark) .devices-table :deep(.ws-row-banned > td:not(.device-operation-column) .cell), :global(.dark) .devices-table :deep(.ws-row-pending_review > td:not(.device-operation-column) .cell), :global(.dark) .devices-table :deep(.ws-row-in_review > td:not(.device-operation-column) .cell) { color:#e5e7eb !important; }
    :global(.dark) .devices-table :deep(.ws-row-birthday_select > td:not(.device-operation-column) .cell), :global(.dark) .devices-table :deep(.ws-row-parental_link > td:not(.device-operation-column) .cell) { color:#e5e7eb !important; }
  @media(max-width:900px){ .group-panel { width:auto; flex:none; padding:0 0 14px; background:transparent; } }
 </style>

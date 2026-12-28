@@ -1,6 +1,6 @@
 <template>
   <div class="tasks-page">
-    <el-card class="page-card"><div class="page-toolbar"><div><h3>真机注册任务</h3><p>从已选择的容器中分配环境有效的云手机。未注册设备可注册新号；仅 RentWS 支持登出、封禁或申诉满 24 小时的设备复用原 WS 号码</p></div><div class="toolbar-actions"><el-button @click="$router.push('/registration-tasks/test')">流程测试</el-button><el-button type="primary" @click="openCreateTask"><el-icon><Plus /></el-icon>新建任务</el-button><el-button @click="fetchTasks"><el-icon><Refresh /></el-icon>刷新</el-button></div></div></el-card>
+    <el-card class="page-card"><div class="page-toolbar"><div><h3>真机注册任务</h3><p>从已选择的容器中分配环境有效的云手机。未注册设备可注册新号；仅 RentWS 支持登出、封禁（含待审核、审核中）或申诉满 24 小时的设备复用原 WS 号码</p></div><div class="toolbar-actions"><el-button @click="$router.push('/registration-tasks/test')">流程测试</el-button><el-button type="primary" @click="openCreateTask"><el-icon><Plus /></el-icon>新建任务</el-button><el-button @click="fetchTasks"><el-icon><Refresh /></el-icon>刷新</el-button></div></div></el-card>
     <el-card>
       <div class="batch-toolbar"><el-button type="danger" plain :disabled="!selectedTasks.length" @click="deleteSelectedTasks">批量删除</el-button><span v-if="selectedTasks.length" class="batch-hint">已选择 {{ selectedTasks.length }} 个任务</span></div>
       <el-table :data="tasks" v-loading="loading" @selection-change="selectedTasks = $event" @sort-change="handleSortChange">
@@ -67,7 +67,7 @@
             <el-option v-for="item in taskDevices" :key="item.id" :value="item.id"
                        :label="`${item.containerNumber} / ${item.serialNumber}（${wsStatusLabel(item.wsStatus)}）`" />
           </el-select>
-          <div class="form-tip">仅可选择当前任务容器的设备；仅 RentWS 平台可选择登出、封禁或申诉满 24 小时设备进行老号二次注册，其他平台只能选择未注册设备。</div>
+           <div class="form-tip">仅可选择当前任务容器的设备；仅 RentWS 平台可选择登出、封禁（含待审核、审核中）或申诉满 24 小时设备进行老号二次注册，其他平台只能选择未注册设备。</div>
         </el-form-item>
         <el-form-item label="自动创建设备">
           <el-checkbox v-model="autoCreateEnabled" :disabled="createLoading" @change="handleAutoCreateChange">自动创建新设备</el-checkbox>
@@ -93,7 +93,7 @@
           <el-select v-model="taskPlatformCode" :loading="createLoading" :disabled="createLoading || !platformTypeOptions.length" @change="handlePlatformTypeChange">
             <el-option v-for="item in platformTypeOptions" :key="item.code" :label="item.label" :value="item.code" />
           </el-select>
-          <div class="form-tip">仅 RentWS 平台支持选择登出、封禁设备进行老号二次注册；其他平台只能新号注册。</div>
+           <div class="form-tip">仅 RentWS 平台支持选择登出、封禁（含待审核、审核中）设备进行老号二次注册；其他平台只能新号注册。</div>
         </el-form-item>
         <el-form-item label="配置名称" required>
           <el-select v-model="taskPlatformConfigId" :loading="createLoading" :disabled="createLoading || !platformConfigOptions.length" @change="refreshDDD">
@@ -259,6 +259,8 @@ const taskWsStatusOptions = [
   { label: '正常', value: 'normal' },
   { label: '登出', value: 'logout' },
   { label: '封禁', value: 'banned' },
+  { label: '待审核', value: 'pending_review' },
+  { label: '审核中', value: 'in_review' },
   { label: '禁言', value: 'muted' },
   { label: '申诉中', value: 'appealing' },
   { label: '异常', value: 'abnormal' }
@@ -510,7 +512,7 @@ const loadTaskDevices = async () => {
   }
 }
 
-const wsStatusLabel = status => ({ unregistered: '未注册', registering: '注册中', birthday_select: '选择生日', parental_link: '家长关联', normal: '正常', registered: '正常', logout: '登出', logged_out: '登出', banned: '封禁', muted: '禁言', appealing: '申诉中', abnormal: '异常' }[status] || status || '未知')
+const wsStatusLabel = status => ({ unregistered: '未注册', registering: '注册中', birthday_select: '选择生日', parental_link: '家长关联', normal: '正常', registered: '正常', logout: '登出', logged_out: '登出', banned: '封禁', pending_review: '待审核', in_review: '审核中', muted: '禁言', appealing: '申诉中', abnormal: '异常' }[status] || status || '未知')
 const handleTaskContainersChange = () => {
   taskWsStatuses.value = []
   const eligibleIDs = new Set(taskDevices.value.map(device => device.id))

@@ -579,6 +579,8 @@
             <span style="color:#67c23a;">🟢 正常: <strong>{{ normalCount }}</strong></span>
             <span style="color:#909399;">⚪ 登出: <strong>{{ logoutCount }}</strong></span>
             <span style="color:#f56c6c;">🚫 封禁: <strong>{{ bannedCount }}</strong></span>
+            <span v-if="pendingReviewCount" style="color:#f56c6c;">📝 待审核: <strong>{{ pendingReviewCount }}</strong></span>
+            <span v-if="inReviewCount" style="color:#f56c6c;">🔍 审核中: <strong>{{ inReviewCount }}</strong></span>
             <span style="color:#e6a23c;">🔇 禁言: <strong>{{ mutedCount }}</strong></span>
             <span v-if="appealingCount">申诉中 <strong>{{ appealingCount }}</strong></span>
             <span v-if="abnormalCount" style="color:#f56c6c;">异常 <strong>{{ abnormalCount }}</strong></span>
@@ -1542,7 +1544,7 @@ const detailParticipantAccounts = computed(() => [...new Set(sessions.value.flat
 const detailStatusAccounts = computed(() => chatMode.value === 'device'
   ? (detailTask.value?.accounts || [])
   : (detailTask.value?.accounts || []))
-const deviceTaskWSStatusOrder = { unregistered: 1, registering: 2, birthday_select: 3, parental_link: 4, normal: 5, logout: 6, banned: 7, muted: 8, appealing: 9, abnormal: 10, unknown: 11 }
+const deviceTaskWSStatusOrder = { unregistered: 1, registering: 2, birthday_select: 3, parental_link: 4, normal: 5, logout: 6, banned: 7, pending_review: 8, in_review: 9, muted: 10, appealing: 11, abnormal: 12, unknown: 13 }
 const sortDeviceTaskAccountsByWSStatus = (accounts) => [...accounts].sort((a, b) => {
   const orderA = deviceTaskWSStatusOrder[getAccountStatus(a).status] ?? 99
   const orderB = deviceTaskWSStatusOrder[getAccountStatus(b).status] ?? 99
@@ -1754,6 +1756,8 @@ const offlineCount = computed(() =>
 const bannedCount = computed(() =>
   detailStatusAccounts.value.filter(a => getAccountStatusShort(a) === '🚫').length
 )
+const pendingReviewCount = computed(() => detailStatusAccounts.value.filter(a => getAccountStatus(a).status === 'pending_review').length)
+const inReviewCount = computed(() => detailStatusAccounts.value.filter(a => getAccountStatus(a).status === 'in_review').length)
 const mutedCount = computed(() => detailStatusAccounts.value.filter(a => getAccountStatus(a).status === 'muted').length)
 const logoutCount = computed(() => detailStatusAccounts.value.filter(a => getAccountStatus(a).status === 'logout').length)
 const unregisteredCount = computed(() => detailStatusAccounts.value.filter(a => getAccountStatus(a).status === 'unregistered').length)
@@ -1835,6 +1839,10 @@ const getAccountStatus = (account) => {
       birthday_select: { status: 'birthday_select', label: '选择生日', type: 'primary' },
       parental_link: { status: 'parental_link', label: '家长关联', type: 'primary' },
       banned: { status: 'banned', label: '封禁', type: 'danger' },
+      pending_review: { status: 'pending_review', label: '待审核', type: 'danger' },
+      in_review: { status: 'in_review', label: '审核中', type: 'danger' },
+      待审核: { status: 'pending_review', label: '待审核', type: 'danger' },
+      审核中: { status: 'in_review', label: '审核中', type: 'danger' },
       muted: { status: 'muted', label: '禁言', type: 'warning' },
       logout: { status: 'logout', label: '登出', type: 'info' },
       logged_out: { status: 'logout', label: '登出', type: 'info' },
@@ -1893,7 +1901,7 @@ const getDeviceAccountStateLabel = (account) => deviceAccountStateLabels[getDevi
 
 const getAccountStatusType = (account) => {
   const status = getAccountStatus(account)
-  if (status.status === 'banned') return 'danger'
+  if (status.status === 'banned' || status.status === 'pending_review' || status.status === 'in_review') return 'danger'
   if (status.status === 'abnormal') return 'danger'
   if (isAccountCooling(account)) return 'warning'
   if (status.status === 'online' || status.status === 'normal') return 'success'
@@ -1906,6 +1914,8 @@ const getAccountStatusType = (account) => {
 const getAccountStatusShort = (account) => {
   const status = getAccountStatus(account)
   if (status.status === 'banned') return '🚫'
+  if (status.status === 'pending_review') return '📝'
+  if (status.status === 'in_review') return '🔍'
   if (status.status === 'abnormal') return '⚠️'
   if (isAccountCooling(account)) return '⏳'
   if (status.status === 'online' || status.status === 'normal') return '🟢'
@@ -2038,8 +2048,8 @@ const getPairTagType = (acc) => {
   // 2. 如果还在任务里，查一下状态
   const statusInfo = getAccountStatus(acc)
 
-  // 只有明确被封禁，才标红
-  if (statusInfo.status === 'banned') {
+  // 明确处于封禁或封禁审核流程，才标红
+  if (statusInfo.status === 'banned' || statusInfo.status === 'pending_review' || statusInfo.status === 'in_review') {
     return 'danger'
   }
 
