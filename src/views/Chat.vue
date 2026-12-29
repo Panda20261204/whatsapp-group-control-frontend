@@ -637,7 +637,7 @@
                   {{ chatMode === 'device_task' ? getAccountStatus(acc).label : getAccountStatusShort(acc) }}
 
                   <!-- 1. 账号全局总次数（灰色） -->
-                  <span v-if="chatMode === 'device_task'" :title="'配对额度第' + (accountQuotaDays[acc] ?? 1) + '天，按首次匹配起算'"> 第{{ accountQuotaDays[acc] ?? 1 }}天 · 历史 {{ accountPairs[acc] ?? 0 }} · 本任务搭档 {{ accountUniquePairs[acc] ?? 0 }}</span>
+                  <span v-if="chatMode === 'device_task'" :title="'配对额度第' + (accountQuotaDays[acc] ?? 1) + '天，按首次匹配起算；不再参与互聊匹配后天数停止计算'"> 第{{ accountQuotaDays[acc] ?? 1 }}天 · 历史 {{ accountPairs[acc] ?? 0 }} · 本任务搭档 {{ accountUniquePairs[acc] ?? 0 }}</span>
                   <span v-else-if="accountPairs[acc] !== undefined"> {{ accountPairs[acc] }}</span>
 
                   <!-- 2. 任务内配了几个不同的人（蓝色） -->
