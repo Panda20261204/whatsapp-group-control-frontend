@@ -637,7 +637,7 @@
                   {{ chatMode === 'device_task' ? getAccountStatus(acc).label : getAccountStatusShort(acc) }}
 
                   <!-- 1. 账号全局总次数（灰色） -->
-                  <span v-if="chatMode === 'device_task'"> 历史 {{ accountPairs[acc] ?? 0 }} · 本任务搭档 {{ accountUniquePairs[acc] ?? 0 }}</span>
+                  <span v-if="chatMode === 'device_task'" :title="'配对额度第' + (accountQuotaDays[acc] ?? 1) + '天，按首次匹配起算'"> 第{{ accountQuotaDays[acc] ?? 1 }}天 · 历史 {{ accountPairs[acc] ?? 0 }} · 本任务搭档 {{ accountUniquePairs[acc] ?? 0 }}</span>
                   <span v-else-if="accountPairs[acc] !== undefined"> {{ accountPairs[acc] }}</span>
 
                   <!-- 2. 任务内配了几个不同的人（蓝色） -->
@@ -1287,6 +1287,7 @@ const manualRefreshList = async () => {
       accountUniquePairs.value = res.data.account_unique_pairs || {}
       accountTaskTotalPairs.value = res.data.account_task_total_pairs || {}
       pairDailyStats.value = res.data.pair_daily_stats || {}
+      accountQuotaDays.value = res.data.account_quota_days || {}
       groupedAccounts.value = res.data.grouped_accounts || []
       deviceAccountStatuses.value = res.data.device_account_statuses || {}
       deviceAccountStates.value = res.data.device_account_states || {}
@@ -1527,6 +1528,7 @@ let messageLoadSeq = 0
 const messageListRef = ref(null)
 const detailTimer = ref(null)
 const accountPairs = ref({})
+const accountQuotaDays = ref({})
 const showAllAccounts = ref(false)
 const showAllSessions = ref(false)
 
@@ -2547,6 +2549,7 @@ const showTaskDetail = async (row) => {
   deviceAccountStatuses.value = {}
   deviceAccountStates.value = {}
   pairDailyStats.value = {}
+  accountQuotaDays.value = {}
   detailMessages.value = []
   messageLoading.value = false
   messageLoadSeq += 1
@@ -2584,6 +2587,7 @@ const showTaskDetail = async (row) => {
       accountUniquePairs.value = res.data.account_unique_pairs || {}
       accountTaskTotalPairs.value = res.data.account_task_total_pairs || {} 
       pairDailyStats.value = res.data.pair_daily_stats || {}
+      accountQuotaDays.value = res.data.account_quota_days || {}
       
       // ✅ 接收后端返回的默认消息列表
       detailMessages.value = res.data.messages || []
@@ -2631,6 +2635,7 @@ const showTaskDetail = async (row) => {
         // ✅ 修改 2：定时刷新时也要更新 taskTotalPairs
         accountTaskTotalPairs.value = res.data.account_task_total_pairs || {}
         pairDailyStats.value = res.data.pair_daily_stats || {}
+        accountQuotaDays.value = res.data.account_quota_days || {}
 
         if (currentChatSessionId.value) {
           const latestSession = sessions.value.find(s => s.id === currentChatSessionId.value)
