@@ -4,7 +4,7 @@
       <div class="page-toolbar">
         <div>
           <h3>养号任务-真机</h3>
-          <p>养号容器与新号容器分离；每个新号匹配 n 个养号账号，周期 m 天。所有会话均为养号先发、新号后发，同一账号对只执行一次。</p>
+          <p>养号容器与新号容器分离；每个新号匹配 n 个养号账号，周期 m 天。创建时自动收集所选容器内所有 WS 状态正常账号并固定，新号每日会话数按周期逐日配置，同一账号对只执行一次。</p>
         </div>
         <div class="toolbar-actions">
           <el-button :icon="Refresh" @click="fetchTasks">刷新</el-button>
@@ -68,7 +68,7 @@
         </el-table-column>
         <el-table-column label="每日会话 / 间隔" min-width="175">
           <template #default="{ row }">
-            <div>每新号 {{ row.sessionsPerNewPerDay }} 次/天</div>
+            <div :title="dailySessionsPlan(row)">{{ dailySessionsSummary(row) }}</div>
             <div class="muted">养号间隔 {{ row.nurtureCooldownMin }}-{{ row.nurtureCooldownMax }} 分</div>
             <div class="muted">新号间隔 {{ row.newCooldownMin }}-{{ row.newCooldownMax }} 分</div>
           </template>
@@ -133,7 +133,7 @@
           </el-col>
         </el-row>
 
-        <div class="form-section-title">容器与账号 <span class="section-hint">养号容器与新号容器请分开选择</span></div>
+        <div class="form-section-title">容器与账号 <span class="section-hint">养号容器与新号容器请分开选择；账号由系统按容器自动收集</span></div>
         <el-row :gutter="16">
           <el-col :span="12">
             <el-form-item label="养号容器" prop="nurtureContainers">
@@ -150,47 +150,23 @@
             </el-form-item>
           </el-col>
         </el-row>
-        <div class="field-tip">容器在线数量有上限：调度会优先允许可开机的会话，在线已满时等待，不会超开。</div>
+        <div class="field-tip">容器在线数量有上限：调度会优先允许可开机的会话，在线已满时等待，不会超开。账号无需选择，创建时自动收集所选容器内所有 WS 状态正常账号并固定；后续容器设备变化不影响已创建任务。</div>
         <el-row :gutter="16" style="margin-top: 12px">
           <el-col :span="12">
-            <el-form-item label="养号账号" prop="nurtureAccounts">
-              <el-select
-                v-model="form.nurtureAccounts"
-                multiple
-                filterable
-                allow-create
-                default-first-option
-                collapse-tags
-                collapse-tags-tooltip
-                :max-collapse-tags="3"
-                :loading="accountOptionsLoading"
-                placeholder="选择或输入养号账号"
-                style="width: 100%"
-              >
-                <el-option v-for="account in accountOptions" :key="'nurture-account-' + account" :label="account" :value="account" />
-              </el-select>
+            <el-form-item label="养号账号">
+              <div class="account-preview" v-loading="accountPreviewLoading">
+                <span class="account-count">自动收集 {{ accountPreview.nurture.length }} 个 WS 状态正常账号</span>
+                <span class="muted">从所选养号容器读取，创建时固定</span>
+              </div>
             </el-form-item>
-            <div class="field-tip">已选 {{ form.nurtureAccounts.length }} 个；建议数量 ≥ 新号数 × n，同一账号对只配对一次。</div>
           </el-col>
           <el-col :span="12">
-            <el-form-item label="新号账号" prop="newAccounts">
-              <el-select
-                v-model="form.newAccounts"
-                multiple
-                filterable
-                allow-create
-                default-first-option
-                collapse-tags
-                collapse-tags-tooltip
-                :max-collapse-tags="3"
-                :loading="accountOptionsLoading"
-                placeholder="选择或输入新号账号"
-                style="width: 100%"
-              >
-                <el-option v-for="account in accountOptions" :key="'new-account-' + account" :label="account" :value="account" />
-              </el-select>
+            <el-form-item label="新号账号">
+              <div class="account-preview" v-loading="accountPreviewLoading">
+                <span class="account-count">自动收集 {{ accountPreview.new.length }} 个 WS 状态正常账号</span>
+                <span class="muted">从所选新号容器读取，创建时固定</span>
+              </div>
             </el-form-item>
-            <div class="field-tip">已选 {{ form.newAccounts.length }} 个；养号账号与新号账号不能重叠。</div>
           </el-col>
         </el-row>
 
@@ -207,11 +183,20 @@
             </el-form-item>
           </el-col>
           <el-col :span="8">
-            <el-form-item label="新号每日会话数" prop="sessionsPerNewPerDay">
-              <el-input-number v-model="form.sessionsPerNewPerDay" :min="1" :max="10000" controls-position="right" style="width: 100%" />
+            <el-form-item label="配对说明">
+              <span class="inline-note">单个配对在任务期间仅执行一次</span>
             </el-form-item>
           </el-col>
         </el-row>
+        <el-form-item label="新号每日会话数" prop="newDailySessions" class="daily-schedule-item">
+          <div class="schedule-tip">按养号周期第 1~{{ form.nurtureCycleDays }} 天逐日配置每个新号当天的会话数上限；新增天数自动沿用最后一天配置，可逐天修改。</div>
+          <div class="daily-grid">
+            <div v-for="(_, index) in form.newDailySessions" :key="index" class="daily-item">
+              <span>第 {{ index + 1 }} 天</span>
+              <el-input-number v-model="form.newDailySessions[index]" :min="1" :max="10000" :controls="false" />
+            </div>
+          </div>
+        </el-form-item>
         <el-row :gutter="16">
           <el-col :span="8">
             <el-form-item label="养号间隔最小（分）" prop="nurtureCooldownMin">
@@ -221,11 +206,6 @@
           <el-col :span="8">
             <el-form-item label="养号间隔最大（分）" prop="nurtureCooldownMax">
               <el-input-number v-model="form.nurtureCooldownMax" :min="1" :max="10080" controls-position="right" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="8">
-            <el-form-item label="新号每日配额说明">
-              <span class="inline-note">每个新号按自然日限制会话次数</span>
             </el-form-item>
           </el-col>
         </el-row>
@@ -307,9 +287,12 @@
           <el-descriptions-item label="周期截止">{{ formatDate(detailTask.cycleEndsAt) }}</el-descriptions-item>
           <el-descriptions-item label="养号容器">{{ (detailTask.nurtureContainers || []).join('、') || '-' }}</el-descriptions-item>
           <el-descriptions-item label="新号容器">{{ (detailTask.newContainers || []).join('、') || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="每新号匹配 / 每日会话">{{ detailTask.matchesPerNew }} 个 / {{ detailTask.sessionsPerNewPerDay }} 次</el-descriptions-item>
-          <el-descriptions-item label="养号账号" :span="3">{{ (detailTask.nurtureAccounts || []).join('、') || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="新号账号" :span="3">{{ (detailTask.newAccounts || []).join('、') || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="每新号匹配">{{ detailTask.matchesPerNew }} 个养号账号</el-descriptions-item>
+          <el-descriptions-item label="新号每日会话数（按周期逐日）" :span="3">
+            <span class="schedule-text">{{ dailySessionsPlan(detailTask) }}</span>
+          </el-descriptions-item>
+          <el-descriptions-item label="养号账号（自动收集）" :span="3">{{ (detailTask.nurtureAccounts || []).join('、') || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="新号账号（自动收集）" :span="3">{{ (detailTask.newAccounts || []).join('、') || '-' }}</el-descriptions-item>
           <el-descriptions-item label="间隔时间">养号 {{ detailTask.nurtureCooldownMin }}-{{ detailTask.nurtureCooldownMax }} 分；新号 {{ detailTask.newCooldownMin }}-{{ detailTask.newCooldownMax }} 分</el-descriptions-item>
           <el-descriptions-item label="消息间隔 / 轮数">{{ detailTask.minDelay }}-{{ detailTask.maxDelay }} 秒 / {{ detailTask.minRounds }}-{{ detailTask.maxRounds }} 轮</el-descriptions-item>
           <el-descriptions-item label="期限 / 并发">首条 {{ detailTask.firstReceiptMinutes }} 分；总期限 {{ detailTask.matchTimeoutMinutes }} 分；并发 {{ detailTask.maxConcurrent }}</el-descriptions-item>
@@ -463,6 +446,39 @@ const formatDate = (value) => {
 }
 const errorMessage = (error, fallback) => error?.response?.data?.message || error?.message || fallback
 
+// 与后端 models.NormalizeWSStatus 保持一致：normal / registered / 正常 均视为 WS 状态正常。
+const normalizeWSStatus = (status) => {
+  const value = String(status ?? '').trim().toLowerCase()
+  if (['normal', 'registered', '正常'].includes(value)) return 'normal'
+  return value || 'abnormal'
+}
+// 与后端 utils.NormalizeRegistrationNumber 保持一致：去掉 +、空白及常见号码分隔符。
+const normalizeAccount = (number) => String(number ?? '').replace(/[+＋\-–—().\s]/g, '')
+const dailySessionsList = (row) => (Array.isArray(row?.newDailySessions) ? row.newDailySessions.map((item) => Number(item)) : [])
+const dailySessionsSummary = (row) => {
+  const list = dailySessionsList(row)
+  if (!list.length) return '-'
+  const first = list[0]
+  if (list.every((item) => item === first)) return `每新号 ${first} 次/天（共 ${list.length} 天）`
+  const min = Math.min(...list)
+  const max = Math.max(...list)
+  return `每新号 ${min}-${max} 次/天（逐日配置 ${list.length} 天）`
+}
+const dailySessionsPlan = (row) => {
+  const list = dailySessionsList(row)
+  if (!list.length) return '-'
+  const groups = []
+  let start = 0
+  for (let index = 1; index <= list.length; index += 1) {
+    if (index === list.length || list[index] !== list[start]) {
+      const range = start === index - 1 ? `第${start + 1}天` : `第${start + 1}-${index}天`
+      groups.push(`${range} ${list[start]} 次`)
+      start = index
+    }
+  }
+  return groups.join('；')
+}
+
 const pairingSummary = (row) => {
   const s = row.stats || {}
   return `配对 ${s.totalPairs || 0}（完成 ${s.completedPairs || 0} / 进行中 ${s.activePairs || 0} / 等待 ${s.pendingPairs || 0} / 异常 ${Number(s.failedPairs || 0) + Number(s.expiredPairs || 0) + Number(s.cancelledPairs || 0)}）`
@@ -565,11 +581,9 @@ const defaultForm = () => ({
   language: 'pt',
   nurtureContainers: [],
   newContainers: [],
-  nurtureAccounts: [],
-  newAccounts: [],
   matchesPerNew: 50,
   nurtureCycleDays: 7,
-  sessionsPerNewPerDay: 2,
+  newDailySessions: Array(7).fill(2),
   nurtureCooldownMin: 30,
   nurtureCooldownMax: 60,
   newCooldownMin: 20,
@@ -588,17 +602,29 @@ const createVisible = ref(false)
 const creating = ref(false)
 const containers = ref([])
 const containersLoading = ref(false)
-const accountOptions = ref([])
-const accountOptionsLoading = ref(false)
+const accountPreview = reactive({ nurture: [], new: [] })
+const accountPreviewLoading = ref(false)
+const accountPreviewReady = ref(false)
 let accountRequestId = 0
+let containerAccountsCache = new Map()
 
 const requiredArray = (message) => [{ type: 'array', required: true, min: 1, message, trigger: 'change' }]
+const validateDailySessions = (_rule, value, callback) => {
+  if (!Array.isArray(value) || value.length !== form.nurtureCycleDays) {
+    callback(new Error('新号每日会话数需按养号周期天数逐日配置'))
+    return
+  }
+  if (value.some((item) => !Number.isFinite(Number(item)) || Number(item) < 1 || Number(item) > 10000)) {
+    callback(new Error('每日会话数必须在 1-10000 之间'))
+    return
+  }
+  callback()
+}
 const rules = {
   name: [{ required: true, whitespace: true, message: '请输入任务名称', trigger: 'blur' }],
   nurtureContainers: requiredArray('请选择养号容器'),
   newContainers: requiredArray('请选择新号容器'),
-  nurtureAccounts: requiredArray('请选择或输入养号账号'),
-  newAccounts: requiredArray('请选择或输入新号账号'),
+  newDailySessions: [{ validator: validateDailySessions, trigger: 'change' }],
 }
 
 const containerLabel = (c) => {
@@ -621,7 +647,9 @@ const fetchContainers = async () => {
 }
 
 const fetchContainerAccounts = async (containerNumber) => {
+  if (containerAccountsCache.has(containerNumber)) return containerAccountsCache.get(containerNumber)
   const numbers = []
+  const seen = new Set()
   const pageSize = 500
   let currentPage = 1
   let totalCount = 0
@@ -630,51 +658,105 @@ const fetchContainerAccounts = async (containerNumber) => {
     const payload = res.data || {}
     const list = payload.data || []
     for (const device of list) {
-      if (device.wsNumber) numbers.push(device.wsNumber)
+      if (normalizeWSStatus(device.wsStatus) !== 'normal') continue
+      const account = normalizeAccount(device.wsNumber)
+      if (!account || seen.has(account)) continue
+      seen.add(account)
+      numbers.push(account)
     }
     totalCount = Number(payload.total || payload.pageSize || 0)
     if (!list.length || (totalCount && currentPage * pageSize >= totalCount) || list.length < pageSize) break
     currentPage += 1
   }
+  containerAccountsCache.set(containerNumber, numbers)
   return numbers
 }
 
-const loadAccountOptions = async () => {
+const collectPreviewAccounts = (byContainer, containerList) => {
+  const seen = new Set()
+  const accounts = []
+  for (const container of containerList) {
+    for (const account of byContainer.get(container) || []) {
+      if (seen.has(account)) continue
+      seen.add(account)
+      accounts.push(account)
+    }
+  }
+  return accounts
+}
+
+const loadAccountPreview = async () => {
   const selected = [...new Set([...form.nurtureContainers, ...form.newContainers])]
   const requestId = ++accountRequestId
+  accountPreviewReady.value = false
   if (!selected.length) {
-    accountOptions.value = []
-    accountOptionsLoading.value = false
+    accountPreview.nurture = []
+    accountPreview.new = []
+    accountPreviewReady.value = true
+    accountPreviewLoading.value = false
     return
   }
-  accountOptionsLoading.value = true
+  accountPreviewLoading.value = true
   try {
-    const groups = await Promise.all(selected.map(fetchContainerAccounts))
+    const groups = await Promise.all(selected.map(async (container) => [container, await fetchContainerAccounts(container)]))
     if (requestId !== accountRequestId) return
-    accountOptions.value = [...new Set(groups.flat())].sort((a, b) => String(a).localeCompare(String(b)))
+    const byContainer = new Map(groups)
+    accountPreview.nurture = collectPreviewAccounts(byContainer, form.nurtureContainers)
+    accountPreview.new = collectPreviewAccounts(byContainer, form.newContainers)
+    accountPreviewReady.value = true
   } catch (error) {
-    if (requestId === accountRequestId) ElMessage.warning(`加载容器账号失败：${errorMessage(error, '请稍后重试')}`)
+    if (requestId === accountRequestId) ElMessage.warning(`加载容器正常账号失败：${errorMessage(error, '请稍后重试')}`)
   } finally {
-    if (requestId === accountRequestId) accountOptionsLoading.value = false
+    if (requestId === accountRequestId) accountPreviewLoading.value = false
   }
 }
 
 watch(
   () => `${form.nurtureContainers.join('|')}##${form.newContainers.join('|')}`,
-  () => { loadAccountOptions() }
+  () => { loadAccountPreview() }
+)
+
+watch(
+  () => form.nurtureCycleDays,
+  (days) => {
+    const size = Number(days)
+    if (!Number.isFinite(size) || size < 1 || size > 3650) return
+    const current = Array.isArray(form.newDailySessions) ? form.newDailySessions : []
+    if (current.length === size) return
+    if (current.length < size) {
+      const fill = current.length ? Number(current[current.length - 1]) || 1 : 2
+      form.newDailySessions = [...current, ...Array(size - current.length).fill(fill)]
+    } else {
+      form.newDailySessions = current.slice(0, size)
+    }
+  }
 )
 
 const openCreate = async () => {
   Object.assign(form, defaultForm())
-  accountOptions.value = []
+  accountPreview.nurture = []
+  accountPreview.new = []
+  accountPreviewReady.value = false
+  accountPreviewLoading.value = false
+  accountRequestId += 1
+  containerAccountsCache = new Map()
   createVisible.value = true
   await fetchContainers()
   nextTick(() => formRef.value?.clearValidate())
 }
 
 const crossFieldError = () => {
-  if (form.nurtureAccounts.some((account) => form.newAccounts.includes(account))) return '养号账号与新号账号不能重叠'
-  if (form.nurtureAccounts.length < form.matchesPerNew) return `养号账号数量不足：每个新号需要匹配 ${form.matchesPerNew} 个养号账号`
+  if (form.nurtureContainers.some((container) => form.newContainers.includes(container))) return '养号容器与新号容器不能重叠'
+  if (!Array.isArray(form.newDailySessions) || form.newDailySessions.length !== form.nurtureCycleDays) return '新号每日会话数需按养号周期天数逐日配置'
+  if (form.newDailySessions.some((item) => !Number.isFinite(Number(item)) || Number(item) < 1 || Number(item) > 10000)) return '每日会话数必须在 1-10000 之间'
+  if (accountPreviewReady.value) {
+    if (!accountPreview.nurture.length) return '所选养号容器内没有 WS 状态正常的养号账号'
+    if (!accountPreview.new.length) return '所选新号容器内没有 WS 状态正常的新号账号'
+    if (accountPreview.nurture.some((account) => accountPreview.new.includes(account))) return '养号账号与新号账号不能重叠（存在跨容器重复账号）'
+    if (accountPreview.nurture.length < form.matchesPerNew) {
+      return `所选养号容器内 WS 状态正常账号不足：每个新号需要匹配 ${form.matchesPerNew} 个养号账号，当前只有 ${accountPreview.nurture.length} 个`
+    }
+  }
   if (form.nurtureCooldownMax < form.nurtureCooldownMin) return '养号间隔最大值不能小于最小值'
   if (form.newCooldownMax < form.newCooldownMin) return '新号间隔最大值不能小于最小值'
   if (form.maxDelay < form.minDelay) return '消息间隔最大值不能小于最小值'
@@ -881,6 +963,14 @@ onBeforeUnmount(() => {
 .section-hint { font-weight: 400; font-size: 12px; color: var(--el-text-color-secondary); margin-left: 8px; }
 .field-tip { margin: -10px 0 8px 135px; color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.5; }
 .inline-note { color: var(--el-text-color-secondary); font-size: 12px; }
+.account-preview { display: flex; flex-direction: column; gap: 2px; line-height: 1.4; }
+.account-count { font-weight: 600; color: var(--el-text-color-primary); }
+.daily-schedule-item :deep(.el-form-item__content) { display: block; }
+.schedule-tip { margin-bottom: 8px; color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.5; }
+.daily-grid { display: flex; flex-wrap: wrap; gap: 8px 12px; max-height: 150px; overflow-y: auto; padding: 4px 4px 4px 0; }
+.daily-item { display: flex; align-items: center; gap: 6px; color: var(--el-text-color-secondary); font-size: 12px; white-space: nowrap; }
+.daily-item :deep(.el-input-number) { width: 88px; }
+.schedule-text { white-space: normal; line-height: 1.7; word-break: break-word; }
 .detail-actions { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .detail-actions .muted { flex: 1; word-break: break-all; }
 .detail-tabs { margin-top: 18px; }
