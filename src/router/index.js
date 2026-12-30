@@ -133,6 +133,18 @@ const routes = [
         meta: { title: "两步认证任务详情", icon: Key, roles: [1], group: "cloudphone", hidden: true },
       },
       {
+        path: "web-link-tasks",
+        name: "WebLinkTasks",
+        component: () => import("@/views/WebLinkTasks.vue"),
+        meta: { title: "网页关联任务", icon: Connection, roles: [1], group: "cloudphone" },
+      },
+      {
+        path: "web-link-tasks/:id",
+        name: "WebLinkTaskDetail",
+        component: () => import("@/views/WebLinkTaskDetail.vue"),
+        meta: { title: "网页关联任务详情", icon: Connection, roles: [1], group: "cloudphone", hidden: true },
+      },
+      {
         path: "migration-tasks",
         name: "DeviceMigrationTasks",
         component: () => import("@/views/DeviceMigrationTasks.vue"),

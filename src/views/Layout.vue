@@ -237,7 +237,7 @@ const menuGroups = computed(() => {
       title: '云手机',
       icon: Monitor,
       color: '#2563eb',
-      order: ['devices', 'cloudphone-test', 'chat/device-tasks', 'nurture/device', 'two-factor-tasks', 'migration-tasks', 'device-chat/pairs', 'device-chat/messages'],
+      order: ['devices', 'web-link-tasks', 'cloudphone-test', 'chat/device-tasks', 'nurture/device', 'two-factor-tasks', 'migration-tasks', 'device-chat/pairs', 'device-chat/messages'],
     },
     { key: 'registration', title: '注册', icon: Document, color: '#7c3aed' },
     { key: 'system', title: '系统管理', icon: Setting, color: '#a65d06' },
