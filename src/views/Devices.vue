@@ -22,7 +22,7 @@
             <button type="button" class="provider-title" :aria-expanded="isProviderExpanded(provider.name)" @click="toggleProvider(provider.name)"><span><el-icon><Connection /></el-icon>{{ provider.name }}<el-tag size="small" :type="providerStatusFor(provider.name).status === 'online' ? 'success' : 'danger'">平台{{ providerStatusFor(provider.name).status === 'online' ? '在线' : '离线' }}</el-tag></span><span class="provider-title-right"><b>{{ provider.containers.length }}</b><el-icon class="provider-toggle"><ArrowDown /></el-icon></span></button>
             <div v-show="isProviderExpanded(provider.name)" class="provider-containers">
               <button v-for="item in provider.containers" :key="item.name" class="group-item container-item" :class="{ active: deviceFilters.containerNumber === item.name }" @click="selectContainer(item.name)">
-            <span class="group-item-main"><el-icon><Folder /></el-icon><span><strong>{{ item.name }}</strong><small class="container-capacity container-occupancy" :class="{ 'is-occupied': item.occupant }" :title="containerOccupancyTitle(item)">{{ containerOccupancyLabel(item) }}</small><small v-if="item.onlineLimit > 0" class="container-capacity">在线 {{ item.onlineCount }}/{{ item.onlineLimit }} · <b>容量 {{ item.count }}/{{ item.count + item.availableSlots }}</b></small><small v-else class="container-capacity"><b>容量 {{ item.count }}/{{ item.count + item.availableSlots }}</b></small><small class="container-capacity">端口 {{ item.port || '-' }}</small><small class="container-capacity">内存 {{ item.memoryUsagePercent != null ? `${item.memoryUsagePercent}%` : '-' }} · 硬盘剩余 {{ item.diskFreeGB != null ? `${item.diskFreeGB} GB` : '-' }}</small><small class="container-capacity ws-status-counts">WS 状态 {{ formatWSStatusCounts(item.wsStatusCounts) }}</small><small class="container-capacity">最后同步 {{ item.updatedAt ? formatDateTime(item.updatedAt) : '-' }}</small></span></span>
+            <span class="group-item-main"><el-icon><Folder /></el-icon><span><strong>{{ item.name }}</strong><small class="container-capacity container-occupancy" :class="{ 'is-occupied': item.occupant, 'is-abnormal': item.abnormal }" :title="containerOccupancyTitle(item)">{{ containerOccupancyLabel(item) }}</small><small v-if="item.onlineLimit > 0" class="container-capacity">在线 {{ item.onlineCount }}/{{ item.onlineLimit }} · <b>容量 {{ item.count }}/{{ item.count + item.availableSlots }}</b></small><small v-else class="container-capacity"><b>容量 {{ item.count }}/{{ item.count + item.availableSlots }}</b></small><small class="container-capacity">端口 {{ item.port || '-' }}</small><small class="container-capacity">内存 {{ item.memoryUsagePercent != null ? `${item.memoryUsagePercent}%` : '-' }} · 硬盘剩余 {{ item.diskFreeGB != null ? `${item.diskFreeGB} GB` : '-' }}</small><small class="container-capacity ws-status-counts">WS 状态 {{ formatWSStatusCounts(item.wsStatusCounts) }}</small><small class="container-capacity">最后同步 {{ item.updatedAt ? formatDateTime(item.updatedAt) : '-' }}</small></span></span>
             <span class="group-item-side"><el-button link size="small" title="创建设备" aria-label="创建设备" :disabled="createCapacity(item) <= 0" @click.stop="openCreateDevices(item)"><el-icon><Plus /></el-icon></el-button><el-button link size="small" title="编辑容器" aria-label="编辑容器" @click.stop="openEditContainer(item)"><el-icon><Edit /></el-icon></el-button><el-button link size="small" title="切换IP" aria-label="切换IP" :loading="switchingContainerIP === item.name" :disabled="Boolean(switchingContainerIP)" @click.stop="switchContainerIP(item)"><el-icon><Switch /></el-icon></el-button><el-button link size="small" type="danger" title="删除空容器" aria-label="删除空容器" :disabled="item.count > 0" @click.stop="deleteContainer(item)"><el-icon><Delete /></el-icon></el-button></span>
               </button>
             </div>
@@ -346,6 +346,10 @@ const containerGroups = computed(() => {
     port: item.port || '',
     memoryUsagePercent: item.memoryUsagePercent ?? null,
     diskFreeGB: item.diskFreeGB ?? null,
+    abnormal: item.abnormal === true,
+    abnormalReason: item.abnormalReason || '',
+    abnormalSince: item.abnormalSince || '',
+    lastEventAt: item.lastEventAt || '',
     occupant: item.occupant || null,
     occupancyLabel: item.occupancyLabel || ''
   }]))
@@ -356,7 +360,7 @@ const containerGroups = computed(() => {
     if (group && !group.countAuthoritative) {
       group.count = (group.count || 0) + 1
     } else if (!group) {
-      groups.set(item.containerNumber, { name: item.containerNumber, provider: item.provider || '', count: 1, countAuthoritative: false, wsStatusCounts: {}, updatedAt: '', proxyGroups: [], onlineCount: 0, onlineLimit: 0, availableSlots: 0, port: '', memoryUsagePercent: null, diskFreeGB: null, occupant: null, occupancyLabel: '' })
+      groups.set(item.containerNumber, { name: item.containerNumber, provider: item.provider || '', count: 1, countAuthoritative: false, wsStatusCounts: {}, updatedAt: '', proxyGroups: [], onlineCount: 0, onlineLimit: 0, availableSlots: 0, port: '', memoryUsagePercent: null, diskFreeGB: null, abnormal: false, abnormalReason: '', abnormalSince: '', lastEventAt: '', occupant: null, occupancyLabel: '' })
     }
   })
   groups.forEach(group => { if (group.count == null) group.count = 0 })
@@ -929,10 +933,12 @@ onBeforeUnmount(() => { if (silentRefreshTimer) window.clearInterval(silentRefre
  .container-item .group-item-main > .el-icon { color:#8794aa; }
  .container-item.active .group-item-main > .el-icon { color:#3f7cff; }
  .container-capacity { margin-top:4px; line-height:18px; }
- .container-capacity.container-occupancy { color:#909399; font-weight:600; }
- .container-capacity.container-occupancy.is-occupied { color:#d97706; }
- :global(.dark) .container-capacity.container-occupancy { color:#a3aab8; }
- :global(.dark) .container-capacity.container-occupancy.is-occupied { color:#f0b75c; }
+  .container-capacity.container-occupancy { color:#909399; font-weight:600; }
+  .container-capacity.container-occupancy.is-occupied { color:#d97706; }
+  .container-capacity.container-occupancy.is-abnormal { color:#dc2626; }
+  :global(.dark) .container-capacity.container-occupancy { color:#a3aab8; }
+  :global(.dark) .container-capacity.container-occupancy.is-occupied { color:#f0b75c; }
+  :global(.dark) .container-capacity.container-occupancy.is-abnormal { color:#f87171; }
  .group-item .ws-status-counts { white-space:normal; overflow:visible; }
  .container-capacity b { color:#455676; }
  .group-item-side { top:10px; right:8px; padding:3px; border:1px solid #e7ebf3; border-radius:8px; background:#fafbfd; }

@@ -17,7 +17,7 @@
         <el-table-column label="进度" width="190"><template #default="{ row }"><div class="progress-cell"><el-progress :percentage="taskProgress(row)" :status="taskStatus(row) === 'completed' ? 'success' : undefined" :stroke-width="8" /><span>{{ taskFinished(row) }}/{{ row.total || 0 }}</span></div></template></el-table-column>
         <el-table-column prop="createdAt" label="创建时间" min-width="170" sortable="custom"><template #default="{ row }">{{ formatTime(row.createdAt) }}</template></el-table-column>
         <el-table-column prop="completedAt" label="完成时间" min-width="170" sortable="custom"><template #default="{ row }">{{ formatTime(row.completedAt || (taskStatus(row) === 'completed' ? row.updatedAt : '')) }}</template></el-table-column>
-        <el-table-column prop="status" label="状态" min-width="100" sortable="custom"><template #default="{ row }"><el-tag :type="taskType(taskStatus(row))">{{ taskLabel(taskStatus(row)) }}</el-tag></template></el-table-column>
+        <el-table-column prop="status" label="状态" min-width="100" sortable="custom"><template #default="{ row }"><el-tag :type="taskType(taskStatus(row))">{{ taskLabel(row) }}</el-tag></template></el-table-column>
         <el-table-column prop="errorMessage" label="错误描述" min-width="240" show-overflow-tooltip sortable="custom"><template #default="{ row }"><span v-if="row.errorMessage" class="task-error">{{ row.errorMessage }}</span><span v-else class="empty-error">-</span></template></el-table-column>
         <el-table-column prop="stepTimeoutMinutes" label="每步超时" min-width="105" sortable="custom">
           <template #default="{ row }">{{ row.stepTimeoutMinutes || 3 }} 分钟</template>
@@ -630,7 +630,11 @@ const createTask = async () => {
 const taskFinished = row => Number(row.completed || 0)
 const taskProgress = row => { const totalCount = Number(row.total || 0); return totalCount > 0 ? Math.min(100, Math.round(taskFinished(row) / totalCount * 100)) : 0 }
 const taskStatus = row => row.status || ((Number(row.total || 0) > 0 && taskFinished(row) >= Number(row.total || 0)) ? 'completed' : 'stopped')
-const taskLabel = status => ({ running: '进行中', stopped: '已停止', completed: '已完成' }[status] || status || '未知'); const taskType = status => status === 'running' ? 'success' : status === 'completed' ? 'info' : 'warning'
+const taskLabel = row => {
+  const status = taskStatus(row)
+  if (status === 'stopped' && (row?.containerAbnormalPaused || row?.providerOfflinePaused)) return '已暂停'
+  return ({ running: '进行中', stopped: '已停止', completed: '已完成' }[status] || status || '未知')
+}; const taskType = status => status === 'running' ? 'success' : status === 'completed' ? 'info' : 'warning'
 const formatTime = value => value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '-'
 onMounted(async () => { await fetchTasks(true); refreshTimer = window.setInterval(() => fetchTasks(false), 5000) })
 onBeforeUnmount(() => { if (refreshTimer) window.clearInterval(refreshTimer); if (detailTimer) window.clearInterval(detailTimer) })

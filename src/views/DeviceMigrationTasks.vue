@@ -10,6 +10,7 @@
           <el-select v-model="filterStatus" placeholder="全部状态" clearable style="width:120px" @change="fetchTasks(true)">
             <el-option label="待执行" value="pending" />
             <el-option label="进行中" value="running" />
+            <el-option label="已暂停" value="paused" />
             <el-option label="已停止" value="stopped" />
             <el-option label="已完成" value="completed" />
           </el-select>
@@ -47,7 +48,7 @@
         <el-table-column label="操作" width="250" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="openDetail(row)">详情</el-button>
-            <el-button v-if="row.status === 'pending' || (row.status === 'stopped' && row.queued > 0)" link type="success" @click="startTask(row)">启动</el-button>
+            <el-button v-if="row.status === 'pending' || row.status === 'paused' || (row.status === 'stopped' && row.queued > 0)" link type="success" @click="startTask(row)">启动</el-button>
             <el-button v-if="row.status === 'running'" link type="warning" @click="stopTask(row)">停止</el-button>
             <el-button v-if="row.status !== 'running'" link type="danger" @click="deleteTask(row)">删除</el-button>
           </template>
@@ -237,8 +238,8 @@ const taskProgress = row => {
   const totalCount = Number(row.total || 0)
   return totalCount > 0 ? Math.min(100, Math.round(taskFinished(row) / totalCount * 100)) : 0
 }
-const taskStatusLabel = status => ({ pending: '待执行', running: '进行中', stopped: '已停止', completed: '已完成' }[status] || status || '未知')
-const taskStatusType = status => ({ pending: 'info', running: 'success', stopped: 'warning', completed: 'info' }[status] || 'info')
+const taskStatusLabel = status => ({ pending: '待执行', running: '进行中', paused: '已暂停', stopped: '已停止', completed: '已完成' }[status] || status || '未知')
+const taskStatusType = status => ({ pending: 'info', running: 'success', paused: 'warning', stopped: 'warning', completed: 'info' }[status] || 'info')
 const detailStatusLabel = status => ({ queued: '待执行', in_progress: '迁移中', completed: '已完成', failed: '失败', stopped: '已停止' }[status] || status || '未知')
 const detailStatusType = status => ({ queued: 'info', in_progress: 'primary', completed: 'success', failed: 'danger', stopped: 'warning' }[status] || 'info')
 const wsStatusLabel = status => ({ unregistered: '未注册', registering: '注册中', birthday_select: '选择生日', parental_link: '家长关联', normal: '正常', registered: '正常', logout: '登出', logged_out: '登出', banned: '封禁', pending_review: '待审核', in_review: '审核中', muted: '禁言', appealing: '申诉中', abnormal: '异常' }[status] || status || '未知')
