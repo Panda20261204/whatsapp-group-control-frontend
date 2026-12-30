@@ -1,0 +1,888 @@
+<template>
+  <div class="device-nurture">
+    <el-card class="page-card">
+      <div class="page-toolbar">
+        <div>
+          <h3>养号任务-真机</h3>
+          <p>养号容器与新号容器分离；每个新号匹配 n 个养号账号，周期 m 天。所有会话均为养号先发、新号后发，同一账号对只执行一次。</p>
+        </div>
+        <div class="toolbar-actions">
+          <el-button :icon="Refresh" @click="fetchTasks">刷新</el-button>
+          <el-button type="primary" :icon="Plus" @click="openCreate">创建任务</el-button>
+        </div>
+      </div>
+    </el-card>
+
+    <el-card class="filter-card" shadow="never">
+      <el-form inline @submit.prevent>
+        <el-form-item label="状态">
+          <el-select v-model="filters.status" clearable placeholder="全部状态" style="width: 150px">
+            <el-option v-for="(item, key) in taskStatusMap" :key="key" :label="item.text" :value="key" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="关键字">
+          <el-input v-model="filters.keyword" clearable placeholder="任务名称 / 容器 / 账号" style="width: 240px" @keyup.enter="search" />
+        </el-form-item>
+        <el-button type="primary" :icon="Search" @click="search">查询</el-button>
+        <el-button :icon="RefreshRight" @click="resetFilters">重置</el-button>
+      </el-form>
+    </el-card>
+
+    <el-card shadow="never">
+      <template #header>
+        <div class="table-title">
+          <span>任务列表</span>
+          <span>共 {{ total }} 个任务</span>
+        </div>
+      </template>
+      <el-table :data="tasks" border stripe v-loading="loading" empty-text="暂无真机养号任务">
+        <el-table-column label="任务名称" min-width="170" fixed="left">
+          <template #default="{ row }">
+            <div class="task-name">{{ row.name }}</div>
+            <el-tag size="small" :type="statusTag(row.status)">{{ statusText(row.status) }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="养号容器 / 新号容器" min-width="220">
+          <template #default="{ row }">
+            <div class="role-line">
+              <span class="role-badge nurture">养号</span>
+              <span class="role-text">{{ (row.nurtureContainers || []).join('、') || '-' }}</span>
+            </div>
+            <div class="role-line">
+              <span class="role-badge new">新号</span>
+              <span class="role-text">{{ (row.newContainers || []).join('、') || '-' }}</span>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column label="账号与匹配" min-width="170">
+          <template #default="{ row }">
+            <div>养号 {{ (row.nurtureAccounts || []).length }} 个 / 新号 {{ (row.newAccounts || []).length }} 个</div>
+            <div class="muted">每新号匹配 {{ row.matchesPerNew }} 个养号</div>
+          </template>
+        </el-table-column>
+        <el-table-column label="养号周期" min-width="150">
+          <template #default="{ row }">
+            <div>{{ row.nurtureCycleDays }} 天</div>
+            <div class="muted">截止 {{ formatDate(row.cycleEndsAt) }}</div>
+          </template>
+        </el-table-column>
+        <el-table-column label="每日会话 / 间隔" min-width="175">
+          <template #default="{ row }">
+            <div>每新号 {{ row.sessionsPerNewPerDay }} 次/天</div>
+            <div class="muted">养号间隔 {{ row.nurtureCooldownMin }}-{{ row.nurtureCooldownMax }} 分</div>
+            <div class="muted">新号间隔 {{ row.newCooldownMin }}-{{ row.newCooldownMax }} 分</div>
+          </template>
+        </el-table-column>
+        <el-table-column label="对话参数" min-width="195">
+          <template #default="{ row }">
+            <div>{{ row.minDelay }}-{{ row.maxDelay }} 秒 · {{ row.minRounds }}-{{ row.maxRounds }} 轮</div>
+            <div class="muted">首条确认 {{ row.firstReceiptMinutes }} 分 · 总期限 {{ row.matchTimeoutMinutes }} 分</div>
+            <div class="muted">最大并发 {{ row.maxConcurrent }} · {{ languageLabel(row.language) }}</div>
+          </template>
+        </el-table-column>
+        <el-table-column label="配对与会话" min-width="245">
+          <template #default="{ row }">
+            <div>{{ pairingSummary(row) }}</div>
+            <div class="muted">{{ sessionSummary(row) }}</div>
+            <div class="muted">{{ messageSummary(row) }}</div>
+            <el-progress :percentage="taskProgress(row)" :stroke-width="6" :show-text="true" />
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="220" fixed="right">
+          <template #default="{ row }">
+            <el-button link type="primary" size="small" @click="openDetail(row)">详情</el-button>
+            <el-button v-if="row.status === 'pending'" link type="success" size="small" @click="runAction(row, 'start')">启动</el-button>
+            <el-button v-if="row.status === 'running'" link type="warning" size="small" @click="runAction(row, 'pause')">暂停</el-button>
+            <el-button v-if="row.status === 'paused'" link type="success" size="small" @click="runAction(row, 'resume')">恢复</el-button>
+            <el-button v-if="row.status === 'running' || row.status === 'paused'" link type="danger" size="small" @click="runAction(row, 'stop')">停止</el-button>
+            <el-button v-if="['pending', 'stopped', 'completed'].includes(row.status)" link type="danger" size="small" @click="removeTask(row)">删除</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+      <div class="pager">
+        <el-pagination
+          v-model:current-page="page"
+          v-model:page-size="pageSize"
+          :page-sizes="[20, 50, 100]"
+          :total="total"
+          layout="total, sizes, prev, pager, next, jumper"
+          @size-change="handleTaskSizeChange"
+          @current-change="fetchTasks"
+        />
+      </div>
+    </el-card>
+
+    <!-- 创建任务 -->
+    <el-dialog v-model="createVisible" title="创建真机养号任务" width="960px" :close-on-click-modal="false" destroy-on-close>
+      <el-form ref="formRef" :model="form" :rules="rules" label-width="135px" class="create-form">
+        <div class="form-section-title">基础配置</div>
+        <el-row :gutter="16">
+          <el-col :span="14">
+            <el-form-item label="任务名称" prop="name">
+              <el-input v-model="form.name" maxlength="80" show-word-limit placeholder="例如：巴西新号养号-第1批" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="10">
+            <el-form-item label="消息语言" prop="language">
+              <el-select v-model="form.language" style="width: 100%">
+                <el-option label="Português (pt)" value="pt" />
+                <el-option label="English (en)" value="en" />
+                <el-option label="中文 (zh)" value="zh" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+        </el-row>
+
+        <div class="form-section-title">容器与账号 <span class="section-hint">养号容器与新号容器请分开选择</span></div>
+        <el-row :gutter="16">
+          <el-col :span="12">
+            <el-form-item label="养号容器" prop="nurtureContainers">
+              <el-select v-model="form.nurtureContainers" multiple filterable :loading="containersLoading" placeholder="选择养号容器" style="width: 100%">
+                <el-option v-for="c in containers" :key="'nurture-' + c.containerNumber" :label="containerLabel(c)" :value="c.containerNumber" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="新号容器" prop="newContainers">
+              <el-select v-model="form.newContainers" multiple filterable :loading="containersLoading" placeholder="选择新号容器" style="width: 100%">
+                <el-option v-for="c in containers" :key="'new-' + c.containerNumber" :label="containerLabel(c)" :value="c.containerNumber" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <div class="field-tip">容器在线数量有上限：调度会优先允许可开机的会话，在线已满时等待，不会超开。</div>
+        <el-row :gutter="16" style="margin-top: 12px">
+          <el-col :span="12">
+            <el-form-item label="养号账号" prop="nurtureAccounts">
+              <el-select
+                v-model="form.nurtureAccounts"
+                multiple
+                filterable
+                allow-create
+                default-first-option
+                collapse-tags
+                collapse-tags-tooltip
+                :max-collapse-tags="3"
+                :loading="accountOptionsLoading"
+                placeholder="选择或输入养号账号"
+                style="width: 100%"
+              >
+                <el-option v-for="account in accountOptions" :key="'nurture-account-' + account" :label="account" :value="account" />
+              </el-select>
+            </el-form-item>
+            <div class="field-tip">已选 {{ form.nurtureAccounts.length }} 个；建议数量 ≥ 新号数 × n，同一账号对只配对一次。</div>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="新号账号" prop="newAccounts">
+              <el-select
+                v-model="form.newAccounts"
+                multiple
+                filterable
+                allow-create
+                default-first-option
+                collapse-tags
+                collapse-tags-tooltip
+                :max-collapse-tags="3"
+                :loading="accountOptionsLoading"
+                placeholder="选择或输入新号账号"
+                style="width: 100%"
+              >
+                <el-option v-for="account in accountOptions" :key="'new-account-' + account" :label="account" :value="account" />
+              </el-select>
+            </el-form-item>
+            <div class="field-tip">已选 {{ form.newAccounts.length }} 个；养号账号与新号账号不能重叠。</div>
+          </el-col>
+        </el-row>
+
+        <div class="form-section-title">配对与周期 <span class="section-hint">会话结束后开始计算间隔时间，间隔结束且账号所在容器可用时才允许会话</span></div>
+        <el-row :gutter="16">
+          <el-col :span="8">
+            <el-form-item label="每新号匹配数 n" prop="matchesPerNew">
+              <el-input-number v-model="form.matchesPerNew" :min="1" :max="5000" :step="10" controls-position="right" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="养号周期 m（天）" prop="nurtureCycleDays">
+              <el-input-number v-model="form.nurtureCycleDays" :min="1" :max="3650" controls-position="right" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="新号每日会话数" prop="sessionsPerNewPerDay">
+              <el-input-number v-model="form.sessionsPerNewPerDay" :min="1" :max="10000" controls-position="right" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-row :gutter="16">
+          <el-col :span="8">
+            <el-form-item label="养号间隔最小（分）" prop="nurtureCooldownMin">
+              <el-input-number v-model="form.nurtureCooldownMin" :min="1" :max="1440" controls-position="right" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="养号间隔最大（分）" prop="nurtureCooldownMax">
+              <el-input-number v-model="form.nurtureCooldownMax" :min="1" :max="10080" controls-position="right" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="新号每日配额说明">
+              <span class="inline-note">每个新号按自然日限制会话次数</span>
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-row :gutter="16">
+          <el-col :span="8">
+            <el-form-item label="新号间隔最小（分）" prop="newCooldownMin">
+              <el-input-number v-model="form.newCooldownMin" :min="1" :max="1440" controls-position="right" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="新号间隔最大（分）" prop="newCooldownMax">
+              <el-input-number v-model="form.newCooldownMax" :min="1" :max="10080" controls-position="right" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+
+        <div class="form-section-title">对话参数 <span class="section-hint">参考真机互聊任务</span></div>
+        <el-row :gutter="16">
+          <el-col :span="8">
+            <el-form-item label="消息间隔最小（秒）" prop="minDelay">
+              <el-input-number v-model="form.minDelay" :min="1" :max="3600" controls-position="right" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="消息间隔最大（秒）" prop="maxDelay">
+              <el-input-number v-model="form.maxDelay" :min="1" :max="3600" controls-position="right" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="最大并发" prop="maxConcurrent">
+              <el-input-number v-model="form.maxConcurrent" :min="1" :max="1000" controls-position="right" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-row :gutter="16">
+          <el-col :span="8">
+            <el-form-item label="对话轮数最小" prop="minRounds">
+              <el-input-number v-model="form.minRounds" :min="1" :max="50" controls-position="right" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="对话轮数最大" prop="maxRounds">
+              <el-input-number v-model="form.maxRounds" :min="1" :max="100" controls-position="right" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="首条消息确认期限（分）" prop="firstReceiptMinutes">
+              <el-input-number v-model="form.firstReceiptMinutes" :min="1" :max="1440" controls-position="right" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-row :gutter="16">
+          <el-col :span="8">
+            <el-form-item label="单个匹配总期限（分）" prop="matchTimeoutMinutes">
+              <el-input-number v-model="form.matchTimeoutMinutes" :min="1" :max="1440" controls-position="right" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+      </el-form>
+      <template #footer>
+        <el-button @click="createVisible = false">取消</el-button>
+        <el-button type="primary" :loading="creating" @click="submitCreate">创建任务</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 任务详情 -->
+    <el-drawer v-model="detailVisible" :title="detailTask ? `任务详情 - ${detailTask.name}` : '任务详情'" size="76%" destroy-on-close>
+      <div v-if="detailTask" v-loading="detailLoading" class="detail-body">
+        <div class="detail-actions">
+          <el-tag :type="statusTag(detailTask.status)">{{ statusText(detailTask.status) }}</el-tag>
+          <span class="muted">任务 ID：{{ detailTask.id }}</span>
+          <el-button size="small" :icon="RefreshRight" @click="refreshDetail">刷新详情</el-button>
+        </div>
+        <el-alert v-if="detailTask.completionReason" :title="`完成说明：${detailTask.completionReason}`" type="info" :closable="false" show-icon style="margin-bottom: 12px" />
+
+        <el-descriptions :column="3" border size="small">
+          <el-descriptions-item label="消息语言">{{ languageLabel(detailTask.language) }}</el-descriptions-item>
+          <el-descriptions-item label="养号周期">{{ detailTask.nurtureCycleDays }} 天</el-descriptions-item>
+          <el-descriptions-item label="周期截止">{{ formatDate(detailTask.cycleEndsAt) }}</el-descriptions-item>
+          <el-descriptions-item label="养号容器">{{ (detailTask.nurtureContainers || []).join('、') || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="新号容器">{{ (detailTask.newContainers || []).join('、') || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="每新号匹配 / 每日会话">{{ detailTask.matchesPerNew }} 个 / {{ detailTask.sessionsPerNewPerDay }} 次</el-descriptions-item>
+          <el-descriptions-item label="养号账号" :span="3">{{ (detailTask.nurtureAccounts || []).join('、') || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="新号账号" :span="3">{{ (detailTask.newAccounts || []).join('、') || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="间隔时间">养号 {{ detailTask.nurtureCooldownMin }}-{{ detailTask.nurtureCooldownMax }} 分；新号 {{ detailTask.newCooldownMin }}-{{ detailTask.newCooldownMax }} 分</el-descriptions-item>
+          <el-descriptions-item label="消息间隔 / 轮数">{{ detailTask.minDelay }}-{{ detailTask.maxDelay }} 秒 / {{ detailTask.minRounds }}-{{ detailTask.maxRounds }} 轮</el-descriptions-item>
+          <el-descriptions-item label="期限 / 并发">首条 {{ detailTask.firstReceiptMinutes }} 分；总期限 {{ detailTask.matchTimeoutMinutes }} 分；并发 {{ detailTask.maxConcurrent }}</el-descriptions-item>
+          <el-descriptions-item label="配对统计" :span="3">{{ pairingSummary(detailTask) }}</el-descriptions-item>
+          <el-descriptions-item label="会话统计" :span="3">{{ sessionSummary(detailTask) }}；{{ messageSummary(detailTask) }}</el-descriptions-item>
+          <el-descriptions-item label="创建时间">{{ formatDate(detailTask.createdAt) }}</el-descriptions-item>
+          <el-descriptions-item label="启动时间">{{ formatDate(detailTask.startedAt) }}</el-descriptions-item>
+          <el-descriptions-item label="完成时间">{{ formatDate(detailTask.completedAt) }}</el-descriptions-item>
+        </el-descriptions>
+
+        <el-tabs v-model="detailTab" class="detail-tabs" @tab-change="fetchDetailTab">
+          <el-tab-pane label="配对列表" name="pairings">
+            <div class="tab-toolbar">
+              <el-select v-model="pairingStatus" clearable placeholder="全部配对状态" style="width: 160px" @change="handlePairingFilterChange">
+                <el-option v-for="(item, key) in pairingStatusMap" :key="key" :label="item.text" :value="key" />
+              </el-select>
+              <span class="muted">共 {{ pairingTotal }} 条配对</span>
+            </div>
+            <el-table :data="pairings" border stripe v-loading="pairingLoading" empty-text="暂无配对">
+              <el-table-column prop="nurtureAccount" label="养号账号（先发）" min-width="150" />
+              <el-table-column prop="newAccount" label="新号账号（后发）" min-width="150" />
+              <el-table-column label="状态" width="100" align="center">
+                <template #default="{ row }"><el-tag size="small" :type="statusTagOf(pairingStatusMap, row.status)">{{ statusTextOf(pairingStatusMap, row.status) }}</el-tag></template>
+              </el-table-column>
+              <el-table-column prop="totalMessages" label="消息数" width="80" align="center" />
+              <el-table-column prop="failureReason" label="失败原因" min-width="180" show-overflow-tooltip><template #default="{ row }">{{ row.failureReason || '-' }}</template></el-table-column>
+              <el-table-column label="开始时间" min-width="160"><template #default="{ row }">{{ formatDate(row.startedAt) }}</template></el-table-column>
+              <el-table-column label="结束时间" min-width="160"><template #default="{ row }">{{ formatDate(row.endedAt) }}</template></el-table-column>
+            </el-table>
+            <div class="pager">
+              <el-pagination v-model:current-page="pairingPage" v-model:page-size="pairingPageSize" :page-sizes="[20, 50, 100]" :total="pairingTotal" layout="total, sizes, prev, pager, next" @size-change="handlePairingSizeChange" @current-change="fetchPairings" />
+            </div>
+          </el-tab-pane>
+
+          <el-tab-pane label="会话列表" name="sessions">
+            <div class="tab-toolbar">
+              <el-select v-model="sessionStatus" clearable placeholder="全部会话状态" style="width: 160px" @change="handleSessionFilterChange">
+                <el-option v-for="(item, key) in sessionStatusMap" :key="key" :label="item.text" :value="key" />
+              </el-select>
+              <span class="muted">共 {{ sessionTotal }} 条会话</span>
+            </div>
+            <el-table :data="sessions" border stripe v-loading="sessionLoading" empty-text="暂无会话">
+              <el-table-column label="会话双方" min-width="220">
+                <template #default="{ row }">
+                  <div><span class="role-badge nurture">养号</span> {{ row.nurtureAccount }}</div>
+                  <div><span class="role-badge new">新号</span> {{ row.newAccount }}</div>
+                </template>
+              </el-table-column>
+              <el-table-column label="所在容器 / 设备" min-width="200">
+                <template #default="{ row }">
+                  <div>养号：{{ row.nurtureContainer || '-' }} · {{ row.nurtureSerial || '-' }}</div>
+                  <div>新号：{{ row.newContainer || '-' }} · {{ row.newSerial || '-' }}</div>
+                </template>
+              </el-table-column>
+              <el-table-column label="状态" width="100" align="center">
+                <template #default="{ row }"><el-tag size="small" :type="statusTagOf(sessionStatusMap, row.status)">{{ statusTextOf(sessionStatusMap, row.status) }}</el-tag></template>
+              </el-table-column>
+              <el-table-column label="消息 / 目标轮数" width="125" align="center">
+                <template #default="{ row }">{{ row.chatCount || 0 }} / {{ row.roundTarget || 0 }}</template>
+              </el-table-column>
+              <el-table-column label="开始 / 结束" min-width="180">
+                <template #default="{ row }">
+                  <div>{{ formatDate(row.startedAt) }}</div>
+                  <div class="muted">结束：{{ formatDate(row.endedAt) }}</div>
+                </template>
+              </el-table-column>
+              <el-table-column prop="failureReason" label="失败原因" min-width="180" show-overflow-tooltip><template #default="{ row }">{{ row.failureReason || '-' }}</template></el-table-column>
+              <el-table-column label="操作" width="100" fixed="right">
+                <template #default="{ row }"><el-button link type="primary" size="small" @click="openMessages(row)">查看消息</el-button></template>
+              </el-table-column>
+            </el-table>
+            <div class="pager">
+              <el-pagination v-model:current-page="sessionPage" v-model:page-size="sessionPageSize" :page-sizes="[20, 50, 100]" :total="sessionTotal" layout="total, sizes, prev, pager, next" @size-change="handleSessionSizeChange" @current-change="fetchSessions" />
+            </div>
+          </el-tab-pane>
+        </el-tabs>
+      </div>
+    </el-drawer>
+
+    <!-- 会话消息 -->
+    <el-dialog v-model="messagesVisible" :title="messagesTitle" width="920px" destroy-on-close>
+      <el-table :data="messages" border stripe v-loading="messagesLoading" empty-text="暂无消息">
+        <el-table-column label="轮次 / 序号" width="110" align="center">
+          <template #default="{ row }">第 {{ row.round || 0 }} 轮 · #{{ row.sequence || 0 }}</template>
+        </el-table-column>
+        <el-table-column label="方向" width="110" align="center">
+          <template #default="{ row }">{{ messageDirection(row) }}</template>
+        </el-table-column>
+        <el-table-column prop="fromAccount" label="发送方" min-width="130" />
+        <el-table-column prop="toAccount" label="接收方" min-width="130" />
+        <el-table-column prop="content" label="消息内容" min-width="220" show-overflow-tooltip />
+        <el-table-column label="状态" width="95" align="center">
+          <template #default="{ row }"><el-tag size="small" :type="statusTagOf(messageStatusMap, row.status)">{{ statusTextOf(messageStatusMap, row.status) }}</el-tag></template>
+        </el-table-column>
+        <el-table-column label="发送时间" min-width="160"><template #default="{ row }">{{ formatDate(row.sentAt) }}</template></el-table-column>
+        <el-table-column prop="errorMsg" label="失败原因" min-width="160" show-overflow-tooltip><template #default="{ row }">{{ row.errorMsg || '-' }}</template></el-table-column>
+      </el-table>
+      <div class="pager">
+        <el-pagination v-model:current-page="messagePage" v-model:page-size="messagePageSize" :page-sizes="[20, 50, 100]" :total="messageTotal" layout="total, sizes, prev, pager, next" @size-change="handleMessageSizeChange" @current-change="fetchMessages" />
+      </div>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup>
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import dayjs from 'dayjs'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { Plus, Refresh, RefreshRight, Search } from '@element-plus/icons-vue'
+import api from '@/api'
+import deviceNurtureApi from '@/api/deviceNurture'
+
+const taskStatusMap = {
+  pending: { text: '待启动', type: 'info' },
+  running: { text: '运行中', type: 'success' },
+  paused: { text: '已暂停', type: 'warning' },
+  stopped: { text: '已停止', type: 'info' },
+  completed: { text: '已完成', type: 'primary' },
+}
+const pairingStatusMap = {
+  pending: { text: '待开始', type: 'info' },
+  active: { text: '进行中', type: 'primary' },
+  completed: { text: '已完成', type: 'success' },
+  failed: { text: '失败', type: 'danger' },
+  expired: { text: '已过期', type: 'warning' },
+  cancelled: { text: '已取消', type: 'info' },
+}
+const sessionStatusMap = {
+  active: { text: '进行中', type: 'success' },
+  completed: { text: '已完成', type: 'primary' },
+  failed: { text: '失败', type: 'danger' },
+  cancelled: { text: '已取消', type: 'info' },
+  expired: { text: '已过期', type: 'warning' },
+}
+const messageStatusMap = {
+  queued: { text: '待发送', type: 'warning' },
+  sent: { text: '已发送', type: 'success' },
+  failed: { text: '发送失败', type: 'danger' },
+}
+const languageMap = { pt: 'Português (pt)', en: 'English (en)', zh: '中文 (zh)' }
+
+const statusText = (status) => taskStatusMap[status]?.text || status || '-'
+const statusTag = (status) => taskStatusMap[status]?.type || 'info'
+const statusTextOf = (map, status) => map[status]?.text || status || '-'
+const statusTagOf = (map, status) => map[status]?.type || 'info'
+const languageLabel = (language) => languageMap[language] || language || '-'
+const formatDate = (value) => {
+  if (!value || String(value).startsWith('0001-01-01')) return '-'
+  const date = dayjs(value)
+  return date.isValid() ? date.format('YYYY-MM-DD HH:mm:ss') : '-'
+}
+const errorMessage = (error, fallback) => error?.response?.data?.message || error?.message || fallback
+
+const pairingSummary = (row) => {
+  const s = row.stats || {}
+  return `配对 ${s.totalPairs || 0}（完成 ${s.completedPairs || 0} / 进行中 ${s.activePairs || 0} / 等待 ${s.pendingPairs || 0} / 异常 ${Number(s.failedPairs || 0) + Number(s.expiredPairs || 0) + Number(s.cancelledPairs || 0)}）`
+}
+const sessionSummary = (row) => {
+  const s = row.stats || {}
+  return `会话 活跃 ${s.activeSessions || 0} / 完成 ${s.completedSessions || 0} / 异常 ${Number(s.failedSessions || 0) + Number(s.expiredSessions || 0) + Number(s.cancelledSessions || 0)}`
+}
+const messageSummary = (row) => {
+  const s = row.stats || {}
+  return `消息 成功 ${s.messagesSent || 0} / 排队 ${s.messagesQueued || 0} / 失败 ${s.messagesFailed || 0}`
+}
+const taskProgress = (row) => {
+  const s = row.stats || {}
+  const totalPairs = Number(s.totalPairs || 0)
+  if (!totalPairs) return 0
+  const done = Number(s.completedPairs || 0) + Number(s.failedPairs || 0) + Number(s.expiredPairs || 0) + Number(s.cancelledPairs || 0)
+  return Math.min(100, Math.round((done / totalPairs) * 100))
+}
+
+// ---------- 任务列表 ----------
+const tasks = ref([])
+const total = ref(0)
+const page = ref(1)
+const pageSize = ref(20)
+const loading = ref(false)
+const filters = reactive({ status: '', keyword: '' })
+
+const fetchTasks = async () => {
+  loading.value = true
+  try {
+    const res = await deviceNurtureApi.getTasks({
+      status: filters.status || undefined,
+      keyword: filters.keyword || undefined,
+      page: page.value,
+      page_size: pageSize.value,
+    })
+    tasks.value = res.data?.data || []
+    total.value = Number(res.data?.total || 0)
+  } catch (error) {
+    ElMessage.error(errorMessage(error, '加载任务列表失败'))
+  } finally {
+    loading.value = false
+  }
+}
+const search = () => { page.value = 1; fetchTasks() }
+const resetFilters = () => { filters.status = ''; filters.keyword = ''; page.value = 1; fetchTasks() }
+const handleTaskSizeChange = () => { page.value = 1; fetchTasks() }
+
+const actionText = { start: '启动', pause: '暂停', resume: '恢复', stop: '停止' }
+const actionConfirm = {
+  start: '启动后会按配置生成会话并优先安排可开机的会话，确认启动吗？',
+  pause: '暂停后不会新建会话，已创建的会话在暂停期间不计入期限，确认暂停吗？',
+  resume: '恢复后会顺延周期、会话期限和未到期冷却时间，确认恢复吗？',
+  stop: '停止后任务不可恢复，运行中的会话会结束，未完成的配对会取消，确认停止吗？',
+}
+const runAction = async (row, action) => {
+  try {
+    await ElMessageBox.confirm(actionConfirm[action] || `确认${actionText[action]}任务“${row.name}”吗？`, `${actionText[action]}任务`, {
+      type: action === 'stop' ? 'warning' : 'info',
+      confirmButtonText: actionText[action],
+      cancelButtonText: '取消',
+    })
+  } catch {
+    return
+  }
+  try {
+    await deviceNurtureApi[`${action}Task`](row.id)
+    ElMessage.success(`任务已${actionText[action]}`)
+    fetchTasks()
+  } catch (error) {
+    ElMessage.error(errorMessage(error, `${actionText[action]}任务失败`))
+    fetchTasks()
+  }
+}
+const removeTask = async (row) => {
+  try {
+    await ElMessageBox.confirm(`删除任务“${row.name}”后，该任务的配对、会话及消息记录将一并删除且不可恢复，确认删除吗？`, '删除任务', {
+      type: 'warning',
+      confirmButtonText: '删除',
+      cancelButtonText: '取消',
+    })
+  } catch {
+    return
+  }
+  try {
+    await deviceNurtureApi.deleteTask(row.id)
+    ElMessage.success('任务已删除')
+    if (tasks.value.length === 1 && page.value > 1) page.value -= 1
+    fetchTasks()
+  } catch (error) {
+    ElMessage.error(errorMessage(error, '删除任务失败'))
+    fetchTasks()
+  }
+}
+
+// ---------- 创建任务 ----------
+const defaultForm = () => ({
+  name: '',
+  language: 'pt',
+  nurtureContainers: [],
+  newContainers: [],
+  nurtureAccounts: [],
+  newAccounts: [],
+  matchesPerNew: 50,
+  nurtureCycleDays: 7,
+  sessionsPerNewPerDay: 2,
+  nurtureCooldownMin: 30,
+  nurtureCooldownMax: 60,
+  newCooldownMin: 20,
+  newCooldownMax: 40,
+  minDelay: 30,
+  maxDelay: 60,
+  minRounds: 3,
+  maxRounds: 4,
+  maxConcurrent: 4,
+  firstReceiptMinutes: 5,
+  matchTimeoutMinutes: 30,
+})
+const form = reactive(defaultForm())
+const formRef = ref()
+const createVisible = ref(false)
+const creating = ref(false)
+const containers = ref([])
+const containersLoading = ref(false)
+const accountOptions = ref([])
+const accountOptionsLoading = ref(false)
+let accountRequestId = 0
+
+const requiredArray = (message) => [{ type: 'array', required: true, min: 1, message, trigger: 'change' }]
+const rules = {
+  name: [{ required: true, whitespace: true, message: '请输入任务名称', trigger: 'blur' }],
+  nurtureContainers: requiredArray('请选择养号容器'),
+  newContainers: requiredArray('请选择新号容器'),
+  nurtureAccounts: requiredArray('请选择或输入养号账号'),
+  newAccounts: requiredArray('请选择或输入新号账号'),
+}
+
+const containerLabel = (c) => {
+  const info = []
+  if (c.onlineCount != null || c.onlineLimit != null) info.push(`在线 ${c.onlineCount ?? '-'}/${c.onlineLimit ?? '-'}`)
+  if (c.availableSlots != null) info.push(`可开 ${c.availableSlots}`)
+  return info.length ? `${c.containerNumber}（${info.join('，')}）` : c.containerNumber
+}
+
+const fetchContainers = async () => {
+  containersLoading.value = true
+  try {
+    const res = await api.get('/containers/list')
+    containers.value = Array.isArray(res.data) ? res.data : []
+  } catch (error) {
+    ElMessage.warning(`加载容器列表失败：${errorMessage(error, '请稍后重试')}`)
+  } finally {
+    containersLoading.value = false
+  }
+}
+
+const fetchContainerAccounts = async (containerNumber) => {
+  const numbers = []
+  const pageSize = 500
+  let currentPage = 1
+  let totalCount = 0
+  while (currentPage <= 30) {
+    const res = await api.get('/devices/list', { params: { containerNumber, page: currentPage, page_size: pageSize } })
+    const payload = res.data || {}
+    const list = payload.data || []
+    for (const device of list) {
+      if (device.wsNumber) numbers.push(device.wsNumber)
+    }
+    totalCount = Number(payload.total || payload.pageSize || 0)
+    if (!list.length || (totalCount && currentPage * pageSize >= totalCount) || list.length < pageSize) break
+    currentPage += 1
+  }
+  return numbers
+}
+
+const loadAccountOptions = async () => {
+  const selected = [...new Set([...form.nurtureContainers, ...form.newContainers])]
+  const requestId = ++accountRequestId
+  if (!selected.length) {
+    accountOptions.value = []
+    accountOptionsLoading.value = false
+    return
+  }
+  accountOptionsLoading.value = true
+  try {
+    const groups = await Promise.all(selected.map(fetchContainerAccounts))
+    if (requestId !== accountRequestId) return
+    accountOptions.value = [...new Set(groups.flat())].sort((a, b) => String(a).localeCompare(String(b)))
+  } catch (error) {
+    if (requestId === accountRequestId) ElMessage.warning(`加载容器账号失败：${errorMessage(error, '请稍后重试')}`)
+  } finally {
+    if (requestId === accountRequestId) accountOptionsLoading.value = false
+  }
+}
+
+watch(
+  () => `${form.nurtureContainers.join('|')}##${form.newContainers.join('|')}`,
+  () => { loadAccountOptions() }
+)
+
+const openCreate = async () => {
+  Object.assign(form, defaultForm())
+  accountOptions.value = []
+  createVisible.value = true
+  await fetchContainers()
+  nextTick(() => formRef.value?.clearValidate())
+}
+
+const crossFieldError = () => {
+  if (form.nurtureAccounts.some((account) => form.newAccounts.includes(account))) return '养号账号与新号账号不能重叠'
+  if (form.nurtureAccounts.length < form.matchesPerNew) return `养号账号数量不足：每个新号需要匹配 ${form.matchesPerNew} 个养号账号`
+  if (form.nurtureCooldownMax < form.nurtureCooldownMin) return '养号间隔最大值不能小于最小值'
+  if (form.newCooldownMax < form.newCooldownMin) return '新号间隔最大值不能小于最小值'
+  if (form.maxDelay < form.minDelay) return '消息间隔最大值不能小于最小值'
+  if (form.maxRounds < form.minRounds) return '对话轮数最大值不能小于最小值'
+  if (form.firstReceiptMinutes > form.matchTimeoutMinutes) return '首条消息确认期限不能大于单个匹配总期限'
+  return ''
+}
+
+const submitCreate = async () => {
+  if (!formRef.value) return
+  try {
+    await formRef.value.validate()
+  } catch {
+    return
+  }
+  const error = crossFieldError()
+  if (error) {
+    ElMessage.warning(error)
+    return
+  }
+  creating.value = true
+  try {
+    const payload = JSON.parse(JSON.stringify(form))
+    await deviceNurtureApi.createTask(payload)
+    ElMessage.success('真机养号任务创建成功')
+    createVisible.value = false
+    page.value = 1
+    fetchTasks()
+  } catch (err) {
+    ElMessage.error(errorMessage(err, '创建任务失败'))
+  } finally {
+    creating.value = false
+  }
+}
+
+// ---------- 任务详情 ----------
+const detailVisible = ref(false)
+const detailTask = ref(null)
+const detailLoading = ref(false)
+const detailTab = ref('pairings')
+const pairings = ref([])
+const pairingTotal = ref(0)
+const pairingPage = ref(1)
+const pairingPageSize = ref(20)
+const pairingLoading = ref(false)
+const pairingStatus = ref('')
+const sessions = ref([])
+const sessionTotal = ref(0)
+const sessionPage = ref(1)
+const sessionPageSize = ref(20)
+const sessionLoading = ref(false)
+const sessionStatus = ref('')
+
+const fetchTaskDetail = async (id) => {
+  if (!id) return
+  detailLoading.value = true
+  try {
+    const res = await deviceNurtureApi.getTaskDetail(id)
+    if (res.data) detailTask.value = res.data
+  } catch (error) {
+    ElMessage.error(errorMessage(error, '加载任务详情失败'))
+  } finally {
+    detailLoading.value = false
+  }
+}
+const fetchPairings = async () => {
+  if (!detailTask.value?.id) return
+  pairingLoading.value = true
+  try {
+    const res = await deviceNurtureApi.getPairings(detailTask.value.id, {
+      status: pairingStatus.value || undefined,
+      page: pairingPage.value,
+      page_size: pairingPageSize.value,
+    })
+    pairings.value = res.data?.data || []
+    pairingTotal.value = Number(res.data?.total || 0)
+  } catch (error) {
+    ElMessage.error(errorMessage(error, '加载配对列表失败'))
+  } finally {
+    pairingLoading.value = false
+  }
+}
+const fetchSessions = async () => {
+  if (!detailTask.value?.id) return
+  sessionLoading.value = true
+  try {
+    const res = await deviceNurtureApi.getSessions(detailTask.value.id, {
+      status: sessionStatus.value || undefined,
+      page: sessionPage.value,
+      page_size: sessionPageSize.value,
+    })
+    sessions.value = res.data?.data || []
+    sessionTotal.value = Number(res.data?.total || 0)
+  } catch (error) {
+    ElMessage.error(errorMessage(error, '加载会话列表失败'))
+  } finally {
+    sessionLoading.value = false
+  }
+}
+const fetchDetailTab = () => {
+  if (detailTab.value === 'pairings') return fetchPairings()
+  return fetchSessions()
+}
+const refreshDetail = () => {
+  if (!detailTask.value?.id) return
+  fetchTaskDetail(detailTask.value.id)
+  fetchPairings()
+  fetchSessions()
+}
+const handlePairingFilterChange = () => { pairingPage.value = 1; fetchPairings() }
+const handleSessionFilterChange = () => { sessionPage.value = 1; fetchSessions() }
+const handlePairingSizeChange = () => { pairingPage.value = 1; fetchPairings() }
+const handleSessionSizeChange = () => { sessionPage.value = 1; fetchSessions() }
+
+const openDetail = async (row) => {
+  detailTask.value = row
+  detailTab.value = 'pairings'
+  pairingStatus.value = ''
+  sessionStatus.value = ''
+  pairingPage.value = 1
+  sessionPage.value = 1
+  pairings.value = []
+  sessions.value = []
+  pairingTotal.value = 0
+  sessionTotal.value = 0
+  detailVisible.value = true
+  await Promise.all([fetchTaskDetail(row.id), fetchPairings(), fetchSessions()])
+}
+
+// ---------- 会话消息 ----------
+const messagesVisible = ref(false)
+const messagesLoading = ref(false)
+const messages = ref([])
+const messageTotal = ref(0)
+const messagePage = ref(1)
+const messagePageSize = ref(20)
+const messageSession = ref(null)
+const messagesTitle = computed(() => (messageSession.value
+  ? `会话消息 - 养号 ${messageSession.value.nurtureAccount} → 新号 ${messageSession.value.newAccount}`
+  : '会话消息'))
+const messageDirection = (row) => {
+  if (row.fromRole === 'nurture') return '养号 → 新号'
+  if (row.fromRole === 'new') return '新号 → 养号'
+  return '-'
+}
+const fetchMessages = async () => {
+  if (!messageSession.value?.id) return
+  messagesLoading.value = true
+  try {
+    const res = await deviceNurtureApi.getMessages(messageSession.value.id, {
+      page: messagePage.value,
+      page_size: messagePageSize.value,
+    })
+    messages.value = res.data?.data || []
+    messageTotal.value = Number(res.data?.total || 0)
+  } catch (error) {
+    ElMessage.error(errorMessage(error, '加载会话消息失败'))
+  } finally {
+    messagesLoading.value = false
+  }
+}
+const openMessages = async (session) => {
+  messageSession.value = session
+  messages.value = []
+  messageTotal.value = 0
+  messagePage.value = 1
+  messagesVisible.value = true
+  await fetchMessages()
+}
+const handleMessageSizeChange = () => { messagePage.value = 1; fetchMessages() }
+
+let refreshTimer = null
+onMounted(() => {
+  fetchTasks()
+  refreshTimer = setInterval(() => {
+    if (!loading.value && !createVisible.value && !detailVisible.value && !messagesVisible.value) fetchTasks()
+  }, 5000)
+})
+onBeforeUnmount(() => {
+  if (refreshTimer) clearInterval(refreshTimer)
+})
+</script>
+
+<style scoped>
+.device-nurture { min-height: 100%; }
+.page-card { margin-bottom: 16px; }
+.page-toolbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.page-toolbar h3 { margin: 0 0 6px; font-size: 18px; }
+.page-toolbar p { margin: 0; color: var(--muted, #9aa2af); font-size: 13px; line-height: 1.6; }
+.toolbar-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.filter-card { margin-bottom: 16px; }
+.table-title { display: flex; justify-content: space-between; align-items: center; }
+.table-title span:last-child { color: var(--el-text-color-secondary); font-size: 13px; }
+.task-name { font-weight: 600; margin-bottom: 6px; word-break: break-all; }
+.muted { color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.5; }
+.role-line { display: flex; align-items: flex-start; gap: 6px; margin-bottom: 4px; }
+.role-text { word-break: break-all; }
+.role-badge { display: inline-block; flex-shrink: 0; padding: 0 6px; border-radius: 4px; font-size: 12px; line-height: 20px; color: #fff; }
+.role-badge.nurture { background: #409eff; }
+.role-badge.new { background: #67c23a; }
+.pager { display: flex; justify-content: flex-end; margin-top: 16px; }
+.create-form { padding-right: 12px; }
+.form-section-title { font-weight: 600; font-size: 14px; color: var(--el-text-color-primary); margin: 4px 0 14px; padding-left: 8px; border-left: 3px solid var(--el-color-primary); }
+.section-hint { font-weight: 400; font-size: 12px; color: var(--el-text-color-secondary); margin-left: 8px; }
+.field-tip { margin: -10px 0 8px 135px; color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.5; }
+.inline-note { color: var(--el-text-color-secondary); font-size: 12px; }
+.detail-actions { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.detail-actions .muted { flex: 1; word-break: break-all; }
+.detail-tabs { margin-top: 18px; }
+.tab-toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+</style>

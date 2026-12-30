@@ -206,7 +206,7 @@ const routes = [
       {
         path: "nurture/device",
         name: "NurtureDevice",
-        component: () => import("@/views/Nurture.vue"),
+        component: () => import("@/views/DeviceNurture.vue"),
         meta: { title: "养号任务-真机", icon: Monitor, roles: [1, 2], group: "cloudphone", nurtureMode: "device" },
       },
       {
