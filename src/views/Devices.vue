@@ -65,9 +65,9 @@
             </el-dropdown>
           </div>
           <div class="device-table-toolbar"><span>云手机列表</span><div class="device-table-toolbar-actions"><el-dropdown @command="handleBatchWebAction"><el-button size="small">网页操作<el-icon class="el-icon--right"><ArrowDown /></el-icon></el-button><template #dropdown><el-dropdown-menu><el-dropdown-item command="online" :disabled="!selectedWebOnlineDevices.length">批量网页上线</el-dropdown-item><el-dropdown-item command="offline" :disabled="!selectedWebOfflineDevices.length">批量网页下线</el-dropdown-item></el-dropdown-menu></template></el-dropdown><el-button type="primary" plain size="small" :disabled="!selectedScreenDevices.length" @click="openSelectedScreens">查看画面</el-button><TableColumnSettings v-model:columns="deviceColumns" storage-key="table-columns:devices:v4" :required-keys="['selection', 'serialNumber', 'wsNumber', 'actions']" /></div></div>
-          <el-table ref="devicesTableRef" class="devices-table" :data="devices" v-loading="loading" :row-class-name="deviceRowClassName" @selection-change="selectedDevices = $event" @sort-change="handleDeviceSortChange">
+          <el-table ref="devicesTableRef" class="devices-table" :data="devices" row-key="id" v-loading="loading" :row-class-name="deviceRowClassName" @selection-change="selectedDevices = $event" @sort-change="handleDeviceSortChange">
             <template v-for="column in visibleDeviceColumns" :key="column.key">
-            <el-table-column v-if="column.key === 'selection'" type="selection" width="48" />
+            <el-table-column v-if="column.key === 'selection'" type="selection" width="48" :reserve-selection="true" />
             <el-table-column v-if="column.key === 'serialNumber'" prop="serialNumber" label="序列号" min-width="210" fixed="left" sortable="custom"><template #default="{ row }"><span class="copy-cell"><span>{{ row.serialNumber || '-' }}</span><el-button link size="small" title="复制序列号" :disabled="!row.serialNumber" @click="copyToClipboard(row.serialNumber, '已复制序列号')"><el-icon><DocumentCopy /></el-icon></el-button></span></template></el-table-column>
             <el-table-column v-if="column.key === 'wsNumber'" prop="wsNumber" label="WS号码" min-width="180" fixed="left" sortable="custom"><template #default="{ row }"><span class="copy-cell"><span>{{ row.wsNumber || '-' }}</span><el-button link size="small" title="复制 WS 号码" :disabled="!row.wsNumber" @click="copyToClipboard(row.wsNumber, '已复制 WS 号码')"><el-icon><DocumentCopy /></el-icon></el-button></span></template></el-table-column>
             <el-table-column v-if="column.key === 'matchCount'" prop="matchCount" label="互聊搭档" min-width="100" align="center"><template #default="{ row }"><el-button link type="primary" :disabled="!row.matchCount" @click="openMatchRecords(row)">{{ row.matchCount || 0 }}</el-button></template></el-table-column>
@@ -485,9 +485,19 @@ const fetchDevices = async (silent = false) => {
   if (!silent) loading.value = true
   try {
     const [res] = await Promise.all([api.get('/devices/list', { params: { ...deviceFilters, matchCount: matchCountFilterValue(), page: devicePage.value, page_size: devicePageSize.value, ...deviceSortParams() } }), fetchProviderStatus()])
+    if (!silent) {
+      devicesTableRef.value?.clearSelection()
+      selectedDevices.value = []
+    }
+    const selectedIds = silent ? new Set(selectedDevices.value.map(row => row.id)) : null
     devices.value = res.data.data || []
     deviceTotal.value = res.data.total || 0
     await nextTick()
+    if (selectedIds?.size) {
+      const rowsToSelect = devices.value.filter(row => selectedIds.has(row.id))
+      rowsToSelect.forEach(row => devicesTableRef.value?.toggleRowSelection(row, true))
+      selectedDevices.value = rowsToSelect
+    }
     updateOperationColumnWidth()
   } catch (e) {
     if (!silent) ElMessage.error(e.message || '获取设备失败')
@@ -591,14 +601,16 @@ const openWebLink = async (mode, row) => {
     const res = mode === 'qr'
       ? await api.post(`/devices/${encodeURIComponent(row.id)}/web-link/qr`)
       : await api.post(`/devices/${encodeURIComponent(row.id)}/web-link`)
-    webLinkExpireAt = Date.now() + 2 * 60 * 1000
+    const reused = Boolean(res.data?.reused)
+    const serverExpiresAt = res.data?.expiresAt ? new Date(res.data.expiresAt).getTime() : NaN
+    webLinkExpireAt = reused && Number.isFinite(serverExpiresAt) ? serverExpiresAt : Date.now() + 2 * 60 * 1000
     if (mode === 'qr') {
       webLinkQRCode.value = res.data?.qrCode || ''
-      addWebLinkEvent('二维码已生成并下发到云手机，请在云手机或此处扫码', 'info')
+      addWebLinkEvent(reused ? '继续使用已生成的二维码，无需重新获取' : '二维码已生成并下发到云手机，请在云手机或此处扫码', 'info')
     } else {
       webLinkCode.value = res.data?.pairingCode || ''
-      if (webLinkCode.value) addWebLinkEvent(`配对码已生成：${webLinkCode.value}`, 'success')
-      addWebLinkEvent('配对码已下发到云手机，请在云手机中输入', 'info')
+      if (webLinkCode.value) addWebLinkEvent(`${reused ? '继续使用已生成的配对码' : '配对码已生成'}：${webLinkCode.value}`, 'success')
+      if (!reused) addWebLinkEvent('配对码已下发到云手机，请在云手机中输入', 'info')
     }
     webLinkRunning.value = true
     webLinkState.value = 'waiting'
