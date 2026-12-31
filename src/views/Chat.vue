@@ -927,9 +927,21 @@
               style="padding:10px; background:#fff; border-bottom:1px solid #ebeef5; display:flex; justify-content:space-between; align-items:center;">
               <span style="font-weight:bold; font-size:13px;">
                 <template v-if="currentChatSessionInfo">
-                  <span style="color: #409eff;">{{ formatAccount(currentChatSessionInfo.accountA) }}</span>
+                  <span class="chat-header-account" style="color: #409eff;">
+                    <span>{{ formatAccount(currentChatSessionInfo.accountA) }}</span>
+                    <el-button v-if="chatMode === 'device_task'" link type="primary" size="small"
+                      :disabled="!canOpenChatScreen(currentChatSessionInfo.accountA)"
+                      :title="chatScreenButtonTitle(currentChatSessionInfo.accountA)"
+                      @click="openChatScreen(currentChatSessionInfo.accountA)">查看手机画面</el-button>
+                  </span>
                   <span style="color:#909399; font-weight: normal; margin: 0 6px;">↔</span>
-                  <span style="color: #67c23a;">{{ formatAccount(currentChatSessionInfo.accountB) }}</span>
+                  <span class="chat-header-account" style="color: #67c23a;">
+                    <span>{{ formatAccount(currentChatSessionInfo.accountB) }}</span>
+                    <el-button v-if="chatMode === 'device_task'" link type="primary" size="small"
+                      :disabled="!canOpenChatScreen(currentChatSessionInfo.accountB)"
+                      :title="chatScreenButtonTitle(currentChatSessionInfo.accountB)"
+                      @click="openChatScreen(currentChatSessionInfo.accountB)">查看手机画面</el-button>
+                  </span>
                 </template>
                 <span v-else>请选择左侧会话</span>
               </span>
@@ -1157,9 +1169,11 @@ import { useListSort } from '@/composables/useListSort'
 import DeviceChatQuotaTable from '@/components/DeviceChatQuotaTable.vue'
 import { containerOccupancyLabel, occupiedContainersText } from '@/utils/containerOccupancy'
 import { getErrorMessage } from '@/utils/errors'
+import { moveScreenWindowToOtherDisplay, requestScreenDetails } from '@/utils/screenWindow'
 import dayjs from 'dayjs'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 const route = useRoute()
+const router = useRouter()
 const chatMode = computed(() => route.meta?.chatMode || 'web')
 const showDeviceContainerEditor = ref(false)
 const editedDeviceContainers = ref([])
@@ -1513,6 +1527,47 @@ const detailLoading = ref(false)
 const detailTask = ref(null)
 const deviceAccountStatuses = ref({})
 const deviceAccountStates = ref({})
+const screenWindows = new Map()
+const chatScreenDevice = account => deviceAccountStatuses.value[account] || null
+const canOpenChatScreen = account => {
+  const device = chatScreenDevice(account)
+  const deviceID = String(device?.deviceId || '')
+  return Boolean(deviceID && deviceID !== '000000000000000000000000' &&
+    String(device?.deviceStatus || '').trim().toLowerCase() === 'online')
+}
+const chatScreenButtonTitle = account => {
+  const device = chatScreenDevice(account)
+  const deviceID = String(device?.deviceId || '')
+  if (!deviceID || deviceID === '000000000000000000000000') return '未找到对应设备，无法查看手机画面'
+  if (String(device?.deviceStatus || '').trim().toLowerCase() !== 'online') return '设备开机后才能查看手机画面'
+  return '查看手机画面'
+}
+const openChatScreen = account => {
+  if (!canOpenChatScreen(account)) return
+  const device = chatScreenDevice(account)
+  const deviceID = String(device.deviceId)
+  const existing = screenWindows.get(deviceID)
+  if (existing && !existing.closed) {
+    existing.focus()
+    return
+  }
+  screenWindows.delete(deviceID)
+  const href = router.resolve({
+    name: 'DeviceScreen',
+    params: { id: deviceID },
+    query: { serial: device.serialNumber || '' }
+  }).href
+  const features = 'popup=yes,width=600,height=900,resizable=yes,scrollbars=yes,location=no,toolbar=no,menubar=no,status=no'
+  const screenDetails = requestScreenDetails()
+  const opened = window.open(href, `geekws-screen-${deviceID}`, features)
+  if (!opened) {
+    ElMessage.warning('浏览器阻止了画面窗口，请允许本站弹出窗口后重试')
+    return
+  }
+  screenWindows.set(deviceID, opened)
+  opened.focus()
+  moveScreenWindowToOtherDisplay(opened, screenDetails)
+}
 const deviceAccountSummary = computed(() => Object.values(deviceAccountStatuses.value).reduce((summary, device) => {
   if (device.deviceStatus === 'online') summary.powered++
   if (device.agentOnline) summary.agents++
@@ -3211,6 +3266,16 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 4px;
   vertical-align: middle;
+}
+.chat-header-account {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  vertical-align: middle;
+}
+.chat-header-account :deep(.el-button) {
+  margin-left: 0;
+  font-weight: normal;
 }
 .chat-session-ws-tag {
   height: 18px;
