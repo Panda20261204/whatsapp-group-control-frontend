@@ -4,7 +4,7 @@
       <div class="page-toolbar">
         <div>
           <h3>养号任务-真机</h3>
-          <p>养号容器与新号容器分离；每个新号匹配 n 个养号账号，周期 m 天。创建时自动收集所选容器内所有 WS 状态正常账号并固定，新号每日会话数按周期逐日配置，同一账号对只执行一次。</p>
+          <p>养号容器与新号容器分离；每个新号匹配 n 个养号账号，周期 m 天。创建时自动收集所选容器内所有 WS 状态正常账号并固定，新号每日会话数按周期逐日配置；配对完美或成功后不再执行，第一轮失败的会话排到队尾，最多重试 1 次（含第一轮养号发送失败）。会话失败后养号进入间隔；新号还有待执行配对时不进入并清除冷却，已无其他匹配时也进入间隔。</p>
         </div>
         <div class="toolbar-actions">
           <el-button :icon="Refresh" @click="fetchTasks">刷新</el-button>
@@ -170,30 +170,33 @@
           </el-col>
         </el-row>
 
-        <div class="form-section-title">配对与周期 <span class="section-hint">会话结束后开始计算间隔时间，间隔结束且账号所在容器可用时才允许会话</span></div>
+        <div class="form-section-title">配对与周期 <span class="section-hint">会话结束后计算间隔；会话失败时养号进入间隔，新号还有待执行配对则不进入并清除冷却、无其他匹配时进入间隔；间隔结束且账号所在容器可用时才允许会话</span></div>
         <el-row :gutter="16">
           <el-col :span="8">
             <el-form-item label="每新号匹配数 n" prop="matchesPerNew">
-              <el-input-number v-model="form.matchesPerNew" :min="1" :max="5000" :step="10" controls-position="right" style="width: 100%" />
+              <el-input-number v-model="form.matchesPerNew" :min="1" :max="maxMatchesPerNew" :step="10" :precision="0" controls-position="right" style="width: 100%" />
             </el-form-item>
           </el-col>
           <el-col :span="8">
             <el-form-item label="养号周期 m（天）" prop="nurtureCycleDays">
-              <el-input-number v-model="form.nurtureCycleDays" :min="1" :max="3650" controls-position="right" style="width: 100%" />
+              <el-input-number v-model="form.nurtureCycleDays" :min="1" :max="maxCycleDays" :precision="0" controls-position="right" style="width: 100%" />
             </el-form-item>
           </el-col>
           <el-col :span="8">
             <el-form-item label="配对说明">
-              <span class="inline-note">单个配对在任务期间仅执行一次</span>
+              <span class="inline-note">完美/成功仅执行一次；第一轮未完成的失败会话排到队尾，最多重试 1 次</span>
             </el-form-item>
           </el-col>
         </el-row>
         <el-form-item label="新号每日会话数" prop="newDailySessions" class="daily-schedule-item">
-          <div class="schedule-tip">按养号周期第 1~{{ form.nurtureCycleDays }} 天逐日配置每个新号当天的会话数上限；新增天数自动沿用最后一天配置，可逐天修改。</div>
+          <div class="schedule-tip">
+            按养号周期第 1~{{ form.nurtureCycleDays }} 天逐日配置每个新号当天的会话数上限；新增天数自动沿用最后一天配置，可逐天修改。
+            <span class="schedule-total" :class="{ 'is-invalid': !positiveIntegerInRange(form.matchesPerNew, 1, maxMatchesPerNew) || dailySessionsTotal < Number(form.matchesPerNew) }">周期内合计 {{ dailySessionsTotal }} 次，需不少于每新号匹配数 n（{{ form.matchesPerNew }}）</span>
+          </div>
           <div class="daily-grid">
             <div v-for="(_, index) in form.newDailySessions" :key="index" class="daily-item">
               <span>第 {{ index + 1 }} 天</span>
-              <el-input-number v-model="form.newDailySessions[index]" :min="1" :max="10000" :controls="false" />
+              <el-input-number v-model="form.newDailySessions[index]" :min="1" :max="dailySessionMax" :precision="0" :controls="false" />
             </div>
           </div>
         </el-form-item>
@@ -293,7 +296,7 @@
           </el-descriptions-item>
           <el-descriptions-item label="养号账号（自动收集）" :span="3">{{ (detailTask.nurtureAccounts || []).join('、') || '-' }}</el-descriptions-item>
           <el-descriptions-item label="新号账号（自动收集）" :span="3">{{ (detailTask.newAccounts || []).join('、') || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="间隔时间">养号 {{ detailTask.nurtureCooldownMin }}-{{ detailTask.nurtureCooldownMax }} 分；新号 {{ detailTask.newCooldownMin }}-{{ detailTask.newCooldownMax }} 分</el-descriptions-item>
+          <el-descriptions-item label="间隔时间">养号 {{ detailTask.nurtureCooldownMin }}-{{ detailTask.nurtureCooldownMax }} 分；新号 {{ detailTask.newCooldownMin }}-{{ detailTask.newCooldownMax }} 分（失败时养号进入间隔，新号还有待执行配对不进入、无其他匹配则进入）</el-descriptions-item>
           <el-descriptions-item label="消息间隔 / 轮数">{{ detailTask.minDelay }}-{{ detailTask.maxDelay }} 秒 / {{ detailTask.minRounds }}-{{ detailTask.maxRounds }} 轮</el-descriptions-item>
           <el-descriptions-item label="期限 / 并发">首条 {{ detailTask.firstReceiptMinutes }} 分；总期限 {{ detailTask.matchTimeoutMinutes }} 分；并发 {{ detailTask.maxConcurrent }}</el-descriptions-item>
           <el-descriptions-item label="配对统计" :span="3">{{ pairingSummary(detailTask) }}</el-descriptions-item>
@@ -315,10 +318,11 @@
               <el-table-column prop="nurtureAccount" label="养号账号（先发）" min-width="150" />
               <el-table-column prop="newAccount" label="新号账号（后发）" min-width="150" />
               <el-table-column label="状态" width="100" align="center">
-                <template #default="{ row }"><el-tag size="small" :type="statusTagOf(pairingStatusMap, row.status)">{{ statusTextOf(pairingStatusMap, row.status) }}</el-tag></template>
+                <template #default="{ row }"><el-tag size="small" :type="statusTagOf(pairingStatusMap, row.status)">{{ pairingStatusText(row) }}</el-tag></template>
               </el-table-column>
               <el-table-column prop="totalMessages" label="消息数" width="80" align="center" />
-              <el-table-column prop="failureReason" label="失败原因" min-width="180" show-overflow-tooltip><template #default="{ row }">{{ row.failureReason || '-' }}</template></el-table-column>
+              <el-table-column label="已重试" width="80" align="center"><template #default="{ row }">{{ row.retryCount || 0 }}</template></el-table-column>
+              <el-table-column prop="failureReason" label="结果说明" min-width="180" show-overflow-tooltip><template #default="{ row }">{{ row.failureReason || '-' }}</template></el-table-column>
               <el-table-column label="开始时间" min-width="160"><template #default="{ row }">{{ formatDate(row.startedAt) }}</template></el-table-column>
               <el-table-column label="结束时间" min-width="160"><template #default="{ row }">{{ formatDate(row.endedAt) }}</template></el-table-column>
             </el-table>
@@ -348,8 +352,9 @@
                 </template>
               </el-table-column>
               <el-table-column label="状态" width="100" align="center">
-                <template #default="{ row }"><el-tag size="small" :type="statusTagOf(sessionStatusMap, row.status)">{{ statusTextOf(sessionStatusMap, row.status) }}</el-tag></template>
+                <template #default="{ row }"><el-tag size="small" :type="sessionStatusTag(row.status)">{{ sessionStatusText(row.status) }}</el-tag></template>
               </el-table-column>
+              <el-table-column label="尝试次数" width="90" align="center"><template #default="{ row }">{{ row.attempt || 1 }}</template></el-table-column>
               <el-table-column label="消息 / 目标轮数" width="125" align="center">
                 <template #default="{ row }">{{ row.chatCount || 0 }} / {{ row.roundTarget || 0 }}</template>
               </el-table-column>
@@ -359,7 +364,7 @@
                   <div class="muted">结束：{{ formatDate(row.endedAt) }}</div>
                 </template>
               </el-table-column>
-              <el-table-column prop="failureReason" label="失败原因" min-width="180" show-overflow-tooltip><template #default="{ row }">{{ row.failureReason || '-' }}</template></el-table-column>
+              <el-table-column prop="failureReason" label="结果说明" min-width="180" show-overflow-tooltip><template #default="{ row }">{{ row.failureReason || '-' }}</template></el-table-column>
               <el-table-column label="操作" width="100" fixed="right">
                 <template #default="{ row }"><el-button link type="primary" size="small" @click="openMessages(row)">查看消息</el-button></template>
               </el-table-column>
@@ -405,6 +410,9 @@ import { Plus, Refresh, RefreshRight, Search } from '@element-plus/icons-vue'
 import api from '@/api'
 import deviceNurtureApi from '@/api/deviceNurture'
 
+const maxMatchesPerNew = 200
+const maxCycleDays = 365
+
 const taskStatusMap = {
   pending: { text: '待启动', type: 'info' },
   running: { text: '运行中', type: 'success' },
@@ -421,11 +429,16 @@ const pairingStatusMap = {
   cancelled: { text: '已取消', type: 'info' },
 }
 const sessionStatusMap = {
-  active: { text: '进行中', type: 'success' },
-  completed: { text: '已完成', type: 'primary' },
+  active: { text: '进行中', type: 'warning' },
+  perfect: { text: '完美', type: 'primary' },
+  success: { text: '成功', type: 'success' },
   failed: { text: '失败', type: 'danger' },
-  cancelled: { text: '已取消', type: 'info' },
-  expired: { text: '已过期', type: 'warning' },
+}
+// 旧版本会话状态仅用于历史数据显示：completed 即完成全部轮数（完美），其余按失败归类。
+const legacySessionStatusMap = {
+  completed: sessionStatusMap.perfect,
+  cancelled: sessionStatusMap.failed,
+  expired: sessionStatusMap.failed,
 }
 const messageStatusMap = {
   queued: { text: '待发送', type: 'warning' },
@@ -438,6 +451,13 @@ const statusText = (status) => taskStatusMap[status]?.text || status || '-'
 const statusTag = (status) => taskStatusMap[status]?.type || 'info'
 const statusTextOf = (map, status) => map[status]?.text || status || '-'
 const statusTagOf = (map, status) => map[status]?.type || 'info'
+const pairingStatusText = (row) => {
+  if (row?.status === 'pending' && Number(row.retryCount || 0) > 0) return '待重试'
+  return statusTextOf(pairingStatusMap, row?.status)
+}
+const sessionStatusMeta = (status) => sessionStatusMap[status] || legacySessionStatusMap[status] || { text: status || '-', type: 'info' }
+const sessionStatusText = (status) => sessionStatusMeta(status).text
+const sessionStatusTag = (status) => sessionStatusMeta(status).type
 const languageLabel = (language) => languageMap[language] || language || '-'
 const formatDate = (value) => {
   if (!value || String(value).startsWith('0001-01-01')) return '-'
@@ -485,7 +505,8 @@ const pairingSummary = (row) => {
 }
 const sessionSummary = (row) => {
   const s = row.stats || {}
-  return `会话 活跃 ${s.activeSessions || 0} / 完成 ${s.completedSessions || 0} / 异常 ${Number(s.failedSessions || 0) + Number(s.expiredSessions || 0) + Number(s.cancelledSessions || 0)}`
+  const perfect = Number(s.perfectSessions ?? s.completedSessions ?? 0)
+  return `会话 活跃 ${s.activeSessions || 0} / 完美 ${perfect} / 成功 ${s.successSessions || 0} / 失败 ${s.failedSessions || 0}`
 }
 const messageSummary = (row) => {
   const s = row.stats || {}
@@ -583,7 +604,7 @@ const defaultForm = () => ({
   newContainers: [],
   matchesPerNew: 50,
   nurtureCycleDays: 7,
-  newDailySessions: Array(7).fill(2),
+  newDailySessions: Array(7).fill(Math.ceil(50 / 7)),
   nurtureCooldownMin: 30,
   nurtureCooldownMax: 60,
   newCooldownMin: 20,
@@ -600,6 +621,14 @@ const form = reactive(defaultForm())
 const formRef = ref()
 const createVisible = ref(false)
 const creating = ref(false)
+const dailySessionMax = computed(() => {
+  const value = Number(form.matchesPerNew)
+  return Number.isInteger(value) && value >= 1 && value <= maxMatchesPerNew ? value : maxMatchesPerNew
+})
+const dailySessionsTotal = computed(() => {
+  const list = Array.isArray(form.newDailySessions) ? form.newDailySessions : []
+  return list.reduce((sum, item) => sum + (Number.isFinite(Number(item)) ? Number(item) : 0), 0)
+})
 const containers = ref([])
 const containersLoading = ref(false)
 const accountPreview = reactive({ nurture: [], new: [] })
@@ -609,13 +638,46 @@ let accountRequestId = 0
 let containerAccountsCache = new Map()
 
 const requiredArray = (message) => [{ type: 'array', required: true, min: 1, message, trigger: 'change' }]
+const positiveIntegerInRange = (value, min, max) => {
+  const number = Number(value)
+  return Number.isInteger(number) && number >= min && number <= max
+}
+const validateMatchesPerNew = (_rule, value, callback) => {
+  if (!positiveIntegerInRange(value, 1, maxMatchesPerNew)) {
+    callback(new Error(`每新号匹配数 n 必须为 1-${maxMatchesPerNew} 的整数（建议 50-200）`))
+    return
+  }
+  callback()
+}
+const validateNurtureCycleDays = (_rule, value, callback) => {
+  if (!positiveIntegerInRange(value, 1, maxCycleDays)) {
+    callback(new Error(`养号周期必须为 1-${maxCycleDays} 天的整数`))
+    return
+  }
+  if (positiveIntegerInRange(form.matchesPerNew, 1, maxMatchesPerNew) && Number(value) > Number(form.matchesPerNew)) {
+    callback(new Error('养号周期天数不能大于每新号匹配数 n（每天至少安排 1 次会话）'))
+    return
+  }
+  callback()
+}
 const validateDailySessions = (_rule, value, callback) => {
-  if (!Array.isArray(value) || value.length !== form.nurtureCycleDays) {
+  if (!positiveIntegerInRange(form.nurtureCycleDays, 1, maxCycleDays) || !positiveIntegerInRange(form.matchesPerNew, 1, maxMatchesPerNew)) {
+    callback()
+    return
+  }
+  if (!Array.isArray(value) || value.length !== Number(form.nurtureCycleDays)) {
     callback(new Error('新号每日会话数需按养号周期天数逐日配置'))
     return
   }
-  if (value.some((item) => !Number.isFinite(Number(item)) || Number(item) < 1 || Number(item) > 10000)) {
-    callback(new Error('每日会话数必须在 1-10000 之间'))
+  const matchesPerNew = Number(form.matchesPerNew)
+  const invalidIndex = value.findIndex((item) => !positiveIntegerInRange(item, 1, matchesPerNew))
+  if (invalidIndex >= 0) {
+    callback(new Error(`第 ${invalidIndex + 1} 天的新号每日会话数必须为 1-${matchesPerNew} 的整数（不能超过每新号匹配数）`))
+    return
+  }
+  const total = value.reduce((sum, item) => sum + Number(item), 0)
+  if (total < matchesPerNew) {
+    callback(new Error(`养号周期内新号每日会话数合计不足：当前合计 ${total}，每个新号需完成 ${matchesPerNew} 个配对，请调高每日会话数或缩短养号周期`))
     return
   }
   callback()
@@ -624,6 +686,8 @@ const rules = {
   name: [{ required: true, whitespace: true, message: '请输入任务名称', trigger: 'blur' }],
   nurtureContainers: requiredArray('请选择养号容器'),
   newContainers: requiredArray('请选择新号容器'),
+  matchesPerNew: [{ validator: validateMatchesPerNew, trigger: ['blur', 'change'] }],
+  nurtureCycleDays: [{ validator: validateNurtureCycleDays, trigger: ['blur', 'change'] }],
   newDailySessions: [{ validator: validateDailySessions, trigger: 'change' }],
 }
 
@@ -720,7 +784,7 @@ watch(
   () => form.nurtureCycleDays,
   (days) => {
     const size = Number(days)
-    if (!Number.isFinite(size) || size < 1 || size > 3650) return
+    if (!Number.isFinite(size) || size < 1 || size > maxCycleDays) return
     const current = Array.isArray(form.newDailySessions) ? form.newDailySessions : []
     if (current.length === size) return
     if (current.length < size) {
@@ -729,6 +793,21 @@ watch(
     } else {
       form.newDailySessions = current.slice(0, size)
     }
+    if (createVisible.value && formRef.value) {
+      nextTick(() => {
+        formRef.value?.validateField('newDailySessions')?.catch(() => {})
+      })
+    }
+  }
+)
+watch(
+  () => form.matchesPerNew,
+  () => {
+    if (!createVisible.value || !formRef.value) return
+    nextTick(() => {
+      formRef.value?.validateField('nurtureCycleDays')?.catch(() => {})
+      formRef.value?.validateField('newDailySessions')?.catch(() => {})
+    })
   }
 )
 
@@ -747,8 +826,8 @@ const openCreate = async () => {
 
 const crossFieldError = () => {
   if (form.nurtureContainers.some((container) => form.newContainers.includes(container))) return '养号容器与新号容器不能重叠'
-  if (!Array.isArray(form.newDailySessions) || form.newDailySessions.length !== form.nurtureCycleDays) return '新号每日会话数需按养号周期天数逐日配置'
-  if (form.newDailySessions.some((item) => !Number.isFinite(Number(item)) || Number(item) < 1 || Number(item) > 10000)) return '每日会话数必须在 1-10000 之间'
+  if (!positiveIntegerInRange(form.matchesPerNew, 1, maxMatchesPerNew)) return `每新号匹配数 n 必须为 1-${maxMatchesPerNew} 的整数（建议 50-200）`
+  if (!positiveIntegerInRange(form.nurtureCycleDays, 1, maxCycleDays)) return `养号周期必须为 1-${maxCycleDays} 天的整数`
   if (accountPreviewReady.value) {
     if (!accountPreview.nurture.length) return '所选养号容器内没有 WS 状态正常的养号账号'
     if (!accountPreview.new.length) return '所选新号容器内没有 WS 状态正常的新号账号'
@@ -756,6 +835,13 @@ const crossFieldError = () => {
     if (accountPreview.nurture.length < form.matchesPerNew) {
       return `所选养号容器内 WS 状态正常账号不足：每个新号需要匹配 ${form.matchesPerNew} 个养号账号，当前只有 ${accountPreview.nurture.length} 个`
     }
+  }
+  if (form.nurtureCycleDays > form.matchesPerNew) return '养号周期天数不能大于每新号匹配数 n（每天至少安排 1 次会话）'
+  if (!Array.isArray(form.newDailySessions) || form.newDailySessions.length !== Number(form.nurtureCycleDays)) return '新号每日会话数需按养号周期天数逐日配置'
+  if (form.newDailySessions.some((item) => !positiveIntegerInRange(item, 1, form.matchesPerNew))) return `每日会话数必须为 1-${form.matchesPerNew} 之间的整数（不能超过每新号匹配数）`
+  const dailyTotal = form.newDailySessions.reduce((sum, item) => sum + Number(item), 0)
+  if (dailyTotal < Number(form.matchesPerNew)) {
+    return `养号周期内新号每日会话数合计不足：当前合计 ${dailyTotal}，每个新号需完成 ${form.matchesPerNew} 个配对，请调高每日会话数或缩短养号周期`
   }
   if (form.nurtureCooldownMax < form.nurtureCooldownMin) return '养号间隔最大值不能小于最小值'
   if (form.newCooldownMax < form.newCooldownMin) return '新号间隔最大值不能小于最小值'
@@ -967,6 +1053,8 @@ onBeforeUnmount(() => {
 .account-count { font-weight: 600; color: var(--el-text-color-primary); }
 .daily-schedule-item :deep(.el-form-item__content) { display: block; }
 .schedule-tip { margin-bottom: 8px; color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.5; }
+.schedule-total { margin-left: 6px; color: var(--el-color-primary); font-weight: 500; }
+.schedule-total.is-invalid { color: var(--el-color-danger); }
 .daily-grid { display: flex; flex-wrap: wrap; gap: 8px 12px; max-height: 150px; overflow-y: auto; padding: 4px 4px 4px 0; }
 .daily-item { display: flex; align-items: center; gap: 6px; color: var(--el-text-color-secondary); font-size: 12px; white-space: nowrap; }
 .daily-item :deep(.el-input-number) { width: 88px; }
