@@ -113,16 +113,16 @@
     </el-card>
 
     <!-- 创建任务 -->
-    <el-dialog v-model="createVisible" title="创建真机养号任务" width="960px" :close-on-click-modal="false" destroy-on-close>
-      <el-form ref="formRef" :model="form" :rules="rules" label-width="135px" class="create-form">
-        <div class="form-section-title">基础配置</div>
+    <el-dialog v-model="createVisible" title="创建真机养号任务" width="min(1120px, 94vw)" :close-on-click-modal="false" destroy-on-close>
+      <el-form ref="formRef" :model="form" :rules="rules" label-width="136px" class="create-form">
+        <div class="form-section-title"><span class="section-title-text">基础配置</span></div>
         <el-row :gutter="16">
-          <el-col :span="14">
+          <el-col :span="14" :xs="24" :sm="14">
             <el-form-item label="任务名称" prop="name">
               <el-input v-model="form.name" maxlength="80" show-word-limit placeholder="例如：巴西新号养号-第1批" />
             </el-form-item>
           </el-col>
-          <el-col :span="10">
+          <el-col :span="10" :xs="24" :sm="10">
             <el-form-item label="消息语言" prop="language">
               <el-select v-model="form.language" style="width: 100%">
                 <el-option label="Português (pt)" value="pt" />
@@ -133,16 +133,19 @@
           </el-col>
         </el-row>
 
-        <div class="form-section-title">容器与账号 <span class="section-hint">养号容器与新号容器请分开选择；账号由系统按容器自动收集</span></div>
+        <div class="form-section-title">
+          <span class="section-title-text">容器与账号</span>
+          <span class="section-hint">养号容器与新号容器请分开选择；账号由系统按容器自动收集</span>
+        </div>
         <el-row :gutter="16">
-          <el-col :span="12">
+          <el-col :span="12" :xs="24" :sm="12">
             <el-form-item label="养号容器" prop="nurtureContainers">
               <el-select v-model="form.nurtureContainers" multiple filterable :loading="containersLoading" placeholder="选择养号容器" style="width: 100%">
                 <el-option v-for="c in containers" :key="'nurture-' + c.containerNumber" :label="containerLabel(c)" :value="c.containerNumber" />
               </el-select>
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :span="12" :xs="24" :sm="12">
             <el-form-item label="新号容器" prop="newContainers">
               <el-select v-model="form.newContainers" multiple filterable :loading="containersLoading" placeholder="选择新号容器" style="width: 100%">
                 <el-option v-for="c in containers" :key="'new-' + c.containerNumber" :label="containerLabel(c)" :value="c.containerNumber" />
@@ -152,7 +155,7 @@
         </el-row>
         <div class="field-tip">容器在线数量有上限：调度会优先允许可开机的会话，在线已满时等待，不会超开。账号无需选择，创建时自动收集所选容器内所有 WS 状态正常账号并固定；后续容器设备变化不影响已创建任务。</div>
         <el-row :gutter="16" style="margin-top: 12px">
-          <el-col :span="12">
+          <el-col :span="12" :xs="24" :sm="12">
             <el-form-item label="养号账号">
               <div class="account-preview" v-loading="accountPreviewLoading">
                 <span class="account-count">自动收集 {{ accountPreview.nurture.length }} 个 WS 状态正常账号</span>
@@ -160,7 +163,7 @@
               </div>
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :span="12" :xs="24" :sm="12">
             <el-form-item label="新号账号">
               <div class="account-preview" v-loading="accountPreviewLoading">
                 <span class="account-count">自动收集 {{ accountPreview.new.length }} 个 WS 状态正常账号</span>
@@ -170,22 +173,32 @@
           </el-col>
         </el-row>
 
-        <div class="form-section-title">配对与周期 <span class="section-hint">会话结束后计算间隔；会话失败时养号进入间隔，新号还有待执行配对则不进入并清除冷却、无其他匹配时进入间隔；间隔结束且账号所在容器可用时才允许会话</span></div>
+        <div class="form-section-title">
+          <span class="section-title-text">配对与周期</span>
+          <span class="section-hint">会话结束后计算间隔；会话失败时养号进入间隔，新号还有待执行配对则不进入并清除冷却、无其他匹配时进入间隔；间隔结束且账号所在容器可用时才允许会话</span>
+        </div>
         <el-row :gutter="16">
-          <el-col :span="8">
+          <el-col :span="8" :xs="24" :sm="12" :lg="8">
             <el-form-item label="每新号匹配数 n" prop="matchesPerNew">
-              <el-input-number v-model="form.matchesPerNew" :min="1" :max="maxMatchesPerNew" :step="10" :precision="0" controls-position="right" style="width: 100%" />
+              <div class="unit-field">
+                <el-input-number v-model="form.matchesPerNew" :min="1" :max="maxMatchesPerNew" :step="10" :precision="0" controls-position="right" />
+                <span class="unit-label">个</span>
+              </div>
             </el-form-item>
           </el-col>
-          <el-col :span="8">
-            <el-form-item label="养号周期 m（天）" prop="nurtureCycleDays">
-              <el-input-number v-model="form.nurtureCycleDays" :min="1" :max="maxCycleDays" :precision="0" controls-position="right" style="width: 100%" />
+          <el-col :span="8" :xs="24" :sm="12" :lg="8">
+            <el-form-item label="养号周期 m" prop="nurtureCycleDays">
+              <div class="unit-field">
+                <el-input-number v-model="form.nurtureCycleDays" :min="1" :max="maxCycleDays" :precision="0" controls-position="right" />
+                <span class="unit-label">天</span>
+              </div>
             </el-form-item>
           </el-col>
-          <el-col :span="8">
-            <el-form-item label="配对说明">
-              <span class="inline-note">完美/成功仅执行一次；第一轮未完成的失败会话排到队尾，最多重试 1 次</span>
-            </el-form-item>
+          <el-col :span="8" :xs="24" :sm="24" :lg="8">
+            <div class="pairing-note">
+              <span class="pairing-note-title">配对说明</span>
+              <span>完美 / 成功仅执行一次；第一轮未完成的失败会话排到队尾，最多重试 1 次</span>
+            </div>
           </el-col>
         </el-row>
         <el-form-item label="新号每日会话数" prop="newDailySessions" class="daily-schedule-item">
@@ -195,76 +208,111 @@
           </div>
           <div class="daily-grid">
             <div v-for="(_, index) in form.newDailySessions" :key="index" class="daily-item">
-              <span>第 {{ index + 1 }} 天</span>
+              <span class="daily-label">第 {{ index + 1 }} 天</span>
               <el-input-number v-model="form.newDailySessions[index]" :min="1" :max="dailySessionMax" :precision="0" :controls="false" />
             </div>
           </div>
         </el-form-item>
         <el-row :gutter="16">
-          <el-col :span="8">
-            <el-form-item label="养号间隔最小（分）" prop="nurtureCooldownMin">
-              <el-input-number v-model="form.nurtureCooldownMin" :min="1" :max="1440" controls-position="right" style="width: 100%" />
+          <el-col :span="6" :xs="24" :sm="12" :lg="6">
+            <el-form-item label="养号间隔最小" prop="nurtureCooldownMin">
+              <div class="unit-field">
+                <el-input-number v-model="form.nurtureCooldownMin" :min="1" :max="1440" controls-position="right" />
+                <span class="unit-label">分</span>
+              </div>
             </el-form-item>
           </el-col>
-          <el-col :span="8">
-            <el-form-item label="养号间隔最大（分）" prop="nurtureCooldownMax">
-              <el-input-number v-model="form.nurtureCooldownMax" :min="1" :max="10080" controls-position="right" style="width: 100%" />
+          <el-col :span="6" :xs="24" :sm="12" :lg="6">
+            <el-form-item label="养号间隔最大" prop="nurtureCooldownMax">
+              <div class="unit-field">
+                <el-input-number v-model="form.nurtureCooldownMax" :min="1" :max="10080" controls-position="right" />
+                <span class="unit-label">分</span>
+              </div>
             </el-form-item>
           </el-col>
-        </el-row>
-        <el-row :gutter="16">
-          <el-col :span="8">
-            <el-form-item label="新号间隔最小（分）" prop="newCooldownMin">
-              <el-input-number v-model="form.newCooldownMin" :min="1" :max="1440" controls-position="right" style="width: 100%" />
+          <el-col :span="6" :xs="24" :sm="12" :lg="6">
+            <el-form-item label="新号间隔最小" prop="newCooldownMin">
+              <div class="unit-field">
+                <el-input-number v-model="form.newCooldownMin" :min="1" :max="1440" controls-position="right" />
+                <span class="unit-label">分</span>
+              </div>
             </el-form-item>
           </el-col>
-          <el-col :span="8">
-            <el-form-item label="新号间隔最大（分）" prop="newCooldownMax">
-              <el-input-number v-model="form.newCooldownMax" :min="1" :max="10080" controls-position="right" style="width: 100%" />
+          <el-col :span="6" :xs="24" :sm="12" :lg="6">
+            <el-form-item label="新号间隔最大" prop="newCooldownMax">
+              <div class="unit-field">
+                <el-input-number v-model="form.newCooldownMax" :min="1" :max="10080" controls-position="right" />
+                <span class="unit-label">分</span>
+              </div>
             </el-form-item>
           </el-col>
         </el-row>
 
-        <div class="form-section-title">对话参数 <span class="section-hint">参考真机互聊任务</span></div>
+        <div class="form-section-title">
+          <span class="section-title-text">对话参数</span>
+          <span class="section-hint">参考真机互聊任务</span>
+        </div>
         <el-row :gutter="16">
-          <el-col :span="8">
-            <el-form-item label="消息间隔最小（秒）" prop="minDelay">
-              <el-input-number v-model="form.minDelay" :min="1" :max="3600" controls-position="right" style="width: 100%" />
+          <el-col :span="6" :xs="24" :sm="12" :lg="6">
+            <el-form-item label="消息间隔最小" prop="minDelay">
+              <div class="unit-field">
+                <el-input-number v-model="form.minDelay" :min="1" :max="3600" controls-position="right" />
+                <span class="unit-label">秒</span>
+              </div>
             </el-form-item>
           </el-col>
-          <el-col :span="8">
-            <el-form-item label="消息间隔最大（秒）" prop="maxDelay">
-              <el-input-number v-model="form.maxDelay" :min="1" :max="3600" controls-position="right" style="width: 100%" />
+          <el-col :span="6" :xs="24" :sm="12" :lg="6">
+            <el-form-item label="消息间隔最大" prop="maxDelay">
+              <div class="unit-field">
+                <el-input-number v-model="form.maxDelay" :min="1" :max="3600" controls-position="right" />
+                <span class="unit-label">秒</span>
+              </div>
             </el-form-item>
           </el-col>
-          <el-col :span="8">
-            <el-form-item label="最大并发" prop="maxConcurrent">
-              <el-input-number v-model="form.maxConcurrent" :min="1" :max="1000" controls-position="right" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-        <el-row :gutter="16">
-          <el-col :span="8">
+          <el-col :span="6" :xs="24" :sm="12" :lg="6">
             <el-form-item label="对话轮数最小" prop="minRounds">
-              <el-input-number v-model="form.minRounds" :min="1" :max="50" controls-position="right" style="width: 100%" />
+              <div class="unit-field">
+                <el-input-number v-model="form.minRounds" :min="1" :max="50" controls-position="right" />
+                <span class="unit-label">轮</span>
+              </div>
             </el-form-item>
           </el-col>
-          <el-col :span="8">
+          <el-col :span="6" :xs="24" :sm="12" :lg="6">
             <el-form-item label="对话轮数最大" prop="maxRounds">
-              <el-input-number v-model="form.maxRounds" :min="1" :max="100" controls-position="right" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="8">
-            <el-form-item label="首条消息确认期限（分）" prop="firstReceiptMinutes">
-              <el-input-number v-model="form.firstReceiptMinutes" :min="1" :max="1440" controls-position="right" style="width: 100%" />
+              <div class="unit-field">
+                <el-input-number v-model="form.maxRounds" :min="1" :max="100" controls-position="right" />
+                <span class="unit-label">轮</span>
+              </div>
             </el-form-item>
           </el-col>
         </el-row>
         <el-row :gutter="16">
-          <el-col :span="8">
-            <el-form-item label="单个匹配总期限（分）" prop="matchTimeoutMinutes">
-              <el-input-number v-model="form.matchTimeoutMinutes" :min="1" :max="1440" controls-position="right" style="width: 100%" />
+          <el-col :span="6" :xs="24" :sm="12" :lg="6">
+            <el-form-item label="最大并发" prop="maxConcurrent">
+              <div class="unit-field">
+                <el-input-number v-model="form.maxConcurrent" :min="1" :max="1000" controls-position="right" />
+                <span class="unit-label">个</span>
+              </div>
             </el-form-item>
+          </el-col>
+          <el-col :span="6" :xs="24" :sm="12" :lg="6">
+            <el-form-item label="首条消息确认期限" prop="firstReceiptMinutes">
+              <div class="unit-field">
+                <el-input-number v-model="form.firstReceiptMinutes" :min="1" :max="1440" controls-position="right" />
+                <span class="unit-label">分</span>
+              </div>
+            </el-form-item>
+          </el-col>
+          <el-col :span="6" :xs="24" :sm="12" :lg="6">
+            <el-form-item label="单个匹配总期限" prop="matchTimeoutMinutes">
+              <div class="unit-field">
+                <el-input-number v-model="form.matchTimeoutMinutes" :min="1" :max="1440" controls-position="right" />
+                <span class="unit-label">分</span>
+              </div>
+            </el-form-item>
+          </el-col>
+          <el-col :span="6" :xs="24" :sm="12" :lg="6">
+            <div class="param-note">首条消息确认期限不能大于单个匹配总期限；超时按失败处理。</div>
           </el-col>
         </el-row>
       </el-form>
@@ -1044,23 +1092,40 @@ onBeforeUnmount(() => {
 .role-badge.nurture { background: #409eff; }
 .role-badge.new { background: #67c23a; }
 .pager { display: flex; justify-content: flex-end; margin-top: 16px; }
-.create-form { padding-right: 12px; }
-.form-section-title { font-weight: 600; font-size: 14px; color: var(--el-text-color-primary); margin: 4px 0 14px; padding-left: 8px; border-left: 3px solid var(--el-color-primary); }
-.section-hint { font-weight: 400; font-size: 12px; color: var(--el-text-color-secondary); margin-left: 8px; }
-.field-tip { margin: -10px 0 8px 135px; color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.5; }
-.inline-note { color: var(--el-text-color-secondary); font-size: 12px; }
+.create-form { padding-right: 8px; }
+.form-section-title { display: flex; align-items: flex-start; gap: 8px; font-weight: 600; font-size: 14px; line-height: 1.5; color: var(--el-text-color-primary); margin: 6px 0 14px; padding-left: 8px; border-left: 3px solid var(--el-color-primary); }
+.section-title-text { flex-shrink: 0; }
+.section-hint { font-weight: 400; font-size: 12px; line-height: 1.6; color: var(--el-text-color-secondary); padding-top: 1px; }
+.field-tip { margin: -8px 0 8px 136px; color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.6; }
 .account-preview { display: flex; flex-direction: column; gap: 2px; line-height: 1.4; }
 .account-count { font-weight: 600; color: var(--el-text-color-primary); }
-.daily-schedule-item :deep(.el-form-item__content) { display: block; }
-.schedule-tip { margin-bottom: 8px; color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.5; }
-.schedule-total { margin-left: 6px; color: var(--el-color-primary); font-weight: 500; }
-.schedule-total.is-invalid { color: var(--el-color-danger); }
-.daily-grid { display: flex; flex-wrap: wrap; gap: 8px 12px; max-height: 150px; overflow-y: auto; padding: 4px 4px 4px 0; }
-.daily-item { display: flex; align-items: center; gap: 6px; color: var(--el-text-color-secondary); font-size: 12px; white-space: nowrap; }
-.daily-item :deep(.el-input-number) { width: 88px; }
+.unit-field { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; }
+.unit-field :deep(.el-input-number) { flex: 1; width: auto; min-width: 0; }
+.unit-label { flex-shrink: 0; min-width: 12px; color: var(--el-text-color-secondary); font-size: 12px; line-height: 1; }
+.pairing-note { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 18px; padding: 8px 12px; border: 1px solid var(--el-border-color-lighter); border-radius: 6px; background: var(--el-fill-color-lighter); color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.55; }
+.pairing-note-title { flex-shrink: 0; color: var(--el-text-color-primary); font-weight: 600; }
+.param-note { margin-bottom: 18px; padding: 8px 12px; border: 1px dashed var(--el-border-color); border-radius: 6px; background: var(--el-fill-color-lighter); color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.55; }
+.daily-schedule-item { display: block; }
+.daily-schedule-item :deep(.el-form-item__label) { display: flex; justify-content: flex-start; width: auto !important; height: auto; margin-bottom: 6px; padding: 0; line-height: 20px; }
+.daily-schedule-item :deep(.el-form-item__content) { display: block; margin-left: 0 !important; line-height: 1.5; }
+.schedule-tip { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 8px; color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.6; }
+.schedule-total { display: inline-flex; align-items: center; min-height: 20px; padding: 0 8px; border-radius: 10px; background: var(--el-color-primary-light-9); color: var(--el-color-primary); font-weight: 500; line-height: 20px; }
+.schedule-total.is-invalid { background: var(--el-color-danger-light-9); color: var(--el-color-danger); }
+.daily-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; max-height: 166px; overflow-y: auto; padding: 2px 4px 2px 0; }
+.daily-item { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 5px 8px; border: 1px solid var(--el-border-color-lighter); border-radius: 6px; background: var(--el-fill-color-lighter); color: var(--el-text-color-secondary); font-size: 12px; white-space: nowrap; }
+.daily-label { flex-shrink: 0; }
+.daily-item :deep(.el-input-number) { flex: 1; width: auto; min-width: 0; }
+.daily-item :deep(.el-input__inner) { text-align: center; }
 .schedule-text { white-space: normal; line-height: 1.7; word-break: break-word; }
 .detail-actions { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .detail-actions .muted { flex: 1; word-break: break-all; }
 .detail-tabs { margin-top: 18px; }
 .tab-toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+@media (max-width: 1199px) {
+  .daily-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+@media (max-width: 767px) {
+  .field-tip { margin-left: 0; }
+  .daily-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 </style>
