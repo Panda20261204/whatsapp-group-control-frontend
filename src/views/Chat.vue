@@ -539,7 +539,7 @@
         <el-descriptions :column="4" border size="small">
           <el-descriptions-item v-if="chatMode !== 'device'" label="任务名称">{{ detailTask.name }}</el-descriptions-item>
           <el-descriptions-item v-if="chatMode === 'device_task'" label="匹配时限">
-            首条消息 {{ detailTask.firstReceiptMinutes || 5 }} 分钟内确认，单个匹配最多 {{ detailTask.matchTimeoutMinutes || 30 }} 分钟（不含暂停）
+            首条消息 {{ detailTask.firstReceiptMinutes || 2 }} 分钟内确认，单个匹配最多 {{ detailTask.matchTimeoutMinutes || 15 }} 分钟（不含暂停）
           </el-descriptions-item>
           <el-descriptions-item :label="chatMode !== 'web' ? '容器' : '账号分组'">
             <el-tag size="small" type="primary">{{ chatMode !== 'web' ? ((detailTask.containers || []).join(',') || '-') : (detailTask.accountGroup || '-') }}</el-tag>
@@ -1766,7 +1766,7 @@ const sortedManageAccounts = computed(() => {
 
 // ============ 创建表单 ============
 const webChatTimingDefaults = { minDelay: 3, maxDelay: 60, minRounds: 4, maxRounds: 6, maxConcurrent: 2, pairIntervalMin: 30, pairIntervalMax: 99 }
-const deviceChatTimingDefaults = { minDelay: 30, maxDelay: 60, minRounds: 3, maxRounds: 4, maxConcurrent: 4, pairIntervalMin: 90, pairIntervalMax: 180, firstReceiptMinutes: 5, matchTimeoutMinutes: 30 }
+const deviceChatTimingDefaults = { minDelay: 30, maxDelay: 60, minRounds: 3, maxRounds: 4, maxConcurrent: 4, pairIntervalMin: 90, pairIntervalMax: 180, firstReceiptMinutes: 2, matchTimeoutMinutes: 15 }
 const createForm = reactive({
   name: '',
   accountGroups: [],
