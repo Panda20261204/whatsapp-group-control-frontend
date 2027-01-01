@@ -569,6 +569,15 @@
 
     <!-- 二维码对话框 -->
     <el-dialog v-model="showQRDialog" title="扫码登录" width="450px" :close-on-click-modal="false" @closed="stopQrTracking">
+      <el-form label-width="60px" class="qr-country-form">
+        <el-form-item label="国家">
+          <el-select v-model="qrCountry" filterable clearable placeholder="自动（不限国家）" :loading="qrCountriesLoading"
+                     :disabled="qrLoading" style="width:100%" @change="handleQRCountryChange">
+            <el-option v-for="item in qrCountries" :key="item.value" :label="item.label" :value="item.value" />
+          </el-select>
+          <div class="qr-country-tip">动态代理会自动切换为所选国家；不选择时保持当前代理配置。</div>
+        </el-form-item>
+      </el-form>
       <div class="qr-container" v-loading="qrLoading">
 
         <!-- ✅ 状态1：获取成功，显示二维码 -->
@@ -777,6 +786,9 @@ const containerOptions = ref([])
 const clearQueueLoading = ref(false)
 const filterGroup = ref('')
 const qrCode = ref('')
+const qrCountry = ref('')
+const qrCountries = ref([])
+const qrCountriesLoading = ref(false)
 const qrErrorMsg = ref('')  // ✅ 新增：存储错误提示
 let currentQRAccount = null // ✅ 新增：记录当前正在操作的账号对象
 const qrCountdown = ref(0)
@@ -1956,6 +1968,22 @@ const stopQrTracking = () => {
   qrCountdown.value = 0
 }
 
+const fetchQRCodeCountries = async () => {
+  if (qrCountries.value.length || qrCountriesLoading.value) return
+  qrCountriesLoading.value = true
+  try {
+    const res = await whatsapp.getQRCodeCountries()
+    if (res.code === 0) qrCountries.value = res.data || []
+  } catch (e) {
+    // 国家列表加载失败时仍可使用自动代理
+  } finally {
+    qrCountriesLoading.value = false
+  }
+}
+const handleQRCountryChange = () => {
+  if (showQRDialog.value && currentQRAccount) fetchQRCodeData()
+}
+
 const completeQrLogin = () => {
   stopQrTracking()
   ElMessage.success('登录成功')
@@ -1989,7 +2017,7 @@ const pollQrLogin = async () => {
 
 const startQrTracking = () => {
   stopQrTracking()
-  qrCountdown.value = 60
+  qrCountdown.value = 120
   qrCountdownTimer = window.setInterval(() => {
     qrCountdown.value -= 1
     if (qrCountdown.value <= 0) {
@@ -2014,6 +2042,7 @@ const fetchQRCodeData = async () => {
     const res = await whatsapp.getQRCodeLogin(currentQRAccount.account, {
       proxy: currentQRAccount.proxy || '',
       group: currentQRAccount.group || filterGroup.value || '',
+      country: qrCountry.value || '',
       callbackurl: ''
     })
 
@@ -2041,6 +2070,8 @@ const showQRCode = (row) => {
   }
   stopQrTracking()
   currentQRAccount = row
+  qrCountry.value = ''
+  fetchQRCodeCountries()
   qrGroupBaselineCount = Number(accountGroups.value.find(item => item.name === (row.group || filterGroup.value))?.count || 0)
   showQRDialog.value = true
   fetchQRCodeData()
@@ -2124,6 +2155,7 @@ onMounted(() => {
   fetchProxyGroups()
   fetchAvatarGroups()
   fetchContainerOptions()
+  fetchQRCodeCountries()
   fetchAccounts()
   silentRefreshTimer = window.setInterval(() => {
     fetchAccountGroups()
@@ -2139,6 +2171,10 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .login-countdown { margin-top: 8px; color: #909399; font-size: 13px; text-align: center; }
+.qr-country-form { margin-bottom: 12px; }
+.qr-country-form :deep(.el-form-item) { margin-bottom: 0; }
+.qr-country-form :deep(.el-form-item__content) { display: block; }
+.qr-country-tip { margin-top: 4px; color: #909399; font-size: 12px; line-height: 1.5; }
 .table-toolbar { display:flex; align-items:center; justify-content:space-between; margin:12px 0 8px; }
 .table-toolbar-title { color:var(--ink,#17233c); font-size:14px; font-weight:600; }
 .column-menu { min-width:220px; }

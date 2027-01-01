@@ -13,6 +13,7 @@ export default {
   updateRemark: (account, remark) => api.put(`/whatsapp/accounts/${account}/remark`, { remark }),
   // 二维码登录 - 转发到协议服
   getQRCodeLogin: (account, data) => api.post(account ? `/whatsapp/accounts/${account}/qrcode` : "/whatsapp/accounts/qrcode", data),
+  getQRCodeCountries: () => api.get("/whatsapp/accounts/qr-countries"),
 
   // 更新代理分组
   updateProxyGroup: (account, data) => api.put(`/whatsapp/accounts/${account}/proxygroup`, data),
