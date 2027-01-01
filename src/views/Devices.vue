@@ -99,7 +99,7 @@
             <el-table-column v-if="column.key === 'proxyGroup'" label="代理分组" min-width="140"><template #default="{ row }"><span>{{ row.proxyGroup || containerByNumber(row.containerNumber)?.proxyGroups?.[0] || '-' }}</span></template></el-table-column>
             <el-table-column v-if="column.key === 'pairingCode'" prop="pairingCode" label="配对码" min-width="120" sortable="custom"><template #default="{ row }">{{ row.pairingCode || '-' }}</template></el-table-column>
             <el-table-column v-if="column.key === 'twoFactorPassword'" prop="twoFactorPassword" label="两步认证密码" min-width="140" sortable="custom"><template #default="{ row }">{{ row.twoFactorPassword || '-' }}</template></el-table-column>
-            <el-table-column v-if="column.key === 'actions'" class-name="device-operation-column" label-class-name="device-operation-column" label="操作" :width="operationColumnWidth" :min-width="operationColumnWidth" fixed="right"><template #default="{ row }"><el-button link :type="normalizeRuntimeStatus(row.deviceStatus) === 'online' ? 'danger' : 'success'" @click="togglePower(row)">{{ normalizeRuntimeStatus(row.deviceStatus) === 'online' ? '关机' : '开机' }}</el-button><el-button link type="success" :disabled="!canSendMessage(row)" @click="openMessage(row)">发消息</el-button><el-dropdown trigger="click" @command="command => handleWebAction(command, row)"><el-button link type="primary">网页操作<el-icon class="el-icon--right"><ArrowDown /></el-icon></el-button><template #dropdown><el-dropdown-menu><el-dropdown-item v-if="row.webStatus !== 'linked'" command="webLink" :disabled="!canWebLink(row)">匹配码登录</el-dropdown-item><el-dropdown-item v-if="row.webStatus !== 'linked'" command="webLinkQR" :disabled="!canWebLink(row)">二维码登录</el-dropdown-item><el-dropdown-item v-if="row.webStatus === 'linked'" command="webOnline" :disabled="!canWebOnline(row)">网页上线</el-dropdown-item><el-dropdown-item v-if="row.webStatus === 'linked'" command="webOffline" :disabled="!canWebOffline(row)">网页下线</el-dropdown-item><el-dropdown-item v-if="row.webStatus === 'linked'" command="webMessage" :disabled="!canWebMessage(row)">网页发消息</el-dropdown-item></el-dropdown-menu></template></el-dropdown><el-dropdown trigger="click" @command="command => handleDeviceAction(command, row)"><el-button link type="primary">更多<el-icon class="el-icon--right"><MoreFilled /></el-icon></el-button><template #dropdown><el-dropdown-menu><el-dropdown-item command="screen" :disabled="normalizeRuntimeStatus(row.deviceStatus) !== 'online'">查看手机画面</el-dropdown-item><el-dropdown-item v-if="!row.twoFactorPassword" command="twoFactor" :disabled="!canSendMessage(row)">两步认证</el-dropdown-item><el-dropdown-item command="syncContacts" :disabled="!canSendMessage(row)">同步联系人</el-dropdown-item><el-dropdown-item v-if="canDeleteDevice(row)" command="delete" divided>删除</el-dropdown-item></el-dropdown-menu></template></el-dropdown></template></el-table-column>
+            <el-table-column v-if="column.key === 'actions'" class-name="device-operation-column" label-class-name="device-operation-column" label="操作" :width="operationColumnWidth" :min-width="operationColumnWidth" fixed="right"><template #default="{ row }"><el-button link :type="normalizeRuntimeStatus(row.deviceStatus) === 'online' ? 'danger' : 'success'" @click="togglePower(row)">{{ normalizeRuntimeStatus(row.deviceStatus) === 'online' ? '关机' : '开机' }}</el-button><el-button link type="success" :disabled="!canSendMessage(row)" @click="openMessage(row)">发消息</el-button><el-dropdown trigger="click" @command="command => handleWebAction(command, row)"><el-button link type="primary">网页操作<el-icon class="el-icon--right"><ArrowDown /></el-icon></el-button><template #dropdown><el-dropdown-menu><el-dropdown-item v-if="row.webStatus !== 'linked'" command="webLink" :disabled="!canWebLink(row)">匹配码登录</el-dropdown-item><el-dropdown-item v-if="row.webStatus !== 'linked'" command="webLinkQR" :disabled="!canWebLink(row)">二维码登录</el-dropdown-item><el-dropdown-item v-if="row.webStatus !== 'linked'" command="officialQR" :disabled="!canWebLink(row)">官方二维码登录</el-dropdown-item><el-dropdown-item v-if="row.webStatus === 'linked'" command="webOnline" :disabled="!canWebOnline(row)">网页上线</el-dropdown-item><el-dropdown-item v-if="row.webStatus === 'linked'" command="webOffline" :disabled="!canWebOffline(row)">网页下线</el-dropdown-item><el-dropdown-item v-if="row.webStatus === 'linked'" command="webMessage" :disabled="!canWebMessage(row)">网页发消息</el-dropdown-item></el-dropdown-menu></template></el-dropdown><el-dropdown trigger="click" @command="command => handleDeviceAction(command, row)"><el-button link type="primary">更多<el-icon class="el-icon--right"><MoreFilled /></el-icon></el-button><template #dropdown><el-dropdown-menu><el-dropdown-item command="screen" :disabled="normalizeRuntimeStatus(row.deviceStatus) !== 'online'">查看手机画面</el-dropdown-item><el-dropdown-item v-if="!row.twoFactorPassword" command="twoFactor" :disabled="!canSendMessage(row)">两步认证</el-dropdown-item><el-dropdown-item command="syncContacts" :disabled="!canSendMessage(row)">同步联系人</el-dropdown-item><el-dropdown-item v-if="canDeleteDevice(row)" command="delete" divided>删除</el-dropdown-item></el-dropdown-menu></template></el-dropdown></template></el-table-column>
             </template>
           </el-table>
           <div class="pager"><el-pagination v-model:current-page="devicePage" v-model:page-size="devicePageSize" :page-sizes="[10, 20, 50, 100]" :total="deviceTotal" layout="total, sizes, prev, pager, next, jumper" @size-change="fetchDevices" @current-change="fetchDevices" /></div>
@@ -179,6 +179,23 @@
         <el-button v-if="webLinkRunning" type="danger" plain :loading="webLinkCancelling" @click="cancelWebLink">取消登录</el-button>
         <el-button v-else @click="disposeWebLinkDialog">关闭</el-button>
       </template>
+    </el-dialog>
+
+    <el-dialog v-model="officialQRVisible" title="官方二维码登录" width="560px" :close-on-click-modal="false">
+      <div class="official-qr-meta">设备：{{ officialQRDevice?.serialNumber || '-' }}　WS 号码：{{ officialQRDevice?.wsNumber || '-' }}</div>
+      <div ref="officialQRPasteRef" class="official-qr-paste" tabindex="0" @click="officialQRPasteRef?.focus()">
+        <el-icon class="official-qr-icon"><Picture /></el-icon>
+        <div class="official-qr-title">按 Ctrl+V 粘贴二维码截图</div>
+        <div class="official-qr-tip">支持 PNG / JPG / JPEG 截图，识别后直接下发到云手机，不等待关联结果</div>
+      </div>
+      <div class="official-qr-actions">
+        <el-button size="small" :loading="officialQRUploading" @click="officialQRFileInput?.click()">选择二维码截图</el-button>
+      </div>
+      <input ref="officialQRFileInput" type="file" accept="image/png,image/jpeg,image/gif" style="display:none" @change="handleOfficialQRFileInput" />
+      <el-alert v-if="officialQRError" :title="officialQRError" type="error" :closable="false" show-icon class="official-qr-alert" />
+      <el-alert v-if="officialQRResult" title="二维码识别成功，已下发给云手机" type="success" :closable="false" show-icon class="official-qr-alert" />
+      <div v-if="officialQRResult" class="official-qr-result"><span>二维码内容</span><code>{{ officialQRResult }}</code></div>
+      <template #footer><el-button @click="officialQRVisible = false">关闭</el-button></template>
     </el-dialog>
 
     <el-dialog v-model="webMessageVisible" title="发送网页消息" width="620px" :close-on-click-modal="false">
@@ -281,6 +298,7 @@ const messageVisible = ref(false); const messageLoading = ref(false); const mess
 const contactsVisible = ref(false); const contactsLoading = ref(false); const contactsDevice = ref(null); const contactsForm = reactive({ numbers: '' })
 const webLinkVisible = ref(false); const webLinkMode = ref('code'); const webLinkDevice = ref(null); const webLinkCode = ref(''); const webLinkQRCode = ref(''); const webLinkEvents = ref([]); const webLinkRunning = ref(false); const webLinkCancelling = ref(false); const webLinkState = ref('loading'); const webLinkRemaining = ref(0); let webLinkExpireAt = 0; let webLinkTimer; let webLinkPollTimer; let webLinkPolling = false
 const webMessageVisible = ref(false); const webMessageLoading = ref(false); const webMessageDevice = ref(null); const webMessageTemplates = ref([]); const webMessageTemplateId = ref(''); const webMessageForm = reactive({ receiverNumber: '', messageType: 'text', content: '', linkTitle: '', linkBody: '', linkUrl: '', linkImage: '', linkButton: '查看详情' })
+const officialQRVisible = ref(false); const officialQRDevice = ref(null); const officialQRUploading = ref(false); const officialQRError = ref(''); const officialQRResult = ref(''); const officialQRPasteRef = ref(null); const officialQRFileInput = ref(null)
 const deviceFilters = reactive({ serialNumber: '', containerNumber: '', country: '', wsNumber: '', wsStatus: '', deviceStatus: '', agentStatus: '', webStatus: '', environmentStatus: '', matchCount: '' })
 const deviceColumns = ref([
   { key: 'selection', label: '选择', visible: true },
@@ -682,9 +700,72 @@ const handleBatchWebAction = command => {
   if (command === 'online') return webAccountOnline(selectedWebOnlineDevices.value.map(item => item.id))
   if (command === 'offline') return webAccountOffline(selectedWebOfflineDevices.value.map(item => item.id))
 }
+const readFileAsDataURL = file => new Promise((resolve, reject) => {
+  const reader = new FileReader()
+  reader.onload = () => resolve(String(reader.result || ''))
+  reader.onerror = () => reject(new Error('读取图片失败'))
+  reader.readAsDataURL(file)
+})
+const extractClipboardImageFile = event => {
+  const items = event?.clipboardData?.items || []
+  for (const item of items) {
+    if (!String(item.type || '').startsWith('image/')) continue
+    const file = item.getAsFile()
+    if (file) return file
+  }
+  return null
+}
+const processOfficialQRFile = async file => {
+  if (!file || !officialQRDevice.value?.id || officialQRUploading.value) return
+  if (!['image/png', 'image/jpeg', 'image/jpg', 'image/gif'].includes(file.type)) {
+    officialQRError.value = '请粘贴 PNG / JPG / JPEG 格式的二维码截图'
+    officialQRResult.value = ''
+    return
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    officialQRError.value = '二维码截图不能超过 10MB'
+    officialQRResult.value = ''
+    return
+  }
+  officialQRUploading.value = true
+  officialQRError.value = ''
+  officialQRResult.value = ''
+  try {
+    const image = await readFileAsDataURL(file)
+    const res = await api.post(`/devices/${encodeURIComponent(officialQRDevice.value.id)}/official-qr-login`, { image })
+    officialQRResult.value = res.data?.qrCode || '已下发'
+    ElMessage.success('二维码识别成功并已下发到云手机')
+  } catch (e) {
+    officialQRError.value = getErrorMessage(e, '识别或下发官方二维码失败')
+  } finally {
+    officialQRUploading.value = false
+  }
+}
+const handleOfficialQRWindowPaste = event => {
+  if (!officialQRVisible.value) return
+  const file = extractClipboardImageFile(event)
+  if (!file) return
+  event.preventDefault()
+  processOfficialQRFile(file)
+}
+const handleOfficialQRFileInput = event => {
+  const file = event.target.files?.[0]
+  event.target.value = ''
+  if (file) processOfficialQRFile(file)
+}
+const openOfficialQR = row => {
+  if (!canWebLink(row)) { ElMessage.warning(webLinkDisabledReason(row)); return }
+  officialQRDevice.value = row
+  officialQRError.value = ''
+  officialQRResult.value = ''
+  officialQRUploading.value = false
+  officialQRVisible.value = true
+  nextTick(() => officialQRPasteRef.value?.focus())
+}
 const handleWebAction = (command, row) => {
   if (command === 'webLink') return webLink(row)
   if (command === 'webLinkQR') return webLinkQR(row)
+  if (command === 'officialQR') return openOfficialQR(row)
   if (command === 'webOnline') return webAccountOnline([row.id])
   if (command === 'webOffline') return webAccountOffline([row.id])
   if (command === 'webMessage') return openWebMessage(row)
@@ -853,6 +934,7 @@ const fetchMatchRecords = async () => { if (!matchDevice.value) return; matchLoa
 const { handleSortChange: handleMatchSortChange, sortParams: matchSortParams } = useListSort(fetchMatchRecords)
 const openMatchRecords = async row => { matchDevice.value = row; matchPage.value = 1; matchTotalMatches.value = 0; matchUniquePartners.value = 0; matchVisible.value = true; await fetchMatchRecords() }
 onMounted(async () => {
+  window.addEventListener('paste', handleOfficialQRWindowPaste)
   countdownTimer = window.setInterval(() => { countdownNow.value = Date.now() }, 1000)
   await Promise.all([refreshCurrent(), fetchProxyGroups()])
   silentRefreshTimer = window.setInterval(async () => {
@@ -861,7 +943,7 @@ onMounted(async () => {
     try { await Promise.all([fetchDevices(true), fetchContainers(true)]) } finally { silentRefreshing.value = false }
   }, 5000)
 })
-onBeforeUnmount(() => { if (silentRefreshTimer) window.clearInterval(silentRefreshTimer); if (countdownTimer) window.clearInterval(countdownTimer); clearWebLinkTimers() })
+onBeforeUnmount(() => { window.removeEventListener('paste', handleOfficialQRWindowPaste); if (silentRefreshTimer) window.clearInterval(silentRefreshTimer); if (countdownTimer) window.clearInterval(countdownTimer); clearWebLinkTimers() })
 </script>
 
 <style scoped>
@@ -887,6 +969,21 @@ onBeforeUnmount(() => { if (silentRefreshTimer) window.clearInterval(silentRefre
 .web-link-event.success .message { color:#67c23a; }
 .web-link-event.warning .message { color:#e6a23c; }
 .web-link-event.error .message { color:#f56c6c; }
+.official-qr-meta { margin-bottom:12px; color:#606266; font-size:13px; }
+.official-qr-paste { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; min-height:180px; padding:20px; border:1px dashed #b8c2cc; border-radius:10px; background:#fafbfc; cursor:pointer; outline:none; }
+.official-qr-paste:focus { border-color:#409eff; box-shadow:0 0 0 2px rgba(64,158,255,.12); }
+.official-qr-icon { color:#409eff; font-size:34px; }
+.official-qr-title { color:#303133; font-size:15px; font-weight:600; }
+.official-qr-tip { color:#909399; font-size:12px; text-align:center; line-height:1.5; }
+.official-qr-actions { display:flex; justify-content:center; margin:12px 0; }
+.official-qr-alert { margin-bottom:10px; }
+.official-qr-result { display:flex; flex-direction:column; gap:6px; padding:10px 12px; border:1px solid #e4e9f2; border-radius:8px; background:#f7f9fc; color:#606266; font-size:12px; }
+.official-qr-result code { max-height:110px; overflow:auto; padding:8px; border-radius:6px; background:#fff; color:#303133; white-space:pre-wrap; word-break:break-all; }
+:global(.dark) .official-qr-meta { color:#c7ccd6; }
+:global(.dark) .official-qr-paste { border-color:#4a5568; background:#20242c; }
+:global(.dark) .official-qr-title { color:#e5e7eb; }
+:global(.dark) .official-qr-result { border-color:#353a45; background:#242933; color:#c7ccd6; }
+:global(.dark) .official-qr-result code { background:#20242c; color:#e5e7eb; }
 :global(.dark) .web-link-status { border-color:#353a45; background:#242933; }
 :global(.dark) .web-link-meta { color:#c7ccd6; }
 :global(.dark) .web-link-state { color:#e5e7eb; }
