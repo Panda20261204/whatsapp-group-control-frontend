@@ -570,12 +570,12 @@
     <!-- 二维码对话框 -->
     <el-dialog v-model="showQRDialog" title="扫码登录" width="450px" :close-on-click-modal="false" @closed="stopQrTracking">
       <el-form label-width="60px" class="qr-country-form">
-        <el-form-item label="国家">
-          <el-select v-model="qrCountry" filterable clearable placeholder="自动（不限国家）" :loading="qrCountriesLoading"
+        <el-form-item label="国家" required>
+          <el-select v-model="qrCountry" filterable :remote="false" placeholder="搜索或选择国家" :loading="qrCountriesLoading"
                      :disabled="qrLoading" style="width:100%" @change="handleQRCountryChange">
             <el-option v-for="item in qrCountries" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
-          <div class="qr-country-tip">动态代理会自动切换为所选国家；不选择时保持当前代理配置。</div>
+          <div class="qr-country-tip">先选择国家，再获取二维码；动态代理会自动切换为所选国家。</div>
         </el-form-item>
       </el-form>
       <div class="qr-container" v-loading="qrLoading">
@@ -619,7 +619,7 @@
           <el-icon :size="48">
             <Picture />
           </el-icon>
-          <p>等待获取二维码...</p>
+          <p>{{ qrCountry ? '等待获取二维码...' : '请先选择国家' }}</p>
         </div>
 
       </div>
@@ -787,6 +787,7 @@ const clearQueueLoading = ref(false)
 const filterGroup = ref('')
 const qrCode = ref('')
 const qrCountry = ref('')
+const QR_COUNTRY_STORAGE_KEY = 'accounts:qr-country'
 const qrCountries = ref([])
 const qrCountriesLoading = ref(false)
 const qrErrorMsg = ref('')  // ✅ 新增：存储错误提示
@@ -1980,8 +1981,30 @@ const fetchQRCodeCountries = async () => {
     qrCountriesLoading.value = false
   }
 }
+const readCachedQRCountry = () => {
+  try {
+    return localStorage.getItem(QR_COUNTRY_STORAGE_KEY) || ''
+  } catch (e) {
+    return ''
+  }
+}
+const saveCachedQRCountry = country => {
+  try {
+    if (country) localStorage.setItem(QR_COUNTRY_STORAGE_KEY, country)
+    else localStorage.removeItem(QR_COUNTRY_STORAGE_KEY)
+  } catch (e) { }
+}
 const handleQRCountryChange = () => {
-  if (showQRDialog.value && currentQRAccount) fetchQRCodeData()
+  if (!showQRDialog.value || !currentQRAccount) return
+  if (!qrCountry.value) {
+    saveCachedQRCountry('')
+    stopQrTracking()
+    qrCode.value = ''
+    qrErrorMsg.value = ''
+    return
+  }
+  saveCachedQRCountry(qrCountry.value)
+  fetchQRCodeData()
 }
 
 const completeQrLogin = () => {
@@ -2032,6 +2055,10 @@ const startQrTracking = () => {
 // ✅ 封装真正执行请求的方法
 const fetchQRCodeData = async () => {
   if (!currentQRAccount) return
+  if (!qrCountry.value) {
+    ElMessage.warning('请先选择国家')
+    return
+  }
 
   stopQrTracking()
   qrCode.value = ''
@@ -2070,15 +2097,23 @@ const showQRCode = (row) => {
   }
   stopQrTracking()
   currentQRAccount = row
-  qrCountry.value = ''
+  const cachedCountry = readCachedQRCountry()
+  qrCountry.value = cachedCountry
+  qrCode.value = ''
+  qrErrorMsg.value = ''
+  qrLoading.value = false
   fetchQRCodeCountries()
   qrGroupBaselineCount = Number(accountGroups.value.find(item => item.name === (row.group || filterGroup.value))?.count || 0)
   showQRDialog.value = true
-  fetchQRCodeData()
+  if (cachedCountry) fetchQRCodeData()
 }
 
 // ✅ 点击弹窗内的“重试”按钮
 const retryQRCode = () => {
+  if (!qrCountry.value) {
+    ElMessage.warning('请先选择国家')
+    return
+  }
   stopQrTracking()
   fetchQRCodeData()
 }
