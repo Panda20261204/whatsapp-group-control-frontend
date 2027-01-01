@@ -391,10 +391,9 @@
         </div>
 
         <div v-if="chatMode === 'device_task'" class="form-section">
-          <div class="section-title"><span class="section-line"></span>30 天配对额度</div>
-          <el-form-item label="单配对每日重复上限">
-            <el-input-number v-model="dailyPairRepeatLimit" :min="0" :max="9999" :precision="0" :value-on-clear="3" />
-            <div class="form-tip">同一对账号共用此上限，从首次配对起每满 24 小时重新计数；仅统计进入第二轮及以后的会话（无论成功或失败），第一轮即失败的会话计入失败次数。0 表示不限。</div>
+          <div class="section-title"><span class="section-line"></span>配对额度</div>
+          <el-form-item label="单配对每周单日上限">
+            <DeviceChatWeeklyLimitTable v-model="weeklyPairRepeatLimits" />
           </el-form-item>
           <DeviceChatQuotaTable v-model="deviceQuotaSchedule" />
         </div>
@@ -673,7 +672,7 @@
           <el-descriptions-item v-if="!isUnstartedDeviceChat" label="总消息">{{ detailTask.totalMessages || 0 }}</el-descriptions-item>
           <el-descriptions-item v-if="!isUnstartedDeviceChat" label="活跃会话">{{ detailTask.activeSessions || 0 }}</el-descriptions-item>
           <el-descriptions-item v-if="chatMode === 'device_task'" label="配对额度">
-            <el-button type="primary" link @click="openDeviceQuotaEditor">查看或修改 30 天额度</el-button>
+            <el-button type="primary" link @click="openDeviceQuotaEditor">查看或修改配对额度</el-button>
           </el-descriptions-item>
           <el-descriptions-item v-if="chatMode === 'web'" label="会话上限">
             <span>{{ detailTask.maxPairsPerAccount > 0 ? detailTask.maxPairsPerAccount : '不限' }}</span>
@@ -711,7 +710,7 @@
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
             <span style="font-weight:bold;font-size:13px;">配对记录查询</span>
             <span v-if="chatMode === 'device_task'" style="font-size:12px;color:#909399;">
-              当日配对失败 <strong style="color:#f56c6c;">{{ totalPairFailures }}</strong> 次
+              今日配对失败 <strong style="color:#f56c6c;">{{ totalPairFailures }}</strong> 次
             </span>
           </div>
           <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap;">
@@ -1087,11 +1086,10 @@
         <el-button type="primary" :disabled="editedDeviceContainers.length === 0" :loading="savingDeviceContainers" @click="saveDeviceContainers">保存</el-button>
       </template>
     </el-dialog>
-    <el-dialog v-model="showDeviceQuotaEditor" title="30 天配对额度" width="min(900px, calc(100vw - 24px))" append-to-body>
+    <el-dialog v-model="showDeviceQuotaEditor" title="配对额度" width="min(900px, calc(100vw - 24px))" append-to-body>
       <el-form label-width="145px">
-        <el-form-item label="单配对每日重复上限">
-          <el-input-number v-model="editedDailyPairRepeatLimit" :min="0" :max="9999" :precision="0" :value-on-clear="3" />
-          <div class="form-tip">仅统计进入第二轮及以后的会话（无论成功或失败），第一轮即失败的会话计入失败次数。0 表示不限。</div>
+        <el-form-item label="单配对每周单日上限">
+          <DeviceChatWeeklyLimitTable v-model="editedWeeklyPairRepeatLimits" />
         </el-form-item>
       </el-form>
       <DeviceChatQuotaTable v-model="editedDeviceQuotaSchedule" />
@@ -1167,6 +1165,7 @@ import { Plus, Refresh, Search, Timer } from '@element-plus/icons-vue'
 import api from '@/api'
 import { useListSort } from '@/composables/useListSort'
 import DeviceChatQuotaTable from '@/components/DeviceChatQuotaTable.vue'
+import DeviceChatWeeklyLimitTable from '@/components/DeviceChatWeeklyLimitTable.vue'
 import { containerOccupancyLabel, occupiedContainersText } from '@/utils/containerOccupancy'
 import { getErrorMessage } from '@/utils/errors'
 import { moveScreenWindowToOtherDisplay, requestScreenDetails } from '@/utils/screenWindow'
@@ -1225,30 +1224,45 @@ const makeDeviceQuotaSchedule = task => Array.from({ length: 30 }, (_, index) =>
     maxPairsPerAccount: existing?.maxPairsPerAccount ?? task?.maxPairsPerAccount ?? Math.ceil(day / 2)
   }
 })
+const WEEKLY_PAIR_REPEAT_WEEKS = 4
+const DEFAULT_WEEKLY_PAIR_REPEAT_LIMITS = [3, 2, 1, 1]
+const validWeeklyPairRepeatLimits = limits => Array.isArray(limits) &&
+  limits.length === WEEKLY_PAIR_REPEAT_WEEKS &&
+  limits.every(limit => Number.isInteger(limit) && limit >= 0 && limit <= 9999)
+const makeWeeklyPairRepeatLimits = task => {
+  const existing = task?.weeklyPairRepeatLimits
+  if (validWeeklyPairRepeatLimits(existing)) return [...existing]
+  return [...DEFAULT_WEEKLY_PAIR_REPEAT_LIMITS]
+}
 const deviceQuotaSchedule = ref(makeDeviceQuotaSchedule())
-const dailyPairRepeatLimit = ref(3)
-const editedDailyPairRepeatLimit = ref(3)
+const weeklyPairRepeatLimits = ref(makeWeeklyPairRepeatLimits())
+const editedWeeklyPairRepeatLimits = ref(makeWeeklyPairRepeatLimits())
 const editedDeviceQuotaSchedule = ref([])
 const showDeviceQuotaEditor = ref(false)
 const savingDeviceQuotaSchedule = ref(false)
 const openDeviceQuotaEditor = () => {
   editedDeviceQuotaSchedule.value = makeDeviceQuotaSchedule(detailTask.value)
-  editedDailyPairRepeatLimit.value = detailTask.value?.dailyPairRepeatLimit ?? 3
+  editedWeeklyPairRepeatLimits.value = makeWeeklyPairRepeatLimits(detailTask.value)
   showDeviceQuotaEditor.value = true
 }
 const saveDeviceQuotaSchedule = async () => {
   const id = detailTask.value?.id
   if (!id) return
+  if (!validWeeklyPairRepeatLimits(editedWeeklyPairRepeatLimits.value)) {
+    ElMessage.warning('单配对每周单日上限须填写第1至4周，每项为 0～9999 的整数')
+    return
+  }
   savingDeviceQuotaSchedule.value = true
   try {
-    const repeatLimit = editedDailyPairRepeatLimit.value
+    const repeatLimits = [...editedWeeklyPairRepeatLimits.value]
     const res = await api.put(`/chat/tasks/${id}/quota-schedule`, {
-      quotaSchedule: editedDeviceQuotaSchedule.value, dailyPairRepeatLimit: repeatLimit
+      quotaSchedule: editedDeviceQuotaSchedule.value, weeklyPairRepeatLimits: repeatLimits
     })
     if (res.code === 0) {
       if (detailTask.value?.id === id) {
         detailTask.value.quotaSchedule = res.data
-        detailTask.value.dailyPairRepeatLimit = repeatLimit
+        detailTask.value.weeklyPairRepeatLimits = repeatLimits
+        delete detailTask.value.dailyPairRepeatLimit
       }
       showDeviceQuotaEditor.value = false
       ElMessage.success('配对额度已保存')
@@ -2254,7 +2268,7 @@ const fetchContainers = async () => {
 const openCreateDialog = async () => {
   if (chatMode.value === 'device_task') {
     Object.assign(createForm, deviceChatTimingDefaults)
-    dailyPairRepeatLimit.value = 3
+    weeklyPairRepeatLimits.value = makeWeeklyPairRepeatLimits()
     deviceQuotaSchedule.value = makeDeviceQuotaSchedule()
     await fetchContainers()
   } else if (chatMode.value === 'web') {
@@ -2399,6 +2413,10 @@ const handleCreate = async () => {
     ElMessage.warning('请先生成 1-30 天的每日配置')
     return
   }
+  if (chatMode.value === 'device_task' && !validWeeklyPairRepeatLimits(weeklyPairRepeatLimits.value)) {
+    ElMessage.warning('单配对每周单日上限须填写第1至4周，每项为 0～9999 的整数')
+    return
+  }
   if (chatMode.value === 'device') {
     const invalidDaily = createForm.dailyConfigs.find(item => item.minDelay > item.maxDelay)
     if (invalidDaily) {
@@ -2449,7 +2467,7 @@ const handleCreate = async () => {
       accountGroup: createForm.accountGroups.join(','),
       containers: chatMode.value === 'device' ? [] : createForm.containers,
       quotaSchedule: chatMode.value === 'device_task' ? deviceQuotaSchedule.value : undefined,
-      dailyPairRepeatLimit: chatMode.value === 'device_task' ? dailyPairRepeatLimit.value : undefined,
+      weeklyPairRepeatLimits: chatMode.value === 'device_task' ? [...weeklyPairRepeatLimits.value] : undefined,
       dailyConfigs: chatMode.value === 'device' ? createForm.dailyConfigs : undefined
     })
     if (res.code === 0) {
@@ -2460,6 +2478,7 @@ const handleCreate = async () => {
       createForm.containers = []
       createForm.minRegistrationDays = 0
       createForm.dailyConfigs = []
+      weeklyPairRepeatLimits.value = makeWeeklyPairRepeatLimits()
       deviceQuotaSchedule.value = makeDeviceQuotaSchedule()
       fetchTasks()
     }
