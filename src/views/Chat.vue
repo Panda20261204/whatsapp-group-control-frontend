@@ -879,16 +879,16 @@
                   </el-tag>
                 </div>
 
-                <!-- 最后活跃时间 / 失败原因 -->
+                <!-- 最后活跃时间 / 未完成原因 -->
                 <div style="font-size: 12px; color: #999; display: flex; justify-content: space-between; gap: 8px;">
-                  <span v-if="item.session.status === 'failed' || item.session.status === 'ended'"
-                    style="color: #f56c6c; font-weight: bold; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
+                  <span v-if="sessionHasVisibleReason(item.session)"
+                    :style="{ color: item.session.status === 'completed' ? '#e6a23c' : '#f56c6c', fontWeight: 'bold', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }"
                     :title="item.session.endReason">
-                    失败原因: {{ item.session.endReason || '未知异常' }}
+                    {{ sessionReasonLabel(item.session) }}: {{ item.session.endReason || '未知异常' }}
                   </span>
                   <span v-else style="flex-shrink: 0;">最后活跃时间:</span>
 
-                  <span v-if="item.session.status === 'failed' || item.session.status === 'ended'"
+                  <span v-if="sessionHasVisibleReason(item.session)"
                     style="flex-shrink: 0;" :title="item.session.lastTime ? formatTime(item.session.lastTime) : ''">
                     最后活跃时间: {{ item.session.lastTime ? formatTime(item.session.lastTime).slice(5, 16) : '暂无记录' }}
                   </span>
@@ -1881,6 +1881,13 @@ const formatTime = (time) => {
   if (!time) return '-'
   return dayjs(time).format('YYYY-MM-DD HH:mm:ss')
 }
+
+const sessionHasVisibleReason = (session) => {
+  if (!session) return false
+  if (session.status === 'failed' || session.status === 'ended') return true
+  return session.status === 'completed' && Boolean(session.endReason) && session.endReason !== '达到最大轮数'
+}
+const sessionReasonLabel = (session) => session?.status === 'completed' ? '未完成原因' : '失败原因'
 
 // ✅ 新增：前端自动拼接号码和分组
 const normalizeAccount = value => String(value || '').trim().replace(/[\s+\-()]/g, '')
