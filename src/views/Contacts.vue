@@ -242,8 +242,9 @@ const getDisplayName = (row) => {
   if (row.peerName) {
     const name = String(row.peerName)
     if (name.includes('@')) return getPhoneFromJid(name)
-    return cleanPhone(name)
+    return name
   }
+  if (row.peerPhone) return cleanPhone(String(row.peerPhone))
   if (row.peerId) return getPhoneFromJid(row.peerId)
   return row.phone || '-'
 }
